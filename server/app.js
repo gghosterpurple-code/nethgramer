@@ -341,6 +341,181 @@ function ensureGiftMarket() {
 }
 const gmBuyPrice  = g => Math.max(1, Math.ceil(g.rate * (1 + GM_SPREAD)));
 const gmSellPrice = g => Math.max(1, Math.floor(g.rate * (1 - GM_SPREAD)));
+// ── Счётчики экономики для /stats (сохраняются; считают с момента появления, прошлое восстановить нельзя) ──
+const econ = { since:Date.now(), spent:{}, got:{}, burned:{}, moved:{}, byUser:{}, deletedMsgs:0 };
+const MOVED_CATS = new Set(['transfer', 'nft']); // звёзды перешли другому игроку, а не ушли из игры
+function econAdd(kind, cat, n) { if (n > 0 && Number.isFinite(n)) econ[kind][cat] = (econ[kind][cat] || 0) + n; }
+function econSpent(uid, cat, n) {
+  econAdd(MOVED_CATS.has(cat) ? 'moved' : 'spent', cat, n);
+  if (cat !== 'transfer') econ.byUser[uid] = (econ.byUser[uid] || 0) + n;
+}
+// у игроков с бесконечными звёздами ничего не списывается и не начисляется — их не считаем
+function econFor(uid, kind, cat, n) { if (starsOf(uid) < UNLIMITED_STARS) econAdd(kind, cat, n); }
+function countDeletedMsgs(list) { for (const m of list || []) if (m && users.has(m.from)) econ.deletedMsgs++; }
+
+const STAT_TOP = 5;
+/** Текст команды /stats */
+function buildStats() {
+  const now = Date.now(), DAY = 86400e3;
+  const fmt = n => Math.round(n).toLocaleString('ru-RU');
+  const who = id => { const u = users.get(id); return u ? (u.name || 'Без имени') + (u.username ? ' (@' + String(u.username).replace(/^@/, '') + ')' : '') : 'удалённый аккаунт'; };
+  const medal = i => ['🥇', '🥈', '🥉'][i] || (i + 1) + '.';
+  const top = (rows, val, line) => {
+    const r = rows.filter(x => val(x) > 0).sort((a, b) => val(b) - val(a)).slice(0, STAT_TOP);
+    return r.length ? r.map((x, i) => medal(i) + ' ' + line(x)).join('\n') : '— пока никого';
+  };
+  const sum = o => Object.values(o).reduce((a, b) => a + b, 0);
+  const defs = new Map(GIFT_DEFS.map(d => [d.id, d]));
+  const basePrice = g => { const d = defs.get(g.giftId); return d ? d.price : (Number(g.giftPrice) || 0); };
+  const giftValue = g => basePrice(g) + (g.isNft ? Math.ceil(basePrice(g) * 0.15) : 0); // цена магазина, у NFT + улучшение
+  const marketValue = g => { const m = giftMarket.get(g.giftId); return m ? m.rate : basePrice(g); };
+
+  // сообщения
+  const sent = new Map(), active = { d:new Set(), w:new Set() };
+  const kinds = { photo:0, sticker:0, gift:0, stars:0, fwd:0 };
+  const chMsgs = new Map();
+  let total = 0, day = 0, week = 0, bots = 0, reacts = 0, personal = 0, inChannels = 0, inGroups = 0;
+  for (const [key, list] of messages) {
+    const ch = key.startsWith('ch_') ? channels.get(key.slice(3)) : null;
+    for (const m of list || []) {
+      if (!m) continue;
+      for (const v of Object.values(m.reactions || {})) reacts += Array.isArray(v) ? v.length : 1;
+      if (!users.has(m.from)) { bots++; if (ch) chMsgs.set(ch.id, (chMsgs.get(ch.id) || 0) + 1); continue; }
+      total++;
+      sent.set(m.from, (sent.get(m.from) || 0) + 1);
+      if (ch) { chMsgs.set(ch.id, (chMsgs.get(ch.id) || 0) + 1); if (ch.type === 'channel') inChannels++; else inGroups++; } else personal++;
+      const age = now - (m.ts || 0);
+      if (age < DAY) { day++; active.d.add(m.from); }
+      if (age < 7 * DAY) { week++; active.w.add(m.from); }
+      if (m.fwd) kinds.fwd++;
+      const t = String(m.text || '');
+      if (t.charCodeAt(0) === 123) {
+        let d = null;
+        if (t.length > 5000) d = { isPhoto:true }; // большие JSON — только фото, не разбираем
+        else try { d = JSON.parse(t); } catch (e) {}
+        if (d && d.isPhoto) kinds.photo++;
+        else if (d && d.isSticker) kinds.sticker++;
+        else if (d && (d.isGift || d.isNftTransfer)) kinds.gift++;
+        else if (d && d.isStars) kinds.stars++;
+      }
+    }
+  }
+
+  // пользователи и подарки
+  const rows = [], rarest = [];
+  const perGift = new Map();
+  const all = { gifts:0, nft:0, value:0, market:0, hidden:0 };
+  const eat = g => {
+    if (!g) return;
+    if (g.isNft) { all.nft++; rarest.push(g); } else all.gifts++;
+    if (g.hidden) all.hidden++;
+    all.value += giftValue(g); all.market += marketValue(g);
+    const k = g.giftName || g.giftId; perGift.set(k, (perGift.get(k) || 0) + 1);
+  };
+  const gave = new Map(); // кто сколько подарил другим (по подаркам, которые ещё существуют)
+  for (const u of users.values()) {
+    const list = userGifts.get(u.id) || [], r = { id:u.id, w:userWorth(u.id), gifts:0, nft:0, value:0 };
+    for (const g of list) {
+      if (!g) continue;
+      eat(g);
+      if (g.isNft) r.nft++; else r.gifts++;
+      r.value += giftValue(g);
+      if (!g.bought && g.fromId && g.fromId !== u.id && users.has(g.fromId)) gave.set(g.fromId, (gave.get(g.fromId) || 0) + 1);
+    }
+    r.names = premiumUsernames.get(u.id) || [];
+    rows.push(r);
+  }
+  for (const list of channelGifts.values()) (list || []).forEach(eat);
+  for (const l of nftListings) eat(l.nft);
+  const unlim = rows.filter(r => r.w.unlim), normal = rows.filter(r => !r.w.unlim);
+  const starsAll = normal.reduce((n, r) => n + r.w.stars, 0);
+  const nscAll = rows.reduce((n, r) => n + r.w.nsc, 0), depAll = rows.reduce((n, r) => n + r.w.nscDep, 0);
+  const vlpAll = rows.reduce((n, r) => n + r.w.vlp, 0), invAll = rows.reduce((n, r) => n + r.w.inv, 0);
+  const worthAll = rows.reduce((n, r) => n + r.w.total, 0);
+  const sortedStars = normal.map(r => r.w.stars).sort((a, b) => a - b);
+  const median = sortedStars.length ? sortedStars[Math.floor(sortedStars.length / 2)] : 0;
+  const online = rows.filter(r => isSocketOpen(users.get(r.id).ws)).length;
+
+  // каналы и группы
+  const chans = [...channels.values()].filter(c => c.type === 'channel'), groups = [...channels.values()].filter(c => c.type !== 'channel');
+  const priv = l => l.filter(c => c.isPrivate).length;
+  const dialogs = [...messages.keys()].filter(k => !k.startsWith('ch_') && !k.includes('bot_') && (messages.get(k) || []).length).length;
+  const chName = c => c.name + (c.username ? ' (@' + String(c.username).replace(/^@/, '') + ')' : '');
+  const gws = [...giveaways.values()];
+
+  // подарки: популярность, самые редкие модели, остатки
+  const popular = [...perGift].sort((a, b) => b[1] - a[1]).slice(0, STAT_TOP).map(([n, c]) => n + ' ×' + c).join(', ') || '—';
+  const models = new Map();
+  for (const g of rarest) { const k = (g.giftName || g.giftId) + ' · ' + (g.nftModelName || g.nftModel || '?'); models.set(k, (models.get(k) || 0) + 1); }
+  const rareModels = [...models].sort((a, b) => a[1] - b[1]).slice(0, STAT_TOP).map(([n, c]) => n + ' ×' + c).join(', ') || '—';
+  const shop = GIFT_DEFS_TRADABLE().filter(d => d.limited), soldOut = shop.filter(d => !(giftStock.get(d.id) > 0)).length;
+  const exch = [...giftMarket.values()].reduce((n, g) => n + (g.stock || 0), 0);
+
+  const NAMES = {
+    gift:'подарки в магазине', upgrade:'улучшения в NFT', gm:'подарки на бирже', nsc:'покупка NSC', vlp:'покупка $VLP', invest:'активы и акции',
+    shopsale:'продажа подарков', gmsale:'продажа подарков бирже', nscsell:'обмен NSC', vlpsell:'продажа $VLP', divest:'продажа активов',
+    daily:'ежедневные награды', admin:'выдано админами', feevlp:'комиссия $VLP', feetrade:'комиссия активов', feegm:'комиссия биржи подарков',
+    liq:'ликвидации', resale:'потери при продаже подарков', reset:'обнуление (/rs)', transfer:'переводы между игроками', nft:'NFT-маркет',
+    deposit:'проценты по вкладам (в ⭐)', other:'прочее',
+  };
+  const split = o => { const e = Object.entries(o).sort((a, b) => b[1] - a[1]); return e.length ? e.map(([k, v]) => '   • ' + (NAMES[k] || k) + ': ' + fmt(v)).join('\n') : '   • пока ничего'; };
+  // проценты по вкладам приходят в NSC, поэтому в балансе звёзд не участвуют
+  const spent = sum(econ.spent), gotStars = sum(econ.got) - (econ.got.deposit || 0), net = gotStars - spent;
+  const spenders = Object.entries(econ.byUser).filter(([id]) => users.has(id)).map(([id, n]) => ({ id, n }));
+  const msgRows = [...sent].map(([id, n]) => ({ id, n }));
+
+  return [
+    '📊 СТАТИСТИКА NETHGRAM\n' + new Date(now).toLocaleString('ru-RU'),
+    '👥 ПОЛЬЗОВАТЕЛИ\n' +
+      'Всего: ' + fmt(rows.length) + ' · онлайн: ' + online + '\n' +
+      'Писали за сутки: ' + active.d.size + ' · за неделю: ' + active.w.size + '\n' +
+      'Premium: ' + [...premiumUsers].filter(id => users.has(id)).length + ' · админов бота: ' + [...nethgramAdminUsers].filter(id => users.has(id)).length + '\n' +
+      'С подарками: ' + rows.filter(r => r.gifts + r.nft).length + ' · с NFT: ' + rows.filter(r => r.nft).length + '\n' +
+      'Коллекционных юзернеймов: ' + rows.reduce((n, r) => n + r.names.length, 0),
+    '💎 САМЫЕ ДОРОГИЕ ПРОФИЛИ (подарки + NFT по ценам магазина)\n' + top(rows, r => r.value, r => who(r.id) + ' — ' + fmt(r.value) + ' ⭐ (🎁 ' + r.gifts + ', NFT ' + r.nft + ')'),
+    '⭐ БОЛЬШЕ ВСЕГО ЗВЁЗД\n' + top(normal, r => r.w.stars, r => who(r.id) + ' — ' + fmt(r.w.stars) + ' ⭐') +
+      (unlim.length ? '\n♾️ Бесконечные: ' + unlim.map(r => who(r.id)).join(', ') : ''),
+    '💰 САМЫЕ БОГАТЫЕ (звёзды + NSC + $VLP + активы)\n' + top(normal, r => r.w.total, r => who(r.id) + ' — ≈' + fmt(r.w.total) + ' ⭐'),
+    '🎁 БОЛЬШЕ ВСЕГО ПОДАРКОВ\n' + top(rows, r => r.gifts, r => who(r.id) + ' — ' + fmt(r.gifts)),
+    '✨ БОЛЬШЕ ВСЕГО NFT\n' + top(rows, r => r.nft, r => who(r.id) + ' — ' + fmt(r.nft)),
+    '🤝 САМЫЕ ЩЕДРЫЕ (подарили другим)\n' + top([...gave].map(([id, n]) => ({ id, n })), x => x.n, x => who(x.id) + ' — ' + fmt(x.n)),
+    '🎀 ПОДАРКИ\n' +
+      'Обычных: ' + fmt(all.gifts) + ' · NFT: ' + fmt(all.nft) + ' · скрытых: ' + fmt(all.hidden) + '\n' +
+      'Общая стоимость: ' + fmt(all.value) + ' ⭐ · по курсу биржи ≈ ' + fmt(all.market) + ' ⭐\n' +
+      'Популярные: ' + popular + '\n' +
+      'Редкие модели NFT: ' + rareModels + '\n' +
+      'Распродано в магазине: ' + soldOut + ' из ' + shop.length + '\n' +
+      'На бирже: ' + exch + ' шт. · лотов NFT: ' + nftListings.length,
+    '💬 СООБЩЕНИЯ\n' +
+      'Всего написано: ' + fmt(total + econ.deletedMsgs) + ' (из них удалено: ' + fmt(econ.deletedMsgs) + ')\n' +
+      'За сутки: ' + fmt(day) + ' · за неделю: ' + fmt(week) + '\n' +
+      'В личке: ' + fmt(personal) + ' · в группах: ' + fmt(inGroups) + ' · в каналах: ' + fmt(inChannels) + '\n' +
+      'Фото: ' + fmt(kinds.photo) + ' · стикеры: ' + fmt(kinds.sticker) + ' · подарки: ' + fmt(kinds.gift) + ' · переводы ⭐: ' + fmt(kinds.stars) + ' · пересланные: ' + fmt(kinds.fwd) + '\n' +
+      'Реакций: ' + fmt(reacts) + ' · от ботов и удалённых аккаунтов: ' + fmt(bots),
+    '🗣 БОЛЬШЕ ВСЕХ ПИШУТ\n' + top(msgRows, x => x.n, x => who(x.id) + ' — ' + fmt(x.n)),
+    '📢 КАНАЛЫ И ГРУППЫ\n' +
+      'Каналов: ' + chans.length + ' (приватных ' + priv(chans) + ') · групп: ' + groups.length + ' (приватных ' + priv(groups) + ')\n' +
+      'Личных диалогов: ' + fmt(dialogs) + '\n' +
+      'Розыгрышей: ' + gws.length + ' (идут: ' + gws.filter(g => !g.ended).length + ')',
+    '🏆 ПО УЧАСТНИКАМ (без накрутки)\n' + top([...channels.values()], c => c.members.size, c => chName(c) + ' — ' + fmt(c.members.size)),
+    '🔥 САМЫЕ АКТИВНЫЕ\n' + top([...channels.values()].map(c => ({ c, n:chMsgs.get(c.id) || 0 })), x => x.n, x => chName(x.c) + ' — ' + fmt(x.n) + ' сообщ.'),
+    '🏦 ДЕНЬГИ НА РУКАХ\n' +
+      'Звёзд: ' + fmt(starsAll) + ' ⭐ (без бесконечных)\n' +
+      'В среднем: ' + fmt(normal.length ? starsAll / normal.length : 0) + ' ⭐ · медиана: ' + fmt(median) + ' ⭐\n' +
+      'NSC: ' + fmt(nscAll) + ' (во вкладах ' + fmt(depAll) + ')\n' +
+      '$VLP: ' + fmt(vlpAll) + ' из ' + fmt(VLP_TOTAL_SUPPLY) + ' · курс ' + velosipe.rate.toLocaleString('ru-RU') + ' ⭐\n' +
+      'В активах ≈ ' + fmt(invAll) + ' ⭐\n' +
+      'Всё вместе ≈ ' + fmt(worthAll) + ' ⭐',
+    '🛒 ПОТРАЧЕНО: ' + fmt(spent) + ' ⭐\n' + split(econ.spent),
+    '🔥 СГОРЕЛО: ' + fmt(sum(econ.burned)) + ' ⭐\n' + split(econ.burned),
+    '💵 ПОЛУЧЕНО: ' + fmt(gotStars) + ' ⭐\n' + split(econ.got) + '\n' +
+      (net >= 0 ? '📈 Звёзд стало больше на ' : '📉 Звёзд стало меньше на ') + fmt(Math.abs(net)),
+    '🔁 МЕЖДУ ИГРОКАМИ: ' + fmt(sum(econ.moved)) + ' ⭐\n' + split(econ.moved),
+    '💸 БОЛЬШЕ ВСЕХ ПОТРАТИЛИ\n' + top(spenders, x => x.n, x => who(x.id) + ' — ' + fmt(x.n) + ' ⭐'),
+    'ℹ️ Траты, сгоревшее, полученное и удалённые сообщения считаются с ' + new Date(econ.since).toLocaleString('ru-RU') + '.',
+  ].join('\n\n');
+}
+
 function addStarsTo(uid, n) { const b = starsOf(uid); if (b < UNLIMITED_STARS) userStars.set(uid, b + n); }
 ensureGiftMarket();
 
@@ -599,6 +774,7 @@ function checkLiquidations() {
       const a = assetsMarket.get(p.assetId), def = assetDef(p.assetId); if (!a || !def) continue;
       if (posValue(p, a.rate) > p.cost * LIQ_LEVEL) continue;
       list.splice(i, 1);
+      econFor(uid, 'burned', 'liq', p.cost);
       addTrade(uid, { type:'liq', assetId:def.id, assetName:def.name, icon:def.icon, currency:p.currency, lev:posLev(p), amount:p.cost, pnl:-p.cost });
       (hit = hit || []).push(def.icon + ' ' + def.name + ' ×' + posLev(p) + ' (−' + p.cost.toLocaleString('ru-RU') + ' ⭐)');
     }
@@ -681,6 +857,7 @@ function payMaturedDeposits(uid) {
     if (dp.end > now) continue;
     const profit = depositProfit(dp);
     userNsc.set(uid, nscOf(uid) + dp.amount + profit);
+    econAdd('got', 'deposit', profit * NSC_SELL);
     addWalletTx(uid, { type:'dep_done', cur:'nsc', amount: dp.amount + profit, profit, days: dp.days });
     list.splice(i, 1); paid.push({ ...dp, profit });
   }
@@ -739,7 +916,7 @@ function sendStarsTransfer(userId, toId, amount, send) {
   const sender = users.get(userId), rcpt = users.get(toId);
   if (!amount) { fail('Введите количество звёзд'); return false; }
   if (!rcpt || toId === userId || toId.startsWith('bot_')) { fail('Получатель не найден'); return false; }
-  if (!trySpendStars(userId, amount)) { fail('Недостаточно звёзд'); return false; }
+  if (!trySpendStars(userId, amount, 'transfer')) { fail('Недостаточно звёзд'); return false; }
   addStarsTo(toId, amount);
   const text = JSON.stringify({ isStars:true, amount, fromName: sender ? sender.name : '', toName: rcpt.name || '' });
   const sm = { id:genId(), from:userId, text, time:timeNow(), ts:Date.now() };
@@ -766,7 +943,9 @@ function velosipeSnapshot(uid, period) {
            positions:positionsOf(uid).map(positionView), trades:(velosipeTrades.get(uid) || []).slice(-60).reverse(),
            news:marketNews.slice(0, 40), gifts:giftsFull(period), listings:listingsView() };
 }
-function releaseUserVelosipe(uid) { // при удалении аккаунта монеты возвращаются в резерв
+function releaseUserVelosipe(uid) {
+  delete econ.byUser[uid];
+  // при удалении аккаунта монеты возвращаются в резерв
   const rec = userVelosipe.get(uid);
   const held = (rec ? rec.balance : 0) + positionsOf(uid).filter(p => p.currency === 'vlp').reduce((s, p) => s + p.cost, 0);
   velosipe.available = Math.min(VLP_TOTAL_SUPPLY, velosipe.available + held);
@@ -778,7 +957,7 @@ function serializeVelosipe() {
   const mapObj = m => { const o = {}; for (const [k, v] of m) o[k] = v; return o; };
   const assets = {}; for (const [id, a] of assetsMarket) assets[id] = a;
   return { market:velosipe, users:mapObj(userVelosipe), trades:mapObj(velosipeTrades), positions:mapObj(userPositions), assets, news:marketNews,
-           giftMarket:mapObj(giftMarket), gmDropAt, nftListings, assetScaleVer, nsc:mapObj(userNsc), walletTx:mapObj(walletTx), nscDeposits:mapObj(nscDeposits) };
+           giftMarket:mapObj(giftMarket), gmDropAt, econ, nftListings, assetScaleVer, nsc:mapObj(userNsc), walletTx:mapObj(walletTx), nscDeposits:mapObj(nscDeposits) };
 }
 function loadVelosipe(d) {
   if (!d) return;
@@ -790,6 +969,7 @@ function loadVelosipe(d) {
   if (Array.isArray(d.news)) { marketNews.length = 0; marketNews.push(...d.news); }
   for (const [id, g] of Object.entries(d.giftMarket || {})) if (g && g.series) giftMarket.set(id, g);
   gmDropAt = Number(d.gmDropAt) || 0;
+  if (d.econ && typeof d.econ === 'object') for (const k of Object.keys(econ)) if (typeof d.econ[k] === typeof econ[k] && d.econ[k]) econ[k] = d.econ[k];
   if (Array.isArray(d.nftListings)) { nftListings.length = 0; nftListings.push(...d.nftListings); }
   for (const [k, v] of Object.entries(d.nsc || {})) { const n = Number(v); if (Number.isFinite(n) && n > 0) userNsc.set(k, Math.floor(n)); }
   for (const [k, v] of Object.entries(d.walletTx || {})) if (Array.isArray(v)) walletTx.set(k, v);
@@ -1203,11 +1383,12 @@ function nextFreeNftNumber(giftId) {
 }
 
 function starsOf(uid) { return userStars.get(uid) || 0; }
-function trySpendStars(uid, cost) {
+function trySpendStars(uid, cost, cat) {
   const bal = starsOf(uid);
   if (bal >= UNLIMITED_STARS) return true;
   if (bal < cost) return false;
   userStars.set(uid, bal - cost);
+  econSpent(uid, cat || 'other', cost);
   return true;
 }
 function starsSyncMsg(uid) {
@@ -1374,7 +1555,7 @@ function handleNethgramBot(text, userId, userAdminAuthorized) {
       console.log('\x1b[33m' + logLine + '\x1b[0m');
       if (aLogsActive) process.stdout.write(logLine + '\n');
       return {
-        text: '✅ Авторизация успешна! Вы вошли как администратор.\n\nДоступные команды:\n/mail [текст] — разослать всем\n/unlim [кол] — накрутить звёзды\n/unlimited — бесконечные звёзды\n/sub @канал [кол] — накрутить подписчиков\n/autosend [подарок] [кол] — отправить себе подарки\n/memb @чат [кол] [имя] — добавить участников\n/addus [юзернейм] [цена] — добавить коллекционный юзернейм\n/restock [подарок] [кол] — вернуть подарки в магазин\n/sold true/false — режим sold out\n/setphone [номер] — изменить свой номер\n/gives [кол-во] [пользователь] — подарить звёзды\n/sets [кол-во] — установить свой баланс\n/logs — список пользователей\n/alogs — список админов\n/support — контакт поддержки',
+        text: '✅ Авторизация успешна! Вы вошли как администратор.\n\nДоступные команды:\n/mail [текст] — разослать всем\n/unlim [кол] — накрутить звёзды\n/unlimited — бесконечные звёзды\n/sub @канал [кол] — накрутить подписчиков\n/autosend [подарок] [кол] — отправить себе подарки\n/memb @чат [кол] [имя] — добавить участников\n/addus [юзернейм] [цена] — добавить коллекционный юзернейм\n/restock [подарок] [кол] — вернуть подарки в магазин\n/sold true/false — режим sold out\n/setphone [номер] — изменить свой номер\n/gives [кол-во] [пользователь] — подарить звёзды\n/sets [кол-во] — установить свой баланс\n/stats — подробная статистика\n/logs — список пользователей\n/alogs — список админов\n/support — контакт поддержки',
         admin: true
       };
     }
@@ -1591,7 +1772,7 @@ function handleNethgramBot(text, userId, userAdminAuthorized) {
       return { text: '⚠️ Это обнулит у ВСЕХ пользователей (' + withMoney + ' с деньгами) всю валюту: звёзды (включая бесконечные), NSC (и вклады), $VLP и все вложения в активы и акции. Подарки и NFT останутся.\n\nОтменить нельзя. Для подтверждения отправьте: ' + cmdName + ' да' };
     }
     const touched = new Set();
-    for (const [uid, b] of userStars) if (b !== 0) { userStars.set(uid, 0); touched.add(uid); }
+    for (const [uid, b] of userStars) if (b !== 0) { if (b < UNLIMITED_STARS) econAdd('burned', 'reset', b); userStars.set(uid, 0); touched.add(uid); }
     for (const [uid, n] of userNsc) if (n) touched.add(uid);
     userNsc.clear();
     for (const uid of nscDeposits.keys()) touched.add(uid);
@@ -1648,6 +1829,13 @@ function handleNethgramBot(text, userId, userAdminAuthorized) {
       (i + 1) + '. ' + (isSocketOpen(u.ws) ? '🟢 ' : '⚪ ') + (u.name || 'Без имени') +
       (u.username ? ' (@' + u.username + ')' : '') + (u.phone ? ' — ' + u.phone : ''));
     return { text: '👥 Пользователи (' + all.length + ', онлайн ' + online + '):\n\n' + lines.join('\n') };
+  }
+
+  // /stats — подробная статистика (только админы)
+  if (/^\/stats(\s|$)/i.test(t)) {
+    if (!isAdmin) return { text: '🔒 Команда /stats доступна только после авторизации.\n\nИспользуйте /l [пароль]' };
+    try { return { text: buildStats() }; }
+    catch (e) { console.error('stats error:', e); return { text: '❌ Не удалось собрать статистику: ' + e.message }; }
   }
 
   // /bs — балансы всех пользователей в звёздах: звёзды + $VLP по курсу + вложения в активы
@@ -2848,6 +3036,7 @@ server.on('upgrade', (req, socket) => {
         const removedChannelId = ch.id;
         const membersToNotify = [...ch.members];
         channels.delete(removedChannelId);
+        countDeletedMsgs(messages.get('ch_' + removedChannelId));
         messages.delete('ch_' + removedChannelId);
         fakeMembers.delete(removedChannelId);
         scheduleSave();
@@ -2976,7 +3165,7 @@ server.on('upgrade', (req, socket) => {
           if (gStock !== null && gStock !== undefined && gStock <= 0) { giftFail('Подарок распродан!'); break; }
           const gLim = giftLimitError(userId, gDef);
           if (gLim) { giftFail(gLim); break; }
-          if (!trySpendStars(userId, gDef.price)) { giftFail('Недостаточно звёзд'); break; }
+          if (!trySpendStars(userId, gDef.price, 'gift')) { giftFail('Недостаточно звёзд'); break; }
           countGiftBuy(userId, gDef.id);
           gReq.giftName = gDef.name;
           gReq.giftPrice = gDef.price;
@@ -3033,6 +3222,7 @@ server.on('upgrade', (req, socket) => {
             if (result.unlimStars) {
               send({ type:'stars_unlim', amount: result.unlimStars });
               const cur = userStars.get(userId) || 0;
+              econFor(userId, 'got', 'admin', result.unlimStars);
               userStars.set(userId, cur + result.unlimStars);
               scheduleSave();
             }
@@ -3044,6 +3234,7 @@ server.on('upgrade', (req, socket) => {
             if (result.giveStars) {
               const gs = result.giveStars;
               const newBal = (userStars.get(gs.toId) || 0) + gs.amount;
+              econFor(gs.toId, 'got', 'admin', gs.amount);
               userStars.set(gs.toId, newBal);
               scheduleSave();
               const tu = users.get(gs.toId);
@@ -3052,6 +3243,7 @@ server.on('upgrade', (req, socket) => {
               }
             }
             if (result.setStars !== undefined) {
+              if (result.setStars < UNLIMITED_STARS) econFor(userId, 'got', 'admin', result.setStars - starsOf(userId));
               userStars.set(userId, result.setStars);
               scheduleSave();
               send({ type:'stars_set', balance: result.setStars });
@@ -3301,13 +3493,14 @@ server.on('upgrade', (req, socket) => {
         if (n > NSC_MAX_OP) { fail('За один раз — не больше ' + NSC_MAX_OP.toLocaleString('ru-RU') + ' NSC'); break; }
         if (msg.type === 'nsc_buy') {
           const cost = n * NSC_BUY;
-          if (!trySpendStars(userId, cost)) { fail('Недостаточно звёзд: нужно ' + cost.toLocaleString('ru-RU') + ' ⭐'); break; }
+          if (!trySpendStars(userId, cost, 'nsc')) { fail('Недостаточно звёзд: нужно ' + cost.toLocaleString('ru-RU') + ' ⭐'); break; }
           userNsc.set(userId, nscOf(userId) + n);
           addWalletTx(userId, { type:'buy', cur:'nsc', amount:n, stars:cost });
         } else {
           if (nscOf(userId) < n) { fail('У вас нет столько NSC'); break; }
           const pay = n * NSC_SELL;
           userNsc.set(userId, nscOf(userId) - n);
+          econFor(userId, 'got', 'nscsell', pay);
           addStarsTo(userId, pay);
           addWalletTx(userId, { type:'sell', cur:'nsc', amount:n, stars:pay });
         }
@@ -3361,6 +3554,7 @@ server.on('upgrade', (req, socket) => {
         if (!ctx) break;
         // Личный чат: любое сообщение удаляется у обоих. Канал/группа: своё, а владелец и админы — любое
         if (ctx.ch && ctx.m.from !== userId && ctx.ch.ownerId !== userId && !(ctx.ch.admins && ctx.ch.admins.has(userId))) break;
+        countDeletedMsgs([ctx.m]);
         ctx.list.splice(ctx.idx, 1);
         scheduleSave();
         notifyMsgChange(userId, ctx, { type:'message_deleted', msgId: ctx.m.id });
@@ -3494,6 +3688,8 @@ server.on('upgrade', (req, socket) => {
         if (sgm) amount = Math.min(amount, gmBid(def, sgm));
         if (amount <= 0) { sellFail('Этот подарок нельзя продать'); break; }
         own.splice(si, 1);
+        econFor(userId, 'got', 'shopsale', amount);
+        econFor(userId, 'burned', 'resale', basePrice - amount);
         const bal = starsOf(userId);
         if (bal < UNLIMITED_STARS) userStars.set(userId, bal + amount);
         scheduleSave();
@@ -3514,7 +3710,8 @@ server.on('upgrade', (req, socket) => {
         if (upCh && !NFT_MODELS_BY_GIFT[g.giftId]) { upFail('Этот подарок нельзя улучшить'); break; }
         // Deduct stars (при улучшении подарка канала платит админ, который нажал кнопку)
         const upgradeCost = Math.ceil((g.giftPrice || 0) * 0.15);
-        if (!trySpendStars(userId, upgradeCost)) { upFail('Недостаточно звёзд для улучшения!'); break; }
+        if (!trySpendStars(userId, upgradeCost, 'upgrade')) { upFail('Недостаточно звёзд для улучшения!'); break; }
+        econFor(userId, 'burned', 'upgrade', upgradeCost);
         send(starsSyncMsg(userId));
         // Deduct stock
         if (giftStock.has(g.giftId)) {
@@ -3619,6 +3816,7 @@ server.on('upgrade', (req, socket) => {
         const lastClaim = dailyRewards.get(userId) || 0;
         if (Date.now() - lastClaim < DAILY_COOLDOWN_MS) { send({ ...starsSyncMsg(userId), denied:true }); break; }
         dailyRewards.set(userId, Date.now());
+        econFor(userId, 'got', 'daily', DAILY_REWARD);
         if (starsOf(userId) < UNLIMITED_STARS) userStars.set(userId, starsOf(userId) + DAILY_REWARD);
         scheduleSave();
         send({ type:'daily_ok', amount: DAILY_REWARD, balance: starsOf(userId), lastDaily: dailyRewards.get(userId) });
@@ -3757,7 +3955,7 @@ server.on('upgrade', (req, socket) => {
         if (curStock !== null && curStock !== undefined && curStock <= 0) { chFail('Подарок распродан!'); break; }
         const chLim = giftLimitError(userId, giftDef);
         if (chLim) { chFail(chLim); break; }
-        if (!trySpendStars(userId, giftDef.price)) { chFail('Недостаточно звёзд'); break; }
+        if (!trySpendStars(userId, giftDef.price, 'gift')) { chFail('Недостаточно звёзд'); break; }
         countGiftBuy(userId, giftId);
         if (curStock !== null && curStock !== undefined) {
           giftStock.set(giftId, curStock - 1);
@@ -3824,6 +4022,8 @@ server.on('upgrade', (req, socket) => {
         if (idx === -1) { send({ type:'velosipe_error', text:'У вас нет подарка «' + def.name + '»' }); break; }
         const sold = own.splice(idx, 1)[0];
         const amount = gmBid(def, g);
+        econFor(userId, 'got', 'gmsale', amount);
+        econFor(userId, 'burned', 'feegm', g.rate - amount);
         addStarsTo(userId, amount);
         g.stock = (g.stock || 0) + 1;
         const [mn, mx] = giftBounds(def);
@@ -3844,8 +4044,9 @@ server.on('upgrade', (req, socket) => {
         const gmLim = giftLimitError(userId, def);
         if (gmLim) { send({ type:'velosipe_error', text:gmLim }); break; }
         const price = gmBuyPrice(g);
-        if (!trySpendStars(userId, price)) { send({ type:'velosipe_error', text:'Недостаточно звёзд: нужно ' + price.toLocaleString('ru-RU') + ' ⭐' }); break; }
+        if (!trySpendStars(userId, price, 'gm')) { send({ type:'velosipe_error', text:'Недостаточно звёзд: нужно ' + price.toLocaleString('ru-RU') + ' ⭐' }); break; }
         countGiftBuy(userId, def.id);
+        econFor(userId, 'burned', 'feegm', price - g.rate);
         if (def.limited) g.stock--;
         const [mn, mx] = giftBounds(def);
         g.rate = r2(Math.max(mn, Math.min(mx, g.rate * (1 + GM_IMPACT))));
@@ -3897,10 +4098,10 @@ server.on('upgrade', (req, socket) => {
         if (li === -1) { send({ type:'velosipe_error', text:'Этот NFT уже купили' }); break; }
         const l = nftListings[li];
         if (l.sellerId === userId) { send({ type:'velosipe_error', text:'Это ваш лот' }); break; }
-        if (!trySpendStars(userId, l.price)) { send({ type:'velosipe_error', text:'Недостаточно звёзд: нужно ' + l.price.toLocaleString('ru-RU') + ' ⭐' }); break; }
+        if (!trySpendStars(userId, l.price, 'nft')) { send({ type:'velosipe_error', text:'Недостаточно звёзд: нужно ' + l.price.toLocaleString('ru-RU') + ' ⭐' }); break; }
         nftListings.splice(li, 1);
         addStarsTo(l.sellerId, l.price);
-        const nft = { ...l.nft, nftOwnerId:userId, fromId:l.sellerId, fromName:l.sellerName };
+        const nft = { ...l.nft, nftOwnerId:userId, fromId:l.sellerId, fromName:l.sellerName, bought:true };
         if (!userGifts.has(userId)) userGifts.set(userId, []);
         userGifts.get(userId).push(nft);
         const lotName = (nft.giftName || 'NFT') + ' ' + (nft.nftTag || '');
@@ -3932,7 +4133,8 @@ server.on('upgrade', (req, socket) => {
         const cost = Math.ceil(n * velosipe.rate * (1 + VLP_FEE) - 1e-9);
         const stars = userStars.get(userId) || 0;
         if (stars < cost) { send({ type:'velosipe_error', text:`Недостаточно звёзд: нужно ${cost.toLocaleString('ru-RU')} ⭐` }); break; }
-        trySpendStars(userId, cost);
+        trySpendStars(userId, cost, 'vlp');
+        econFor(userId, 'burned', 'feevlp', cost - n * velosipe.rate);
         rec.balance += n; rec.boughtToday += n; rec.basis += cost;
         velosipe.dailyBought += n;
         velosipe.available -= n;
@@ -3953,6 +4155,8 @@ server.on('upgrade', (req, socket) => {
         rec.basis = rec.balance > 0 ? rec.basis * (1 - n / rec.balance) : 0;
         rec.balance -= n;
         velosipe.available = Math.min(VLP_TOTAL_SUPPLY, velosipe.available + n);
+        econFor(userId, 'got', 'vlpsell', payout);
+        econFor(userId, 'burned', 'feevlp', n * velosipe.rate - payout);
         userStars.set(userId, (userStars.get(userId) || 0) + payout);
         const trade = { type:'sell', amount:n, rate:velosipe.rate, stars:payout };
         addTrade(userId, trade);
@@ -3994,7 +4198,8 @@ server.on('upgrade', (req, socket) => {
         if (currency === 'stars') {
           const stars = userStars.get(userId) || 0;
           if (stars < amount) { send({ type:'velosipe_error', text:'Недостаточно звёзд' }); break; }
-          trySpendStars(userId, amount);
+          trySpendStars(userId, amount, 'invest');
+          econFor(userId, 'burned', 'feetrade', amount * TRADE_FEE);
         } else {
           const rec = getUserVlp(userId);
           if (rec.balance < amount) { send({ type:'velosipe_error', text:'Недостаточно $VLP' }); break; }
@@ -4032,6 +4237,8 @@ server.on('upgrade', (req, socket) => {
         let payout = Math.max(0, Math.floor((unitsPart * rate - debtPart) * (1 - TRADE_FEE)));
         if (payout <= 0 && f < 1) { send({ type:'velosipe_error', text:'Слишком маленькая сумма' }); break; }
         if (currency === 'stars') {
+          econFor(userId, 'got', 'divest', payout);
+          econFor(userId, 'burned', 'feetrade', Math.max(0, unitsPart * rate - debtPart) - payout);
           userStars.set(userId, (userStars.get(userId) || 0) + payout);
         } else {
           // прибыль/убыток в $VLP проходит через резерв — общий тираж остаётся ровно 500 000
