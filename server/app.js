@@ -456,7 +456,7 @@ function buildStats() {
     shopsale:'продажа подарков', gmsale:'продажа подарков бирже', nscsell:'обмен NSC', vlpsell:'продажа $VLP', divest:'продажа активов',
     daily:'ежедневные награды', admin:'выдано админами', feevlp:'комиссия $VLP', feetrade:'комиссия активов', feegm:'комиссия биржи подарков',
     liq:'ликвидации', resale:'потери при продаже подарков', reset:'обнуление (/rs)', transfer:'переводы между игроками', nft:'NFT-маркет',
-    deposit:'проценты по вкладам (в ⭐)', other:'прочее',
+    deposit:'проценты по вкладам (в ⭐)', loan:'кредиты', loanfee:'проценты и пени по кредитам', other:'прочее',
   };
   const split = o => { const e = Object.entries(o).sort((a, b) => b[1] - a[1]); return e.length ? e.map(([k, v]) => '   • ' + (NAMES[k] || k) + ': ' + fmt(v)).join('\n') : '   • пока ничего'; };
   // проценты по вкладам приходят в NSC, поэтому в балансе звёзд не участвуют
@@ -506,6 +506,11 @@ function buildStats() {
       '$VLP: ' + fmt(vlpAll) + ' из ' + fmt(VLP_TOTAL_SUPPLY) + ' · курс ' + velosipe.rate.toLocaleString('ru-RU') + ' ⭐\n' +
       'В активах ≈ ' + fmt(invAll) + ' ⭐\n' +
       'Всё вместе ≈ ' + fmt(worthAll) + ' ⭐',
+    '💳 КРЕДИТЫ\n' +
+      'Открыто: ' + loans.size + ' · просрочено: ' + [...loans.values()].filter(l => l.overdue).length + '\n' +
+      'Общий долг: ' + fmt(sum([...loans.values()].map(l => l.debt))) + ' ⭐ · в том числе пени: ' + fmt(sum([...loans.values()].map(l => l.penalty))) + ' ⭐\n' +
+      'Погашено вовремя: ' + fmt(sum([...loanHistory.values()].map(h => h.ok))) + ' · с просрочкой: ' + fmt(sum([...loanHistory.values()].map(h => h.late))) + '\n' +
+      'Главные должники:\n' + top([...loans].map(([id, l]) => ({ id, l })), x => x.l.debt, x => who(x.id) + ' — ' + fmt(x.l.debt) + ' ⭐' + (x.l.overdue ? ' 🚨 просрочен' : '')),
     '🛒 ПОТРАЧЕНО: ' + fmt(spent) + ' ⭐\n' + split(econ.spent),
     '🔥 СГОРЕЛО: ' + fmt(sum(econ.burned)) + ' ⭐\n' + split(econ.burned),
     '💵 ПОЛУЧЕНО: ' + fmt(gotStars) + ' ⭐\n' + split(econ.got) + '\n' +
@@ -878,6 +883,202 @@ function checkDeposits() {
   } catch (e) { console.error('deposits error:', e.message); }
 }
 
+// ── Кредиты в звёздах ──
+// Один кредит на человека. Лимит растёт, когда кредиты гасятся вовремя. Пока есть долг, нельзя передавать
+// ценности другим (иначе кредит уводится на второй аккаунт). Просрочка: автосписание → пени → взыскание валюты.
+const LOAN_PLANS = [
+  { id:'l1', days:1, rate:0.03 },
+  { id:'l3', days:3, rate:0.08 },
+  { id:'l7', days:7, rate:0.18 },
+];
+const LOAN_LIMITS      = [500, 2000, 5000, 15000, 30000]; // лимит по уровню кредитной истории
+const LOAN_MIN         = 50;
+const LOAN_MIN_AGE     = 3 * 86400e3;   // новым аккаунтам кредит не дают
+const LOAN_LEVEL_HOLD  = 12 * 3600e3;   // кредит короче не повышает уровень (нельзя «накрутить» историю за минуту)
+const LOAN_PENALTY     = 0.03;          // пени в день от остатка долга
+const LOAN_PENALTY_CAP = 1;             // пени за всё время — не больше 100% суммы кредита
+const LOAN_SEIZE_AFTER = 3 * 86400e3;   // через сколько просрочки взыскиваются NSC, вклады, $VLP и активы
+const LOAN_BAN         = 7 * 86400e3;   // после просроченного кредита новый не дают столько времени
+const loans       = new Map(); // userId -> {id, amount, days, rate, start, due, debt, paid, penalty, nextPen, overdue, seized, reminded}
+const loanHistory = new Map(); // userId -> {level, ok, late, banUntil}
+const loanHist = uid => loanHistory.get(uid) || { level:0, ok:0, late:0, banUntil:0 };
+const loanLimit = uid => LOAN_LIMITS[Math.min(loanHist(uid).level, LOAN_LIMITS.length - 1)];
+const loanDebt = uid => { const l = loans.get(uid); return l ? l.debt : 0; };
+const starsTxt = n => Math.ceil(n).toLocaleString('ru-RU') + ' ⭐';
+/** Почему кредит сейчас недоступен (null — доступен) */
+function loanDenied(uid) {
+  const u = users.get(uid), h = loanHist(uid), now = Date.now();
+  if (!u) return 'Аккаунт не найден';
+  if (loans.has(uid)) return 'Сначала погасите текущий кредит';
+  if (starsOf(uid) >= UNLIMITED_STARS) return 'С бесконечными звёздами кредит не нужен';
+  if (u.createdAt && now - u.createdAt < LOAN_MIN_AGE) return 'Кредиты доступны через 3 дня после регистрации';
+  if (h.banUntil > now) return 'Из-за просрочки кредиты недоступны до ' + new Date(h.banUntil).toLocaleDateString('ru-RU');
+  return null;
+}
+function loanView(uid) {
+  const l = loans.get(uid), h = loanHist(uid);
+  return { active: l ? { amount:l.amount, debt:l.debt, paid:l.paid, penalty:l.penalty, days:l.days, start:l.start, due:l.due, overdue:!!l.overdue, seized:!!l.seized,
+                         seizeAt:l.due + LOAN_SEIZE_AFTER } : null,
+           limit:loanLimit(uid), min:LOAN_MIN, level:h.level + 1, levels:LOAN_LIMITS.length, ok:h.ok, late:h.late,
+           denied:l ? null : loanDenied(uid), plans:LOAN_PLANS, penaltyRate:LOAN_PENALTY };
+}
+/** Сообщение от бота Nethgram + уведомление на телефон */
+function botNotify(uid, text) {
+  const u = users.get(uid); if (!u) return;
+  const m = botReply('bot_nethgram', text);
+  pushBotMsg(chatKey(uid, 'bot_nethgram'), m);
+  if (isSocketOpen(u.ws)) {
+    safeSend(u.ws, { type:'message', chatWith:'bot_nethgram', message:m });
+    safeSend(u.ws, { type:'new_message_notify', fromId:'bot_nethgram', fromName:'Nethgram', text });
+  }
+  pushNotify(uid, { id:m.id, chatId:'bot_nethgram', title:'Nethgram', text, ts:m.ts });
+}
+function loanSync(uid) {
+  const u = users.get(uid);
+  if (!u || !isSocketOpen(u.ws)) return;
+  safeSend(u.ws, starsSyncMsg(uid));
+  safeSend(u.ws, walletView(uid));
+}
+/** Списать с баланса в счёт долга до n звёзд. Возвращает, сколько списано. */
+function payLoan(uid, n) {
+  const l = loans.get(uid); if (!l) return 0;
+  const bal = starsOf(uid), unlim = bal >= UNLIMITED_STARS;
+  const pay = Math.max(0, Math.floor(Math.min(n, l.debt, unlim ? Infinity : bal)));
+  if (!pay) return 0;
+  if (!unlim) {
+    userStars.set(uid, bal - pay);
+    econAdd('spent', 'loan', pay);
+    // сверх тела кредита — проценты и пени, эти звёзды уходят из игры
+    econAdd('burned', 'loanfee', Math.max(0, l.paid + pay - l.amount) - Math.max(0, l.paid - l.amount));
+  }
+  l.paid += pay; l.debt -= pay;
+  addWalletTx(uid, { type:'loan_pay', cur:'stars', amount:pay, left:l.debt });
+  if (l.debt <= 0) {
+    loans.delete(uid);
+    const h = { ...loanHist(uid) };
+    if (l.overdue) { h.late++; h.level = 0; h.banUntil = Date.now() + LOAN_BAN; }
+    else {
+      h.ok++;
+      if (Date.now() - l.start >= LOAN_LEVEL_HOLD && l.amount >= loanLimit(uid) / 2) h.level = Math.min(h.level + 1, LOAN_LIMITS.length - 1);
+    }
+    loanHistory.set(uid, h);
+    botNotify(uid, '✅ Кредит полностью погашен. ' + (l.overdue
+      ? 'Из-за просрочки кредитная история сброшена, новый кредит будет доступен через 7 дней.'
+      : 'Ваш лимит: ' + starsTxt(loanLimit(uid)) + '.'));
+  }
+  scheduleSave();
+  return pay;
+}
+/** Взыскать валюту: NSC → вклады → $VLP → активы. Ровно столько, сколько нужно; подарки и NFT не трогаем. */
+function seizeForLoan(uid) {
+  const l = loans.get(uid); if (!l) return 0;
+  const before = l.debt, need = () => loanDebt(uid);
+  const take = (stars, cat) => { if (stars > 0) { econFor(uid, 'got', cat, stars); addStarsTo(uid, stars); payLoan(uid, need()); } };
+  const takeNsc = () => {
+    const n = Math.min(nscOf(uid), Math.ceil(need() / NSC_SELL));
+    if (n > 0) { userNsc.set(uid, nscOf(uid) - n); take(n * NSC_SELL, 'nscsell'); }
+  };
+  takeNsc();
+  while (need() && depositsOf(uid).length) { // вклад закрывается досрочно, без процентов
+    const list = depositsOf(uid), dp = list.shift();
+    if (!list.length) nscDeposits.delete(uid);
+    userNsc.set(uid, nscOf(uid) + dp.amount);
+    takeNsc();
+  }
+  const sellVlp = () => {
+    const rec = getUserVlp(uid), n = Math.min(rec.balance, Math.ceil(need() / (velosipe.rate * (1 - VLP_FEE))));
+    if (n <= 0) return;
+    const payout = Math.floor(n * velosipe.rate * (1 - VLP_FEE));
+    rec.basis *= 1 - n / rec.balance;
+    rec.balance -= n;
+    velosipe.available = Math.min(VLP_TOTAL_SUPPLY, velosipe.available + n);
+    econFor(uid, 'burned', 'feevlp', n * velosipe.rate - payout);
+    take(payout, 'vlpsell');
+  };
+  if (need()) sellVlp();
+  while (need() && positionsOf(uid).length) { // позиции закрываются по текущему курсу с обычной комиссией
+    const list = positionsOf(uid), pos = list.shift(), a = assetsMarket.get(pos.assetId);
+    if (!a) continue;
+    const gross = Math.max(0, pos.units * a.rate - (pos.debt || 0));
+    let payout = Math.floor(gross * (1 - TRADE_FEE));
+    const def = assetDef(pos.assetId);
+    if (pos.currency === 'vlp') {
+      const delta = payout - pos.cost;
+      if (delta > 0) { const extra = Math.min(delta, velosipe.available); payout = pos.cost + extra; velosipe.available -= extra; }
+      else velosipe.available = Math.min(VLP_TOTAL_SUPPLY, velosipe.available - delta);
+      const rec = getUserVlp(uid); rec.balance += payout; rec.basis += pos.basis;
+    } else econFor(uid, 'burned', 'feetrade', gross - payout);
+    addTrade(uid, { type:'divest', assetId:pos.assetId, assetName:def ? def.name : '', icon:def ? def.icon : '', currency:pos.currency, amount:payout, pnl:payout - pos.cost, lev:posLev(pos) });
+    if (pos.currency === 'vlp') sellVlp(); else take(payout, 'divest');
+  }
+  return before - need();
+}
+/** Обработать сроки одного кредита. Вызывается по таймеру и перед операциями должника. */
+function processLoan(uid) {
+  const l = loans.get(uid); if (!l) return;
+  if (!users.has(uid)) { loans.delete(uid); loanHistory.delete(uid); return; }
+  const now = Date.now();
+  if (now < l.due) {
+    const warn = l.days > 1 ? 86400e3 : 6 * 3600e3;
+    if (!l.reminded && l.due - now <= warn) {
+      l.reminded = true; scheduleSave();
+      botNotify(uid, '⏰ Скоро срок кредита: до ' + (l.days > 1 ? 'конца осталось меньше суток' : 'конца осталось меньше 6 часов') + '. К оплате ' + starsTxt(l.debt) +
+        '. В срок сумма спишется автоматически, если на балансе хватит звёзд.');
+    }
+    return;
+  }
+  const first = !l.overdue;
+  let taken = payLoan(uid, l.debt);
+  if (!loans.has(uid)) { loanSync(uid); return; } // хватило — кредит закрыт
+  if (first) { l.overdue = true; l.nextPen = l.due; }
+  let pen = 0;
+  while (l.nextPen <= now) { // по одной порции пеней за каждые начатые сутки, даже если сервер спал
+    const add = Math.min(Math.ceil(l.debt * LOAN_PENALTY), Math.floor(l.amount * LOAN_PENALTY_CAP) - l.penalty);
+    if (add > 0) { l.debt += add; l.penalty += add; pen += add; }
+    l.nextPen += 86400e3;
+  }
+  if (first) botNotify(uid, '🚨 Кредит просрочен!' + (taken ? ' Списано с баланса: ' + starsTxt(taken) + '.' : '') + ' Пени: ' + starsTxt(pen) + '. Долг: ' + starsTxt(l.debt) +
+    '.\n\nКаждый день начисляются пени ' + Math.round(LOAN_PENALTY * 100) + '%, все поступающие звёзды идут в счёт долга, покупки и переводы закрыты. ' +
+    'Через 3 дня просрочки будут взысканы NSC, вклады, $VLP и активы. Погасить: Кошелёк → Кредит.');
+  else if (pen) botNotify(uid, '⚠️ Начислены пени по просроченному кредиту: ' + starsTxt(pen) + '. Долг: ' + starsTxt(l.debt) + '.');
+  if (now >= l.due + LOAN_SEIZE_AFTER) {
+    const got = seizeForLoan(uid);
+    taken += got;
+    if (got) {
+      if (loans.has(uid)) l.seized = true;
+      botNotify(uid, '⚖️ По просроченному кредиту взыскано имущество на ' + starsTxt(got) + '.' + (loans.has(uid) ? ' Осталось долга: ' + starsTxt(loanDebt(uid)) + '.' : ''));
+    }
+  }
+  if (taken || pen || first) { scheduleSave(); loanSync(uid); }
+}
+function checkLoans() {
+  for (const uid of [...loans.keys()]) try { processLoan(uid); } catch (e) { console.error('loan error:', e.message); }
+}
+// С долгом нельзя передавать ценности другим; с просрочкой — ещё и тратить
+const LOAN_NO_TRANSFER = new Set(['send_stars', 'wallet_send', 'send_channel_gift', 'transfer_nft', 'nft_list', 'nft_buy']);
+const LOAN_NO_SPEND = new Set(['nsc_buy', 'nsc_deposit', 'gm_buy', 'buy_velosipe', 'invest_asset', 'upgrade_to_nft']);
+/** true — операция запрещена из-за кредита (ответ пользователю уже отправлен) */
+function loanGuard(uid, msg, send) {
+  const isGift = msg.type === 'send_message' && !!msg.isGift;
+  const transfer = LOAN_NO_TRANSFER.has(msg.type) || (isGift && msg.toId !== uid) || (msg.type === 'upgrade_to_nft' && !!msg.channelId);
+  if (!transfer && !isGift && !LOAN_NO_SPEND.has(msg.type)) return false;
+  processLoan(uid);
+  const l = loans.get(uid);
+  if (!l || (!transfer && !l.overdue)) return false;
+  const text = l.overdue ? 'Кредит просрочен: сначала погасите долг ' + starsTxt(l.debt) : 'Пока не погашен кредит, нельзя передавать звёзды, NSC, подарки и торговать NFT';
+  if (isGift || msg.type === 'send_channel_gift') {
+    let giftId = msg.giftId;
+    if (isGift) try { giftId = JSON.parse(msg.text).giftId; } catch (e) {}
+    const def = GIFT_DEFS.find(g => g.id === giftId);
+    send({ ...starsSyncMsg(uid), type:'gift_failed', msgId:msg.msgId, toId:msg.toId, text, refund:def ? def.price : 0 });
+  } else if (msg.type === 'send_stars') send({ type:'stars_send_failed', text, balance:starsOf(uid) });
+  else if (msg.type === 'wallet_send' || msg.type === 'nsc_buy' || msg.type === 'nsc_deposit') send({ type:'wallet_error', text });
+  else if (msg.type === 'transfer_nft' || msg.type === 'upgrade_to_nft') send(msg.fromChannelId || msg.channelId || msg.type === 'upgrade_to_nft'
+    ? { type:'channel_gift_failed', text, balance:starsOf(uid) } : { type:'error', text });
+  else send({ type:'velosipe_error', text });
+  return true;
+}
+
 /** Всё, что есть у пользователя, в звёздах: звёзды + NSC + $VLP по курсу + вложения в активы */
 function userWorth(uid) {
   const stars = starsOf(uid), unlim = stars >= UNLIMITED_STARS;
@@ -889,12 +1090,13 @@ function userWorth(uid) {
     inv += p.currency === 'vlp' ? v * velosipe.rate : v;
   }
   const nscDep = depositLocked(uid), nsc = nscOf(uid) + nscDep, vlpStars = vlp * velosipe.rate, nscStars = nsc * NSC_SELL;
-  return { stars, unlim, vlp, vlpStars, inv, nsc, nscDep, nscStars, total: (unlim ? 0 : stars) + vlpStars + inv + nscStars };
+  const debt = loanDebt(uid);
+  return { stars, unlim, vlp, vlpStars, inv, nsc, nscDep, nscStars, debt, total: (unlim ? 0 : stars) + vlpStars + inv + nscStars - debt };
 }
 function walletView(uid) {
   const w = userWorth(uid);
   return { type:'wallet', stars:w.stars, unlim:w.unlim, nsc:w.nsc - w.nscDep, nscDep:w.nscDep, vlp:w.vlp, vlpRate:velosipe.rate,
-           deposits: depositsOf(uid).map(dp => ({ ...dp, profit: depositProfit(dp) })), plans: NSC_DEPOSIT_PLANS, depMax: NSC_DEPOSIT_MAX, now: Date.now(),
+           deposits: depositsOf(uid).map(dp => ({ ...dp, profit: depositProfit(dp) })), loan: loanView(uid), plans: NSC_DEPOSIT_PLANS, depMax: NSC_DEPOSIT_MAX, now: Date.now(),
            vlpChange:pct(velosipe.prevRate, velosipe.rate), vlpStars:Math.floor(w.vlpStars), invest:Math.floor(w.inv),
            total:Math.floor(w.total), nscBuy:NSC_BUY, nscSell:NSC_SELL, tx:(walletTx.get(uid) || []).slice(-50).reverse() };
 }
@@ -950,14 +1152,14 @@ function releaseUserVelosipe(uid) {
   const held = (rec ? rec.balance : 0) + positionsOf(uid).filter(p => p.currency === 'vlp').reduce((s, p) => s + p.cost, 0);
   velosipe.available = Math.min(VLP_TOTAL_SUPPLY, velosipe.available + held);
   userVelosipe.delete(uid); velosipeTrades.delete(uid); userPositions.delete(uid);
-  userNsc.delete(uid); walletTx.delete(uid); nscDeposits.delete(uid);
+  userNsc.delete(uid); walletTx.delete(uid); nscDeposits.delete(uid); loans.delete(uid); loanHistory.delete(uid);
 }
 
 function serializeVelosipe() {
   const mapObj = m => { const o = {}; for (const [k, v] of m) o[k] = v; return o; };
   const assets = {}; for (const [id, a] of assetsMarket) assets[id] = a;
   return { market:velosipe, users:mapObj(userVelosipe), trades:mapObj(velosipeTrades), positions:mapObj(userPositions), assets, news:marketNews,
-           giftMarket:mapObj(giftMarket), gmDropAt, econ, nftListings, assetScaleVer, nsc:mapObj(userNsc), walletTx:mapObj(walletTx), nscDeposits:mapObj(nscDeposits) };
+           giftMarket:mapObj(giftMarket), gmDropAt, econ, loans:mapObj(loans), loanHistory:mapObj(loanHistory), nftListings, assetScaleVer, nsc:mapObj(userNsc), walletTx:mapObj(walletTx), nscDeposits:mapObj(nscDeposits) };
 }
 function loadVelosipe(d) {
   if (!d) return;
@@ -969,6 +1171,8 @@ function loadVelosipe(d) {
   if (Array.isArray(d.news)) { marketNews.length = 0; marketNews.push(...d.news); }
   for (const [id, g] of Object.entries(d.giftMarket || {})) if (g && g.series) giftMarket.set(id, g);
   gmDropAt = Number(d.gmDropAt) || 0;
+  for (const [k, v] of Object.entries(d.loans || {})) if (v && v.debt > 0) loans.set(k, v);
+  for (const [k, v] of Object.entries(d.loanHistory || {})) if (v) loanHistory.set(k, v);
   if (d.econ && typeof d.econ === 'object') for (const k of Object.keys(econ)) if (typeof d.econ[k] === typeof econ[k] && d.econ[k]) econ[k] = d.econ[k];
   if (Array.isArray(d.nftListings)) { nftListings.length = 0; nftListings.push(...d.nftListings); }
   for (const [k, v] of Object.entries(d.nsc || {})) { const n = Number(v); if (Number.isFinite(n) && n > 0) userNsc.set(k, Math.floor(n)); }
@@ -999,7 +1203,7 @@ function saveNow() {
       id:u.id, name:u.name, phone:u.phone, initials:u.initials, color:u.color,
       avatarUrl:u.avatarUrl||null, username:u.username||null, wornNft:u.wornNft||null, nameBadge:u.nameBadge||null,
       profileBg:u.profileBg||null, bio:u.bio||'', cloudPwd:u.cloudPwd||null, tokens:u.tokens||[],
-      verifiedOrg:u.verifiedOrg||null, pushDevices:u.pushDevices||null, assetAlerts:!!u.assetAlerts, giftsOrdered:!!u.giftsOrdered,
+      verifiedOrg:u.verifiedOrg||null, pushDevices:u.pushDevices||null, createdAt:u.createdAt||null, assetAlerts:!!u.assetAlerts, giftsOrdered:!!u.giftsOrdered,
     }));
     const messagesObj = {};
     for (const [k, v] of messages) messagesObj[k] = v;
@@ -1467,6 +1671,8 @@ setInterval(saveNow, 30000);
 setInterval(tickMarket, VLP_TICK_MS);
 setInterval(checkGiftRestock, 60e3);
 setInterval(checkDeposits, 60e3);
+setInterval(checkLoans, 60e3);
+setTimeout(checkLoans, 10e3);
 setTimeout(checkGiftRestock, 5e3);
 setInterval(checkGmDrop, 60e3);
 setTimeout(checkGmDrop, 8e3);
@@ -1769,7 +1975,7 @@ function handleNethgramBot(text, userId, userAdminAuthorized) {
     if (t.substring(3).trim().toLowerCase() !== 'да') {
       let withMoney = 0;
       for (const u of users.values()) { const w = userWorth(u.id); if (w.stars > 0 || w.nsc > 0 || w.vlp > 0 || w.inv > 0) withMoney++; }
-      return { text: '⚠️ Это обнулит у ВСЕХ пользователей (' + withMoney + ' с деньгами) всю валюту: звёзды (включая бесконечные), NSC (и вклады), $VLP и все вложения в активы и акции. Подарки и NFT останутся.\n\nОтменить нельзя. Для подтверждения отправьте: ' + cmdName + ' да' };
+      return { text: '⚠️ Это обнулит у ВСЕХ пользователей (' + withMoney + ' с деньгами) всю валюту: звёзды (включая бесконечные), NSC (и вклады), $VLP и все вложения в активы и акции. Кредиты будут списаны. Подарки и NFT останутся.\n\nОтменить нельзя. Для подтверждения отправьте: ' + cmdName + ' да' };
     }
     const touched = new Set();
     for (const [uid, b] of userStars) if (b !== 0) { if (b < UNLIMITED_STARS) econAdd('burned', 'reset', b); userStars.set(uid, 0); touched.add(uid); }
@@ -1777,6 +1983,8 @@ function handleNethgramBot(text, userId, userAdminAuthorized) {
     userNsc.clear();
     for (const uid of nscDeposits.keys()) touched.add(uid);
     nscDeposits.clear();
+    for (const uid of loans.keys()) touched.add(uid);
+    loans.clear();
     for (const [uid, rec] of userVelosipe) { if (rec.balance) touched.add(uid); rec.balance = 0; rec.basis = 0; }
     for (const [uid, list] of userPositions) if (list.length) touched.add(uid);
     userPositions.clear();
@@ -2429,6 +2637,7 @@ server.on('upgrade', (req, socket) => {
       send({ type:'session_lost' });
       return;
     }
+    if (userId && loans.size && loans.has(userId) && loanGuard(userId, msg, send)) return;
     switch (msg.type) {
 
       case 'get_push_token': {
@@ -2585,7 +2794,7 @@ server.on('upgrade', (req, socket) => {
           userId = genId();
           const newUser = { id:userId, name:msg.name, initials:msg.initials, phone:msg.phone,
                             color:getColor(userId), online:true, avatarUrl:msg.avatarUrl||null,
-                            username:null, ws:socket, cloudPwd: makeCloudPwd(msg.password), tokens:[] };
+                            username:null, ws:socket, cloudPwd: makeCloudPwd(msg.password), tokens:[], createdAt:Date.now() };
           newToken = issueToken(newUser);
           verifiedPhones.delete(pd);
           users.set(userId, newUser);
@@ -3441,6 +3650,39 @@ server.on('upgrade', (req, socket) => {
         if (!userId) break;
         if (payMaturedDeposits(userId).length) scheduleSave();
         send(walletView(userId));
+        break;
+      }
+      // ── Кредиты ──
+      case 'loan_take': {
+        if (!userId) break;
+        const fail = text => send({ type:'wallet_error', text });
+        const plan = LOAN_PLANS.find(p => p.id === msg.plan), n = toInt(msg.amount), limit = loanLimit(userId);
+        const denied = loanDenied(userId);
+        if (denied) { fail(denied); break; }
+        if (!plan) { fail('Выберите срок кредита'); break; }
+        if (!n || n < LOAN_MIN) { fail('Минимальная сумма — ' + starsTxt(LOAN_MIN)); break; }
+        if (n > limit) { fail('Ваш лимит — ' + starsTxt(limit)); break; }
+        const now = Date.now(), debt = n + Math.ceil(n * plan.rate);
+        loans.set(userId, { id:genId(), amount:n, days:plan.days, rate:plan.rate, start:now, due:now + plan.days * 86400e3, debt, paid:0, penalty:0, nextPen:0, overdue:false, seized:false, reminded:false });
+        econFor(userId, 'got', 'loan', n);
+        addStarsTo(userId, n);
+        addWalletTx(userId, { type:'loan_take', cur:'stars', amount:n, days:plan.days, debt });
+        scheduleSave();
+        send(starsSyncMsg(userId));
+        send({ ...walletView(userId), ok:'loan_take', amount:n, debt, days:plan.days });
+        break;
+      }
+      case 'loan_repay': {
+        if (!userId) break;
+        const fail = text => send({ type:'wallet_error', text });
+        processLoan(userId);
+        if (!loans.has(userId)) { send(starsSyncMsg(userId)); send({ ...walletView(userId), ok:'loan_pay', amount:0, left:0 }); break; }
+        const n = msg.all ? loanDebt(userId) : toInt(msg.amount);
+        if (!n) { fail('Введите сумму'); break; }
+        if (starsOf(userId) < Math.min(n, loanDebt(userId))) { fail('Недостаточно звёзд'); break; }
+        const paid = payLoan(userId, n);
+        send(starsSyncMsg(userId));
+        send({ ...walletView(userId), ok:'loan_pay', amount:paid, left:loanDebt(userId) });
         break;
       }
       // Открыть вклад NSC

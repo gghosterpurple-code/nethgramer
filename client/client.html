@@ -2556,6 +2556,8 @@ html.dark .menu-prof .menu-theme-toggle:after{background-image:url("data:image/s
 .st-slider .scale-value-badge{background:none;color:#3390ec;font-size:13px;padding:0;min-width:40px;text-align:right}
 .st-group .wallpaper-grid{padding:6px 22px 14px}
 .settings-section-title{font-weight:500}
+.wlt-late .wlt-dep-top .wlt-ico{background:linear-gradient(135deg,#ff6b6b,#e0342c)}
+.wlt-late .wlt-mid b,.wlt-late .wlt-right{color:#e0342c}
 .pg-order-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:4px 4px 10px;font-size:13px;color:#8a8a8a}
 .pg-order-bar button{flex-shrink:0;border:0;background:none;color:#3390ec;font:inherit;font-weight:500;cursor:pointer;padding:6px 8px;border-radius:8px}
 .profile-gifts-grid.reordering .profile-gift-item{touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none;transition:none;animation:none;outline:2px dashed rgba(51,144,236,.45);outline-offset:-2px}
@@ -11013,6 +11015,8 @@ function walletOnData(d) {
     else if (d.ok === 'sell') showToast('Кошелёк', `🪙 Продано ${wN(d.amount)} NSC`, 'logo', '#34c759');
     else if (d.ok === 'send') showToast('Кошелёк', `🪙 ${wN(d.amount)} NSC → ${d.toName || 'пользователь'}`, 'logo', '#34c759');
     else if (d.ok === 'dep_open') showToast('Вклад открыт', `🔒 ${wN(d.amount)} NSC на ${d.days} дн. — в конце +${wN(d.profit)} NSC`, 'logo', '#34c759');
+    else if (d.ok === 'loan_take') showToast('Кредит получен', `💳 +${wN(d.amount)} ⭐ на ${d.days} дн. Вернуть: ${wN(d.debt)} ⭐`, 'logo', '#34c759');
+    else if (d.ok === 'loan_pay') showToast('Кредит', d.left ? `💳 Внесено ${wN(d.amount)} ⭐, осталось ${wN(d.left)} ⭐` : '✅ Кредит полностью погашен', 'logo', '#34c759');
     else if (d.ok === 'dep_close') showToast('Вклад закрыт', `🪙 ${wN(d.amount)} NSC вернулись на баланс (без процентов)`, 'logo', '#7a3cf0');
   }
   if (d.depositDone && d.depositDone.length) {
@@ -11038,6 +11042,8 @@ function wTxRow(t) {
   else if (t.type === 'dep_open')  { ico = 'lock'; cls = 'ex'; title = 'Вклад на ' + t.days + ' дн.'; amt = '−' + wN(t.amount) + ' NSC'; sub = 'под ' + W_PCT(t.rate || 0); }
   else if (t.type === 'dep_done')  { ico = 'recv'; cls = 'in'; title = 'Вклад завершён'; amt = '+' + wN(t.amount) + ' NSC'; sub = 'проценты +' + wN(t.profit || 0); }
   else if (t.type === 'dep_close') { ico = 'recv'; cls = 'ex'; title = 'Вклад закрыт досрочно'; amt = '+' + wN(t.amount) + ' NSC'; sub = 'без процентов'; }
+  else if (t.type === 'loan_take') { ico = 'recv'; cls = 'in'; title = 'Кредит на ' + t.days + ' дн.'; amt = '+' + wN(t.amount) + ' ⭐'; sub = 'вернуть ' + wN(t.debt) + ' ⭐'; }
+  else if (t.type === 'loan_pay')  { ico = 'send'; cls = 'ex'; title = 'Платёж по кредиту'; amt = '−' + wN(t.amount) + ' ⭐'; sub = t.left ? 'осталось ' + wN(t.left) + ' ⭐' : 'погашен'; }
   else if (t.type === 'recv') { ico = 'recv'; cls = 'in'; title = 'Получено: ' + wEsc(t.peer || 'пользователь'); amt = '+' + wN(t.amount) + unit; sub = 'Получено'; }
   else                        { title = 'Перевод: ' + wEsc(t.peer || 'пользователь'); amt = '−' + wN(t.amount) + unit; sub = 'Отправлено'; }
   const when = new Date(t.ts).toLocaleString('ru-RU', { day:'numeric', month:'short', hour:'2-digit', minute:'2-digit' });
@@ -11068,6 +11074,7 @@ function renderWalletPage() {
       <div class="wlt-right">${wN((nsc + (d ? d.nscDep || 0 : 0)) * sell)} ⭐<small>1 NSC = ${sell === buy ? sell : sell + '–' + buy} ⭐</small></div>
     </div>
     ${wDepositsHtml(d)}
+    ${wLoanHtml(d)}
     <div class="wlt-card" onclick="closeWallet();openStars()">
       <div class="wlt-ico star"><img src="${STAR_IMG}" alt="⭐" onerror="this.replaceWith(Object.assign(document.createElement('span'),{textContent:'⭐'}))"></div>
       <div class="wlt-mid"><b>Звёзды</b><small>${wStarsTxt(d)} ⭐</small></div>
@@ -11104,6 +11111,45 @@ function wDepositsHtml(d) {
   return `<div class="wlt-h">Вклады NSC</div><div class="wlt-list" style="margin-bottom:10px">${rows}
     <div class="wlt-depnew" onclick="openWalletSheet('deposit')">${W_ICO.plus} Открыть вклад — до ${W_PCT(Math.max(...(d.plans || [{ rate:0.2 }]).map(p => p.rate)))}</div></div>`;
 }
+// ── кредиты ──
+function wLoanHtml(d) {
+  const L = d && d.loan; if (!L) return '';
+  const l = L.active;
+  if (!l) return `<div class="wlt-h">Кредит</div><div class="wlt-list" style="margin-bottom:10px">${L.denied
+    ? `<div class="wlt-empty">${wEsc(L.denied)}</div>`
+    : `<div class="wlt-depnew" onclick="openWalletSheet('loan')">${W_ICO.plus} Взять кредит — до ${wN(L.limit)} ⭐</div>`}</div>`;
+  const total = l.paid + l.debt, till = new Date(l.due).toLocaleString('ru-RU', { day:'numeric', month:'short', hour:'2-digit', minute:'2-digit' });
+  const late = l.overdue || Date.now() >= l.due;
+  return `<div class="wlt-h">Кредит</div><div class="wlt-list" style="margin-bottom:10px"><div class="wlt-dep${late ? ' wlt-late' : ''}"><div class="wlt-dep-top"><div class="wlt-ico">${W_ICO.lock}</div>
+      <div class="wlt-mid"><b>${late ? 'Кредит просрочен' : 'Кредит ' + wN(l.amount) + ' ⭐'}</b><small>${late ? 'срок был ' : 'вернуть до '}${till}</small></div>
+      <div class="wlt-right">${wN(l.debt)} ⭐<small>${l.penalty ? 'пени ' + wN(l.penalty) + ' ⭐' : 'осталось вернуть'}</small></div></div>
+    <div class="wlt-bar"><i style="width:${(l.paid / total * 100).toFixed(1)}%"></i></div>
+    <div class="wlt-dep-foot"><span>${late ? (l.seizeAt > Date.now() ? 'До взыскания имущества ' + wLeft(l.seizeAt - Date.now()) : 'Имущество взыскивается в счёт долга') : 'Осталось ' + wLeft(l.due - Date.now())}</span>
+      <button class="ready" onclick="openWalletSheet('repay')">Погасить</button></div></div></div>`;
+}
+function wLoanPlan(id) { const n = wAmt(); WLT.loanPlan = id; renderWalletSheet(); const i = document.getElementById('wAmt'); if (i && n) { i.value = n; wLoanInput(); } }
+function wLoanInput() {
+  const n = wAmt(), L = (WLT.data || {}).loan, sum = document.getElementById('wSum'); if (!sum || !L) return;
+  document.getElementById('wErr').textContent = '';
+  if (WLT.sheet === 'repay') {
+    const debt = L.active ? L.active.debt : 0;
+    sum.innerHTML = n ? (n >= debt ? 'Кредит будет погашен полностью' : `Останется вернуть <b>${wN(debt - n)} ⭐</b>`) : `Звёзд на счету: <b>${wStarsTxt(WLT.data)} ⭐</b>`;
+    return;
+  }
+  const p = L.plans.find(x => x.id === WLT.loanPlan); if (!p) return;
+  sum.innerHTML = n ? `Через ${p.days} дн. вернуть <b>${wN(n + Math.ceil(n * p.rate))} ⭐</b> (переплата ${wN(Math.ceil(n * p.rate))})` : `Ваш лимит: <b>${wN(L.limit)} ⭐</b>`;
+}
+function wLoanQuick(v) {
+  const d = WLT.data || {}, L = d.loan, i = document.getElementById('wAmt'); if (!i || !L) return;
+  const max = WLT.sheet === 'repay' ? Math.min(L.active ? L.active.debt : 0, d.unlim ? Infinity : (d.stars || 0)) : L.limit;
+  i.value = Math.max(0, Math.floor(max * v)); wLoanInput();
+}
+function wLoanGo() {
+  const n = wAmt(), repay = WLT.sheet === 'repay';
+  if (!n) { document.getElementById('wErr').textContent = 'Введите сумму'; return; }
+  WLT.busy = true; document.getElementById('wGo').disabled = true;
+  wsSend(repay ? { type:'loan_repay', amount:n } : { type:'loan_take', amount:n, plan:WLT.loanPlan });
+}
 function wLeft(ms) {
   const m = Math.max(0, Math.floor(ms / 60000)), dd = Math.floor(m / 1440), h = Math.floor(m % 1440 / 60), mi = m % 60;
   return dd ? dd + ' дн. ' + h + ' ч' : h ? h + ' ч ' + mi + ' мин' : mi + ' мин';
@@ -11129,6 +11175,7 @@ function wDepGo() {
 function openWalletSheet(kind, opt) {
   WLT.sheet = kind; WLT.busy = false;
   if (kind === 'swap') WLT.mode = (opt && opt.mode) || 'buy';
+  if (kind === 'loan') WLT.loanPlan = WLT.loanPlan || 'l3';
   if (kind === 'deposit') WLT.plan = WLT.plan || 'd7';
   if (kind === 'send') { WLT.cur = (opt && opt.cur) || WLT.cur || 'stars'; WLT.to = ''; WLT.toName = ''; }
   document.getElementById('walletSheet').classList.add('open');
@@ -11179,6 +11226,21 @@ function renderWalletSheet() {
       ${room <= 0 ? '<div class="wlt-sum">Лимит вкладов заполнен</div>' : ''}`;
     wMountCoins(pane);
     wDepInput();
+  } else if (WLT.sheet === 'loan' || WLT.sheet === 'repay') {
+    const L = d.loan, repay = WLT.sheet === 'repay';
+    if (!L || (repay && !L.active)) { closeWalletSheet(); return; }
+    pane.innerHTML = `<div class="wlt-grab"></div>
+      <h3>${repay ? 'Погасить кредит' : 'Кредит'}</h3>
+      <div class="wlt-sub">${repay ? `Осталось вернуть: <b>${wN(L.active.debt)} ⭐</b>` :
+        `Уровень кредитной истории: <b>${L.level} из ${L.levels}</b>. Гасите вовремя — лимит растёт.<br>Пока есть долг, нельзя передавать звёзды, NSC, подарки и торговать NFT.<br>
+         При просрочке: пени ${W_PCT(L.penaltyRate)} в день, автосписание звёзд, через 3 дня — взыскание NSC, вкладов, $VLP и активов.`}</div>
+      ${repay ? '' : `<div class="wlt-plans">${L.plans.map(p => `<button class="wlt-plan${WLT.loanPlan === p.id ? ' on' : ''}" onclick="wLoanPlan('${p.id}')"><b>${p.days} дн.</b><span>${W_PCT(p.rate)}</span><small>переплата</small></button>`).join('')}</div>`}
+      <div class="wlt-field big"><input id="wAmt" inputmode="numeric" placeholder="0" oninput="wLoanInput()"><span>⭐</span></div>
+      <div class="wlt-quick"><button onclick="wLoanQuick(.25)">25%</button><button onclick="wLoanQuick(.5)">50%</button><button onclick="wLoanQuick(1)">Макс</button></div>
+      <div class="wlt-sum" id="wSum"></div>
+      <div class="wlt-err" id="wErr"></div>
+      <button class="wlt-go" id="wGo" onclick="wLoanGo()">${repay ? 'Погасить' : 'Взять кредит'}</button>`;
+    wLoanInput();
   } else if (WLT.sheet === 'send') {
     const isNsc = WLT.cur === 'nsc';
     const bal = isNsc ? wN(d.nsc || 0) + ' NSC' : (d.unlim || isStarsUnlimited ? '∞' : wN(d.stars ?? starBalance)) + ' ⭐';
