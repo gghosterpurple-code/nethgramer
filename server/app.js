@@ -309,7 +309,7 @@ const GM_IMPACT = 0.01;
 const TRADE_FEE = 0.05;            // комиссия биржи за вход в актив и за выход из него (5% + 5%)
 const VLP_FEE   = 0.03;            // комиссия за покупку и продажу $VLP (3% + 3%)
 const LEVERAGES = [1, 2, 5, 10];   // кредитное плечо для вложений в звёздах
-const MAX_POS_STARS = 50000;       // максимум вложений в один актив, в звёздах
+const MAX_POS_STARS = 500000;      // максимум вложений в один актив, в звёздах
 const MAX_POS_VLP   = 100;         // максимум вложений в один актив, в $VLP
 const LIQ_LEVEL = 0.1;             // ликвидация, когда от вложенного осталось 10%            // каждая сделка двигает курс на 1%
 const giftMarket  = new Map();     // giftId -> {rate, prevRate, series, stock, ev, trend}
@@ -517,6 +517,7 @@ function tickMarket() {
     }
     broadcastAll(null, { type:'velosipe_tick', t:now, market:marketLive(), assets:assetsLive(), gifts:giftsLive() });
     checkLiquidations();
+    checkAssetAlerts();
   } catch (e) { console.error('tickMarket error:', e.message); }
 }
 function randomNewsEvent() {
@@ -600,6 +601,39 @@ function checkLiquidations() {
     scheduleSave();
     const u = users.get(uid);
     if (u && isSocketOpen(u.ws)) safeSend(u.ws, { type:'velosipe_liq', text:'💀 Ликвидация: ' + hit.join(', ') + '. Вложенное сгорело.' });
+  }
+}
+// ── Уведомления о росте активов (включаются в настройках) ──
+// База — минимальный курс с прошлого уведомления; сообщаем, когда курс вырос от неё на ALERT_RISE.
+const ALERT_RISE = 0.05, ALERT_COOLDOWN = 10 * 60 * 1000;
+const alertState = new Map(); // userId -> Map(assetId -> {base, last})
+function checkAssetAlerts() {
+  const now = Date.now();
+  for (const [uid, u] of users) {
+    if (!u.assetAlerts) continue;
+    const held = new Map(); // assetId -> {name, icon, rate}
+    for (const p of positionsOf(uid)) {
+      const a = assetsMarket.get(p.assetId), def = assetDef(p.assetId);
+      if (a && def) held.set(p.assetId, { name:def.name, icon:def.icon, rate:a.rate });
+    }
+    const rec = userVelosipe.get(uid);
+    if (rec && rec.balance > 0) held.set('vlp', { name:'$VLP', icon:'🪙', rate:velosipe.rate });
+    let st = alertState.get(uid);
+    if (!st) alertState.set(uid, st = new Map());
+    for (const id of [...st.keys()]) if (!held.has(id)) st.delete(id); // продан — забываем базу
+    const up = [];
+    for (const [id, h] of held) {
+      const s = st.get(id);
+      if (!s) { st.set(id, { base:h.rate, last:0 }); continue; }
+      if (h.rate < s.base) s.base = h.rate;
+      if (h.rate < s.base * (1 + ALERT_RISE) || now - s.last < ALERT_COOLDOWN) continue;
+      up.push(h.icon + ' ' + h.name + ' +' + Math.round((h.rate / s.base - 1) * 100) + '% (курс ' + r2(h.rate).toLocaleString('ru-RU') + ' ⭐)');
+      s.base = h.rate; s.last = now;
+    }
+    if (!up.length) continue;
+    const text = '📈 Растёт: ' + up.join(', ');
+    if (isSocketOpen(u.ws)) safeSend(u.ws, { type:'asset_alert', text });
+    pushNotify(uid, { id:genId(), chatId:'bot_nethgram', title:'VELO$IPE', text, ts:now });
   }
 }
 function meView(uid) {
@@ -779,7 +813,7 @@ function saveNow() {
       id:u.id, name:u.name, phone:u.phone, initials:u.initials, color:u.color,
       avatarUrl:u.avatarUrl||null, username:u.username||null, wornNft:u.wornNft||null, nameBadge:u.nameBadge||null,
       profileBg:u.profileBg||null, bio:u.bio||'', cloudPwd:u.cloudPwd||null, tokens:u.tokens||[],
-      verifiedOrg:u.verifiedOrg||null, pushDevices:u.pushDevices||null,
+      verifiedOrg:u.verifiedOrg||null, pushDevices:u.pushDevices||null, assetAlerts:!!u.assetAlerts,
     }));
     const messagesObj = {};
     for (const [k, v] of messages) messagesObj[k] = v;
@@ -3368,7 +3402,7 @@ server.on('upgrade', (req, socket) => {
           }
         }
         if (!found) { send({ type:'nft_lookup_result', tag: msg.tag, ok:false }); break; }
-        const { fromId, fromName, msg: caption, ...pub } = found;
+        const { fromId, fromName, nftTransferredFrom, msg: caption, ...pub } = found;
         // имя отправителя видно только владельцу
         const nft = owner.id === userId ? found : { ...pub, msg: caption || '' };
         send({ type:'nft_lookup_result', tag: msg.tag, ok:true, nft, owner });
@@ -3878,6 +3912,17 @@ server.on('upgrade', (req, socket) => {
         addTrade(userId, trade);
         scheduleSave();
         send({ ...velosipeSnapshot(userId, msg.period), type:'velosipe_trade_ok', kind:'sell', trade });
+        break;
+      }
+
+      case 'asset_alerts': { // без поля on — просто узнать текущее состояние
+        const u = userId && users.get(userId); if (!u) break;
+        if (typeof msg.on === 'boolean') {
+          u.assetAlerts = msg.on;
+          alertState.delete(userId); // отсчёт роста — с момента включения
+          scheduleSave();
+        }
+        send({ type:'asset_alerts', on:!!u.assetAlerts });
         break;
       }
 
