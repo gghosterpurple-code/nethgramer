@@ -773,7 +773,7 @@ function serializeVelosipe() {
   const mapObj = m => { const o = {}; for (const [k, v] of m) o[k] = v; return o; };
   const assets = {}; for (const [id, a] of assetsMarket) assets[id] = a;
   return { market:velosipe, users:mapObj(userVelosipe), trades:mapObj(velosipeTrades), positions:mapObj(userPositions), assets, news:marketNews,
-           giftMarket:mapObj(giftMarket), nftListings, assetScaleVer, nsc:mapObj(userNsc), walletTx:mapObj(walletTx), nscDeposits:mapObj(nscDeposits) };
+           giftMarket:mapObj(giftMarket), gmDropAt, nftListings, assetScaleVer, nsc:mapObj(userNsc), walletTx:mapObj(walletTx), nscDeposits:mapObj(nscDeposits) };
 }
 function loadVelosipe(d) {
   if (!d) return;
@@ -784,6 +784,7 @@ function loadVelosipe(d) {
   for (const [id, a] of Object.entries(d.assets || {})) if (assetsMarket.has(id) && a.series) assetsMarket.set(id, a);
   if (Array.isArray(d.news)) { marketNews.length = 0; marketNews.push(...d.news); }
   for (const [id, g] of Object.entries(d.giftMarket || {})) if (g && g.series) giftMarket.set(id, g);
+  gmDropAt = Number(d.gmDropAt) || 0;
   if (Array.isArray(d.nftListings)) { nftListings.length = 0; nftListings.push(...d.nftListings); }
   for (const [k, v] of Object.entries(d.nsc || {})) { const n = Number(v); if (Number.isFinite(n) && n > 0) userNsc.set(k, Math.floor(n)); }
   for (const [k, v] of Object.entries(d.walletTx || {})) if (Array.isArray(v)) walletTx.set(k, v);
@@ -813,7 +814,7 @@ function saveNow() {
       id:u.id, name:u.name, phone:u.phone, initials:u.initials, color:u.color,
       avatarUrl:u.avatarUrl||null, username:u.username||null, wornNft:u.wornNft||null, nameBadge:u.nameBadge||null,
       profileBg:u.profileBg||null, bio:u.bio||'', cloudPwd:u.cloudPwd||null, tokens:u.tokens||[],
-      verifiedOrg:u.verifiedOrg||null, pushDevices:u.pushDevices||null, assetAlerts:!!u.assetAlerts,
+      verifiedOrg:u.verifiedOrg||null, pushDevices:u.pushDevices||null, assetAlerts:!!u.assetAlerts, giftsOrdered:!!u.giftsOrdered,
     }));
     const messagesObj = {};
     for (const [k, v] of messages) messagesObj[k] = v;
@@ -925,6 +926,31 @@ function checkGiftRestock() {
     if (!giftRestock.nextAt) { planNextRestock(now); scheduleSave(); }
     if (!giftRestock.active && now >= giftRestock.nextAt) startGiftRestock();
   } catch (e) { console.error('restock error:', e.message); }
+}
+// ── Редкие завозы на биржу подарков: раз в 12–36 часов сами появляются 1–2 случайных подарка ──
+const GM_DROP = { minMs:12 * 3600e3, maxMs:36 * 3600e3, kinds:2, firstKinds:3, cap:2 }; // cap: если на бирже уже столько штук — не завозим
+let gmDropAt = 0; // когда следующий завоз; 0 — ещё ни одного не было
+function checkGmDrop() {
+  try {
+    const now = Date.now();
+    if (gmDropAt > now) return;
+    const first = !gmDropAt;
+    gmDropAt = now + GM_DROP.minMs + Math.floor(Math.random() * (GM_DROP.maxMs - GM_DROP.minMs));
+    const pool = GIFT_DEFS_TRADABLE().filter(d => d.limited && giftMarket.has(d.id) && (giftMarket.get(d.id).stock || 0) < GM_DROP.cap);
+    let n = first ? GM_DROP.firstKinds : 1 + Math.floor(Math.random() * GM_DROP.kinds);
+    const names = [];
+    let target = null;
+    while (n-- > 0 && pool.length) {
+      const def = pool.splice(Math.floor(Math.random() * pool.length), 1)[0], g = giftMarket.get(def.id);
+      g.stock = (g.stock || 0) + 1;
+      // завоз сверх тиража: иначе после покупки и перезапуска магазин потерял бы единицу остатка
+      giftRestock.extra[def.id] = (giftRestock.extra[def.id] || 0) + 1;
+      names.push(def.name);
+      target = 'gift_' + def.id;
+    }
+    scheduleSave();
+    if (names.length) addNews('🎁 ЗАВОЗ НА БИРЖУ', 'На бирже подарков появились: ' + names.join(', ') + '. По одной штуке!', target, 0);
+  } catch (e) { console.error('gm drop error:', e.message); }
 }
 function restoreGiftStock() {
   const used = new Map();
@@ -1256,6 +1282,8 @@ setInterval(tickMarket, VLP_TICK_MS);
 setInterval(checkGiftRestock, 60e3);
 setInterval(checkDeposits, 60e3);
 setTimeout(checkGiftRestock, 5e3);
+setInterval(checkGmDrop, 60e3);
+setTimeout(checkGmDrop, 8e3);
 setInterval(randomNewsEvent, VLP_NEWS_MS);
 let shuttingDown = false;
 async function shutdown() {
@@ -2401,7 +2429,7 @@ server.on('upgrade', (req, socket) => {
 
         // Own gifts
         const myGifts = userGifts.get(userId) || [];
-        send({ type:'user_gifts', userId, gifts: myGifts });
+        send({ type:'user_gifts', userId, gifts: myGifts, ordered: !!users.get(userId)?.giftsOrdered });
         // Stars
         send(starsSyncMsg(userId));
         send(premiumStateMsg(userId));
@@ -3371,7 +3399,8 @@ server.on('upgrade', (req, socket) => {
       case 'get_user_gifts': {
         const targetUid = msg.userId;
         const allG = userGifts.get(targetUid) || [];
-        send({ type:'user_gifts', userId:targetUid, gifts: targetUid === userId ? allG : allG.filter(g => !g.hidden) });
+        send({ type:'user_gifts', userId:targetUid, gifts: targetUid === userId ? allG : allG.filter(g => !g.hidden),
+               ordered: !!users.get(targetUid)?.giftsOrdered });
         // Always send premium usernames unconditionally
         send({ type:'user_premium_usernames', userId:targetUid, usernames: premiumUsernames.get(targetUid) || [] });
         break;
@@ -3406,6 +3435,18 @@ server.on('upgrade', (req, socket) => {
         // имя отправителя видно только владельцу
         const nft = owner.id === userId ? found : { ...pub, msg: caption || '' };
         send({ type:'nft_lookup_result', tag: msg.tag, ok:true, nft, owner });
+        break;
+      }
+
+      case 'reorder_gifts': { // свой порядок подарков в профиле
+        const u = userId && users.get(userId), own = userGifts.get(userId);
+        if (!u || !own || !Array.isArray(msg.order)) break;
+        const pos = new Map();
+        msg.order.slice(0, own.length).forEach((ts, i) => { const k = String(ts); if (!pos.has(k)) pos.set(k, i); });
+        const at = g => pos.has(String(g.ts)) ? pos.get(String(g.ts)) : Infinity; // чего нет в списке — в конец
+        own.sort((a, b) => { const x = at(a), y = at(b); return x === y ? 0 : x - y; });
+        u.giftsOrdered = true;
+        scheduleSave();
         break;
       }
 

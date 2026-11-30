@@ -2556,6 +2556,10 @@ html.dark .menu-prof .menu-theme-toggle:after{background-image:url("data:image/s
 .st-slider .scale-value-badge{background:none;color:#3390ec;font-size:13px;padding:0;min-width:40px;text-align:right}
 .st-group .wallpaper-grid{padding:6px 22px 14px}
 .settings-section-title{font-weight:500}
+.pg-order-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:4px 4px 10px;font-size:13px;color:#8a8a8a}
+.pg-order-bar button{flex-shrink:0;border:0;background:none;color:#3390ec;font:inherit;font-weight:500;cursor:pointer;padding:6px 8px;border-radius:8px}
+.profile-gifts-grid.reordering .profile-gift-item{touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none;transition:none;animation:none;outline:2px dashed rgba(51,144,236,.45);outline-offset:-2px}
+.profile-gifts-grid.reordering .profile-gift-item.dragging{z-index:5;cursor:grabbing;opacity:.9;box-shadow:0 8px 24px rgba(0,0,0,.3);position:relative}
 .st-chev{color:#999;font-size:20px;transition:transform .2s}
 .st-chev.open{transform:rotate(90deg)}
 .st-priv{display:none;padding-bottom:10px}
@@ -4662,8 +4666,9 @@ function handleWS(msg) {
       // Replace in-place: remove ALL entries with same ts (original + any duplicates),
       // then push the single NFT version. Use String() to avoid type mismatch.
       const myGifts = receivedGifts[uid] || [];
+      const upAt = myGifts.findIndex(g => String(g.ts) === String(upgraded.ts));
       const deduped = myGifts.filter(g => String(g.ts) !== String(upgraded.ts));
-      deduped.push(upgraded);
+      deduped.splice(upAt < 0 ? deduped.length : upAt, 0, upgraded); // остаётся на своём месте
       receivedGifts[uid] = deduped;
 
       // Re-render profile grid if open
@@ -4774,6 +4779,7 @@ function handleWS(msg) {
         }
       });
       receivedGifts[msg.userId] = merged;
+      giftsOrdered[msg.userId] = !!msg.ordered;
       rQJkdWSseE2mBwikUnnQ1gw5QpfGY2pyBh(msg.userId);
       break;
     }
@@ -7125,6 +7131,8 @@ let globalSoldOut = false; // server-controlled: all gifts appear sold out for n
 // Received gifts per user (for profile display)
 // Format: { userId: [{giftId, fromName, msg, ts}] }
 const receivedGifts = {};
+const giftsOrdered = {};       // userId -> владелец сам расставил подарки
+let giftReorderMode = false;   // режим перестановки в своём профиле
 
 // Lottie instances pool
 const lottieInstances = {};
@@ -8603,20 +8611,23 @@ function renderProfileGifts(userId, container) {
   const grid = document.createElement('div');
   grid.className = 'profile-gifts-grid';
 
-  // NFT gifts shown individually; regular gifts grouped by giftId
-  const nftGifts = gifts.filter(g => g.isNft);
-  const regularGifts = gifts.filter(g => !g.isNft);
+  const mine = !!myUser && userId === myUser.id && container.id === 'profileGiftsWrap';
+  const editing = mine && giftReorderMode;
+  if (mine && gifts.length > 1) {
+    const bar = document.createElement('div');
+    bar.className = 'pg-order-bar';
+    bar.innerHTML = '<span>' + (editing ? 'Перетащите подарки в нужном порядке' : '') + '</span><button type="button">' + (editing ? 'Готово' : 'Изменить порядок') + '</button>';
+    bar.querySelector('button').onclick = () => setGiftReorder(!giftReorderMode);
+    container.appendChild(bar);
+  }
 
-  const grouped = {};
-  regularGifts.forEach(g => {
-    if (!grouped[g.giftId]) grouped[g.giftId] = [];
-    grouped[g.giftId].push(g);
-  });
+  // Пока владелец не расставил подарки сам: сначала обычные, потом NFT
+  const shown = giftsOrdered[userId] ? gifts.slice() : gifts.filter(g => !g.isNft).concat(gifts.filter(g => g.isNft));
 
   let idx = 0;
 
-  // Regular gifts — each gift is its own card (no grouping)
-  regularGifts.forEach(g => {
+  // Каждый подарок — отдельная карточка
+  const addRegular = g => {
     const item = document.createElement('div');
     item.className = 'profile-gift-item' + (g.hidden ? ' is-hidden-gift' : '');
     const lId = 'pgift_' + g.giftId + '_' + (idx++);
@@ -8635,10 +8646,10 @@ function renderProfileGifts(userId, container) {
     // Must be after appendChild so element is in DOM
     const lottieEl = item.querySelector('#' + lId);
     if (lottieEl) attachLazyLottie(item, lottieEl, g.giftId);
-  });
+  };
 
   // NFT gifts (each shown individually with gradient bg)
-  nftGifts.forEach(g => {
+  const addNft = g => {
     const item = document.createElement('div');
     item.className = 'profile-gift-item is-nft' + (g.hidden ? ' is-hidden-gift' : '');
     const lId = 'pgift_nft_' + (idx++);
@@ -8659,9 +8670,83 @@ function renderProfileGifts(userId, container) {
     grid.appendChild(item);
     const lottieElNft = item.querySelector('#' + lId);
     if (lottieElNft) attachLazyLottie(item, lottieElNft, g.nftModel);
-  });
+  };
 
   container.appendChild(grid);
+  shown.forEach(g => {
+    (g.isNft ? addNft : addRegular)(g);
+    grid.lastElementChild._gift = g;
+  });
+  if (editing) enableGiftDrag(grid, userId);
+}
+
+// ── Порядок подарков в своём профиле (перетаскивание мышью или пальцем) ──
+function setGiftReorder(on) {
+  giftReorderMode = on;
+  const gw = document.getElementById('profileGiftsWrap');
+  if (!gw || !myUser) return;
+  gw.innerHTML = '';
+  renderProfileGifts(myUser.id, gw);
+}
+function saveGiftOrder(grid, uid) {
+  const order = [...grid.children].map(el => el._gift);
+  if (!wsSend({ type: 'reorder_gifts', order: order.map(g => g.ts) })) {
+    showToast('Нет соединения', 'Порядок не сохранён. Попробуйте ещё раз.', '⚠️', '#e74c3c');
+    setGiftReorder(true); // вернуть прежний порядок
+    return;
+  }
+  // подарки, пришедшие во время перетаскивания, остаются в конце
+  receivedGifts[uid] = order.concat((receivedGifts[uid] || []).filter(g => !order.some(o => o === g || String(o.ts) === String(g.ts))));
+  giftsOrdered[uid] = true;
+}
+function enableGiftDrag(grid, uid) {
+  grid.classList.add('reordering');
+  let scroller = grid.parentElement;
+  while (scroller && !(scroller.scrollHeight > scroller.clientHeight && /auto|scroll/.test(getComputedStyle(scroller).overflowY))) scroller = scroller.parentElement;
+  let drag = null;
+  // в режиме перестановки клик не открывает карточку
+  grid.addEventListener('click', e => { e.stopPropagation(); e.preventDefault(); }, true);
+  grid.addEventListener('dragstart', e => e.preventDefault());
+  const place = () => {
+    const d = drag;
+    d.el.style.transform = '';
+    const under = document.elementsFromPoint(d.x, d.y).map(n => n.closest && n.closest('.profile-gift-item')).find(n => n && n !== d.el && n.parentElement === grid);
+    if (under && under !== d.over) {
+      const kids = [...grid.children];
+      grid.insertBefore(d.el, kids.indexOf(d.el) < kids.indexOf(under) ? under.nextSibling : under);
+      d.moved = true;
+    }
+    d.over = under || null; // пока палец на той же карточке — не дёргаем её туда-сюда
+    const r = d.el.getBoundingClientRect();
+    d.el.style.transform = 'translate(' + (d.x - d.dx - r.left) + 'px,' + (d.y - d.dy - r.top) + 'px) scale(1.06)';
+  };
+  const loop = () => { // прокрутка у краёв
+    if (!drag) return;
+    if (scroller && grid.isConnected) {
+      const r = scroller.getBoundingClientRect(), top = Math.max(0, r.top), bot = Math.min(innerHeight, r.bottom);
+      const v = drag.y < top + 50 ? -9 : drag.y > bot - 50 ? 9 : 0;
+      if (v) { const was = scroller.scrollTop; scroller.scrollTop += v; if (scroller.scrollTop !== was) place(); }
+    }
+    requestAnimationFrame(loop);
+  };
+  const move = e => { if (drag && e.pointerId === drag.id) { drag.x = e.clientX; drag.y = e.clientY; place(); } };
+  const end = e => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const d = drag; drag = null;
+    removeEventListener('pointermove', move); removeEventListener('pointerup', end); removeEventListener('pointercancel', end);
+    d.el.style.transform = ''; d.el.classList.remove('dragging');
+    if (d.moved && grid.isConnected) saveGiftOrder(grid, uid);
+  };
+  grid.addEventListener('pointerdown', e => {
+    const el = e.target.closest('.profile-gift-item');
+    if (!el || drag || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    e.preventDefault();
+    const r = el.getBoundingClientRect();
+    drag = { el, id: e.pointerId, x: e.clientX, y: e.clientY, dx: e.clientX - r.left, dy: e.clientY - r.top, over: null, moved: false };
+    el.classList.add('dragging');
+    addEventListener('pointermove', move); addEventListener('pointerup', end); addEventListener('pointercancel', end);
+    loop();
+  });
 }
 
 // ── Перевод звёзд: карточка в чате ──
@@ -9358,6 +9443,7 @@ function openProfile() {
   sv.innerHTML = `<img src="${STAR_IMG}" style="width:18px;height:18px;object-fit:contain"> ${starBalance.toLocaleString()}`;
 
   // Gifts — request fresh from server
+  giftReorderMode = false;
   wsSend({ type: 'get_user_gifts', userId: myUser.id });
   const gw = document.getElementById('profileGiftsWrap');
   gw.innerHTML = '';
@@ -9375,6 +9461,7 @@ function openProfile() {
 }
 
 function closeProfile() {
+  giftReorderMode = false;
   document.getElementById('profileOverlay').classList.remove('open');
   profileEditMode = false;
 }
@@ -11667,7 +11754,7 @@ function paneGifts() {
       У каждого подарка свой курс в звёздах — он скачет как на бирже: пампы, обвалы, новости.
       Покупайте подарки на просадке и продавайте бирже на пампе — но биржа берёт разницу ~8% с каждой стороны, так что быстрая перепродажа почти всегда в минус.
       Пока подарок продаётся в магазине, биржа выкупает его не дороже ${Math.round(GIFT_SELL_RATE * 100)}% от цены магазина. Дорого продать можно только распроданные подарки.
-      Лимитированные подарки биржа продаёт только из того, что ей продали игроки.
+      Лимитированные подарки биржа продаёт из того, что ей продали игроки. Очень редко несколько случайных подарков появляются сами — по одной штуке.
       NFT торгуются между игроками: выставьте свой за любую цену — звёзды придут, когда его купят.</div></div>
     <div class="vx-h">Курс подарков</div>
     <div class="vx-assets">${gifts.map(giftMarketCard).join('')}</div>
