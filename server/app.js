@@ -885,19 +885,20 @@ function checkDeposits() {
 
 // ── Кредиты в звёздах ──
 // Один кредит на человека. Лимит растёт, когда кредиты гасятся вовремя. Пока есть долг, нельзя передавать
-// ценности другим (иначе кредит уводится на второй аккаунт). Просрочка: автосписание → пени → взыскание валюты.
+// ценности другим (иначе кредит уводится на второй аккаунт). Просрочка: автосписание звёзд и пени, а что делать
+// с должником дальше — решает администратор (сообщение с кнопками от бота, список — /loans).
 const LOAN_PLANS = [
   { id:'l1', days:1, rate:0.03 },
   { id:'l3', days:3, rate:0.08 },
   { id:'l7', days:7, rate:0.18 },
 ];
-const LOAN_LIMITS      = [500, 2000, 5000, 15000, 30000]; // лимит по уровню кредитной истории
+const LOAN_LIMITS      = [500000, 750000, 1000000]; // лимит по уровню кредитной истории
 const LOAN_MIN         = 50;
 const LOAN_MIN_AGE     = 3 * 86400e3;   // новым аккаунтам кредит не дают
 const LOAN_LEVEL_HOLD  = 12 * 3600e3;   // кредит короче не повышает уровень (нельзя «накрутить» историю за минуту)
 const LOAN_PENALTY     = 0.03;          // пени в день от остатка долга
 const LOAN_PENALTY_CAP = 1;             // пени за всё время — не больше 100% суммы кредита
-const LOAN_SEIZE_AFTER = 3 * 86400e3;   // через сколько просрочки взыскиваются NSC, вклады, $VLP и активы
+const LOAN_ADMIN_REMIND = 3 * 86400e3; // как часто напоминать админам о нерешённой просрочке
 const LOAN_BAN         = 7 * 86400e3;   // после просроченного кредита новый не дают столько времени
 const loans       = new Map(); // userId -> {id, amount, days, rate, start, due, debt, paid, penalty, nextPen, overdue, seized, reminded}
 const loanHistory = new Map(); // userId -> {level, ok, late, banUntil}
@@ -917,15 +918,14 @@ function loanDenied(uid) {
 }
 function loanView(uid) {
   const l = loans.get(uid), h = loanHist(uid);
-  return { active: l ? { amount:l.amount, debt:l.debt, paid:l.paid, penalty:l.penalty, days:l.days, start:l.start, due:l.due, overdue:!!l.overdue, seized:!!l.seized,
-                         seizeAt:l.due + LOAN_SEIZE_AFTER } : null,
-           limit:loanLimit(uid), min:LOAN_MIN, level:h.level + 1, levels:LOAN_LIMITS.length, ok:h.ok, late:h.late,
+  return { active: l ? { amount:l.amount, debt:l.debt, paid:l.paid, penalty:l.penalty, days:l.days, start:l.start, due:l.due, overdue:!!l.overdue } : null,
+           limit:loanLimit(uid), min:LOAN_MIN, level:Math.min(h.level + 1, LOAN_LIMITS.length), levels:LOAN_LIMITS.length, ok:h.ok, late:h.late,
            denied:l ? null : loanDenied(uid), plans:LOAN_PLANS, penaltyRate:LOAN_PENALTY };
 }
 /** Сообщение от бота Nethgram + уведомление на телефон */
-function botNotify(uid, text) {
+function botNotify(uid, text, extra) {
   const u = users.get(uid); if (!u) return;
-  const m = botReply('bot_nethgram', text);
+  const m = { ...botReply('bot_nethgram', text), ...extra };
   pushBotMsg(chatKey(uid, 'bot_nethgram'), m);
   if (isSocketOpen(u.ws)) {
     safeSend(u.ws, { type:'message', chatWith:'bot_nethgram', message:m });
@@ -957,7 +957,7 @@ function payLoan(uid, n) {
     loans.delete(uid);
     const h = { ...loanHist(uid) };
     if (l.overdue) { h.late++; h.level = 0; h.banUntil = Date.now() + LOAN_BAN; }
-    else {
+    else if (!l.wasLate) { // с отсрочкой от админа: без наказания, но и лимит не растёт
       h.ok++;
       if (Date.now() - l.start >= LOAN_LEVEL_HOLD && l.amount >= loanLimit(uid) / 2) h.level = Math.min(h.level + 1, LOAN_LIMITS.length - 1);
     }
@@ -1039,17 +1039,105 @@ function processLoan(uid) {
   }
   if (first) botNotify(uid, '🚨 Кредит просрочен!' + (taken ? ' Списано с баланса: ' + starsTxt(taken) + '.' : '') + ' Пени: ' + starsTxt(pen) + '. Долг: ' + starsTxt(l.debt) +
     '.\n\nКаждый день начисляются пени ' + Math.round(LOAN_PENALTY * 100) + '%, все поступающие звёзды идут в счёт долга, покупки и переводы закрыты. ' +
-    'Через 3 дня просрочки будут взысканы NSC, вклады, $VLP и активы. Погасить: Кошелёк → Кредит.');
+    'Администратор получил сообщение и решит, что делать с долгом: возможны отсрочка или взыскание имущества. Погасить: Кошелёк → Кредит.');
   else if (pen) botNotify(uid, '⚠️ Начислены пени по просроченному кредиту: ' + starsTxt(pen) + '. Долг: ' + starsTxt(l.debt) + '.');
-  if (now >= l.due + LOAN_SEIZE_AFTER) {
-    const got = seizeForLoan(uid);
-    taken += got;
-    if (got) {
-      if (loans.has(uid)) l.seized = true;
-      botNotify(uid, '⚖️ По просроченному кредиту взыскано имущество на ' + starsTxt(got) + '.' + (loans.has(uid) ? ' Осталось долга: ' + starsTxt(loanDebt(uid)) + '.' : ''));
-    }
+  if (!l.decided && now - (l.adminAt || 0) >= LOAN_ADMIN_REMIND) {
+    const sent = notifyLoanAdmins(uid);
+    if (sent) { l.adminAt = now; scheduleSave(); } // если админов пока нет — сообщение уйдёт при входе через /l
   }
   if (taken || pen || first) { scheduleSave(); loanSync(uid); }
+}
+// ── Решения администратора по просроченным кредитам ──
+// Права админа живут только в памяти, поэтому получателей сообщений помним отдельно (прав это не даёт).
+// Метка привязана к паролю: после смены ADMIN_PASSWORD старые админы сообщений не получают.
+const loanAdmins = new Map(); // userId -> метка
+const loanAdminMark = uid => crypto.createHmac('sha256', ADMIN_PASSWORD).update('loan:' + uid).digest('hex').slice(0, 8);
+function loanAdminIds() {
+  const ids = new Set([...nethgramAdminUsers]);
+  for (const [uid, mark] of loanAdmins) if (mark === loanAdminMark(uid)) ids.add(uid);
+  return [...ids].filter(uid => users.has(uid));
+}
+const loanName = uid => { const u = users.get(uid); return u ? (u.name || 'Без имени') + (u.username ? ' (@' + String(u.username).replace(/^@/, '') + ')' : '') : 'удалённый аккаунт'; };
+const loanGiftValue = g => { const d = GIFT_DEFS.find(x => x.id === g.giftId), p = d ? d.price : (Number(g.giftPrice) || 0); return Math.floor(p * GIFT_SELL_RATE); };
+function loanCaseText(uid) {
+  const l = loans.get(uid), w = userWorth(uid), h = loanHist(uid), list = userGifts.get(uid) || [];
+  const fmt = n => Math.floor(n).toLocaleString('ru-RU');
+  const worth = nft => { const a = list.filter(g => !!g.isNft === nft); return a.length + ' шт. на ' + fmt(a.reduce((n, g) => n + loanGiftValue(g), 0)) + ' ⭐'; };
+  return '🚨 ПРОСРОЧЕН КРЕДИТ\n\nДолжник: ' + loanName(uid) + '\nДолг: ' + starsTxt(l.debt) + ' (взял ' + starsTxt(l.amount) + ', пени ' + starsTxt(l.penalty) + ', выплачено ' + starsTxt(l.paid) + ')\n' +
+    'Срок был: ' + new Date(l.due).toLocaleString('ru-RU') + '\nИстория: вовремя ' + h.ok + ', с просрочкой ' + h.late + (l.wasLate ? ', по этому кредиту уже была отсрочка' : '') +
+    '\n\nЧто можно взыскать:\n• NSC: ' + fmt(w.nsc) + ' (≈ ' + fmt(w.nscStars) + ' ⭐, во вкладах ' + fmt(w.nscDep) + ' NSC)\n• $VLP: ' + fmt(w.vlp) + ' (≈ ' + fmt(w.vlpStars) + ' ⭐)\n• Активы: ≈ ' + fmt(w.inv) +
+    ' ⭐\n• Подарки: ' + worth(false) + '\n• NFT: ' + worth(true) + '\n(подарки и NFT оценены в ' + Math.round(GIFT_SELL_RATE * 100) + '% цены магазина)\n\nВыберите, что делать:';
+}
+const sendLoanCase = (adminId, uid) => botNotify(adminId, loanCaseText(uid), { loanCase:{ id:loans.get(uid).id } });
+function notifyLoanAdmins(uid) {
+  const ids = loanAdminIds();
+  ids.forEach(a => sendLoanCase(a, uid));
+  return ids.length;
+}
+/** После входа через /l показать нерешённые просрочки */
+function showPendingLoans(adminId) {
+  for (const [uid, l] of loans) if (l.overdue && !l.decided && users.has(uid)) { sendLoanCase(adminId, uid); l.adminAt = Date.now(); }
+}
+/** Забрать подарки в счёт долга: сначала дешёвые, не больше, чем нужно. Излишек возвращается звёздами. */
+function seizeGiftsForLoan(uid, nft) {
+  const list = userGifts.get(uid) || [], u = users.get(uid), before = loanDebt(uid);
+  const pool = list.filter(g => !!g.isNft === nft && loanGiftValue(g) > 0).sort((a, b) => loanGiftValue(a) - loanGiftValue(b));
+  let count = 0;
+  for (const g of pool) {
+    const need = loanDebt(uid); if (!need) break;
+    list.splice(list.indexOf(g), 1); count++;
+    if (nft && u && u.wornNft && String(u.wornNft.ts) === String(g.ts)) {
+      u.wornNft = null;
+      broadcastAll(null, { type:'user_profile_updated', userId:uid, name:u.name, initials:u.initials, avatarUrl:u.avatarUrl||null, username:u.username||null, wornNft:null, nameBadge:u.nameBadge||null });
+    }
+    if (u && isSocketOpen(u.ws)) safeSend(u.ws, { type:'gift_removed', giftTs:g.ts });
+    const v = loanGiftValue(g);
+    econFor(uid, 'got', 'shopsale', v);
+    addStarsTo(uid, v);
+    payLoan(uid, need);
+  }
+  scheduleSave();
+  return { count, got:before - loanDebt(uid) };
+}
+/** Выполнить решение админа. Возвращает текст ответа. */
+function decideLoan(adminId, loanId, action) {
+  let uid = [...loans].find(([, l]) => l.id === loanId)?.[0];
+  if (uid) processLoan(uid); // должник мог успеть заплатить
+  const l = uid && loans.get(uid);
+  if (!l || l.id !== loanId) return '✅ Этот кредит уже погашен или списан.';
+  if (!l.overdue) return 'ℹ️ Кредит сейчас не просрочен: ' + loanName(uid) + ', долг ' + starsTxt(l.debt) + '.';
+  if (adminId === uid) return '❌ Решать по собственному долгу нельзя.';
+  const name = loanName(uid), left = () => loans.has(uid) ? 'Осталось долга: ' + starsTxt(loanDebt(uid)) + '.' : 'Долг закрыт полностью.';
+  let text, toUser;
+  if (action === 'ext3' || action === 'ext7') {
+    const days = action === 'ext3' ? 3 : 7;
+    Object.assign(l, { due:Date.now() + days * 86400e3, days, overdue:false, wasLate:true, reminded:false, nextPen:0, adminAt:0, decided:false });
+    text = '⏳ ' + name + ': отсрочка на ' + days + ' дн. Долг ' + starsTxt(l.debt) + ', пени на это время остановлены.';
+    toUser = '⏳ Администратор дал отсрочку на ' + days + ' дн. Вернуть ' + starsTxt(l.debt) + ' до ' + new Date(l.due).toLocaleString('ru-RU') + '.';
+  } else if (action === 'seize') {
+    const got = seizeForLoan(uid);
+    text = '⚖️ ' + name + ': взыскано валюты на ' + starsTxt(got) + '. ' + left();
+    toUser = got && '⚖️ По решению администратора взысканы NSC, вклады, $VLP или активы на ' + starsTxt(got) + '. ' + left();
+  } else if (action === 'gifts' || action === 'nft') {
+    const r = seizeGiftsForLoan(uid, action === 'nft'), what = action === 'nft' ? 'NFT' : 'подарков';
+    text = '⚖️ ' + name + ': взыскано ' + what + ' ' + r.count + ' шт. на ' + starsTxt(r.got) + '. ' + left();
+    toUser = r.count && '⚖️ По решению администратора взыскано ' + what + ': ' + r.count + ' шт. на ' + starsTxt(r.got) + '. ' + left();
+  } else if (action === 'forgive') {
+    loans.delete(uid);
+    const h = { ...loanHist(uid) };
+    h.late++; h.level = 0; h.banUntil = Date.now() + LOAN_BAN; // прощение не даёт сразу взять новый
+    loanHistory.set(uid, h);
+    text = '🕊 ' + name + ': долг ' + starsTxt(l.debt) + ' прощён. Новый кредит — через 7 дней.';
+    toUser = '🕊 Администратор простил ваш долг ' + starsTxt(l.debt) + '. Новый кредит будет доступен через 7 дней.';
+  } else if (action === 'wait') {
+    l.decided = true;
+    text = '👌 ' + name + ': оставляем как есть. Пени и автосписание продолжаются, напоминаний больше не будет. Вернуться к делу: /loans';
+  } else return '❌ Неизвестное действие.';
+  scheduleSave();
+  console.log('💳 Решение по кредиту [' + action + '] админ ' + adminId + ' → ' + uid);
+  if (toUser) botNotify(uid, toUser);
+  loanSync(uid);
+  return text;
 }
 function checkLoans() {
   for (const uid of [...loans.keys()]) try { processLoan(uid); } catch (e) { console.error('loan error:', e.message); }
@@ -1152,14 +1240,14 @@ function releaseUserVelosipe(uid) {
   const held = (rec ? rec.balance : 0) + positionsOf(uid).filter(p => p.currency === 'vlp').reduce((s, p) => s + p.cost, 0);
   velosipe.available = Math.min(VLP_TOTAL_SUPPLY, velosipe.available + held);
   userVelosipe.delete(uid); velosipeTrades.delete(uid); userPositions.delete(uid);
-  userNsc.delete(uid); walletTx.delete(uid); nscDeposits.delete(uid); loans.delete(uid); loanHistory.delete(uid);
+  userNsc.delete(uid); walletTx.delete(uid); nscDeposits.delete(uid); loans.delete(uid); loanHistory.delete(uid); loanAdmins.delete(uid);
 }
 
 function serializeVelosipe() {
   const mapObj = m => { const o = {}; for (const [k, v] of m) o[k] = v; return o; };
   const assets = {}; for (const [id, a] of assetsMarket) assets[id] = a;
   return { market:velosipe, users:mapObj(userVelosipe), trades:mapObj(velosipeTrades), positions:mapObj(userPositions), assets, news:marketNews,
-           giftMarket:mapObj(giftMarket), gmDropAt, econ, loans:mapObj(loans), loanHistory:mapObj(loanHistory), nftListings, assetScaleVer, nsc:mapObj(userNsc), walletTx:mapObj(walletTx), nscDeposits:mapObj(nscDeposits) };
+           giftMarket:mapObj(giftMarket), gmDropAt, econ, loans:mapObj(loans), loanHistory:mapObj(loanHistory), loanAdmins:mapObj(loanAdmins), nftListings, assetScaleVer, nsc:mapObj(userNsc), walletTx:mapObj(walletTx), nscDeposits:mapObj(nscDeposits) };
 }
 function loadVelosipe(d) {
   if (!d) return;
@@ -1173,6 +1261,7 @@ function loadVelosipe(d) {
   gmDropAt = Number(d.gmDropAt) || 0;
   for (const [k, v] of Object.entries(d.loans || {})) if (v && v.debt > 0) loans.set(k, v);
   for (const [k, v] of Object.entries(d.loanHistory || {})) if (v) loanHistory.set(k, v);
+  for (const [k, v] of Object.entries(d.loanAdmins || {})) loanAdmins.set(k, v);
   if (d.econ && typeof d.econ === 'object') for (const k of Object.keys(econ)) if (typeof d.econ[k] === typeof econ[k] && d.econ[k]) econ[k] = d.econ[k];
   if (Array.isArray(d.nftListings)) { nftListings.length = 0; nftListings.push(...d.nftListings); }
   for (const [k, v] of Object.entries(d.nsc || {})) { const n = Number(v); if (Number.isFinite(n) && n > 0) userNsc.set(k, Math.floor(n)); }
@@ -1748,6 +1837,9 @@ function handleNethgramBot(text, userId, userAdminAuthorized) {
     const pass = t.substring(3).trim();
     if (pass === ADMIN_PASSWORD) {
       nethgramAdminUsers.add(userId);
+      loanAdmins.set(userId, loanAdminMark(userId));
+      scheduleSave();
+      setTimeout(() => showPendingLoans(userId), 500);
       // Log admin auth
       const authUser = users.get(userId);
       const logEntry = {
@@ -1761,11 +1853,12 @@ function handleNethgramBot(text, userId, userAdminAuthorized) {
       console.log('\x1b[33m' + logLine + '\x1b[0m');
       if (aLogsActive) process.stdout.write(logLine + '\n');
       return {
-        text: '✅ Авторизация успешна! Вы вошли как администратор.\n\nДоступные команды:\n/mail [текст] — разослать всем\n/unlim [кол] — накрутить звёзды\n/unlimited — бесконечные звёзды\n/sub @канал [кол] — накрутить подписчиков\n/autosend [подарок] [кол] — отправить себе подарки\n/memb @чат [кол] [имя] — добавить участников\n/addus [юзернейм] [цена] — добавить коллекционный юзернейм\n/restock [подарок] [кол] — вернуть подарки в магазин\n/sold true/false — режим sold out\n/setphone [номер] — изменить свой номер\n/gives [кол-во] [пользователь] — подарить звёзды\n/sets [кол-во] — установить свой баланс\n/stats — подробная статистика\n/logs — список пользователей\n/alogs — список админов\n/support — контакт поддержки',
+        text: '✅ Авторизация успешна! Вы вошли как администратор.\n\nДоступные команды:\n/mail [текст] — разослать всем\n/unlim [кол] — накрутить звёзды\n/unlimited — бесконечные звёзды\n/sub @канал [кол] — накрутить подписчиков\n/autosend [подарок] [кол] — отправить себе подарки\n/memb @чат [кол] [имя] — добавить участников\n/addus [юзернейм] [цена] — добавить коллекционный юзернейм\n/restock [подарок] [кол] — вернуть подарки в магазин\n/sold true/false — режим sold out\n/setphone [номер] — изменить свой номер\n/gives [кол-во] [пользователь] — подарить звёзды\n/sets [кол-во] — установить свой баланс\n/stats — подробная статистика\n/loans — кредиты и должники\n/logs — список пользователей\n/alogs — список админов\n/support — контакт поддержки',
         admin: true
       };
     }
     nethgramAdminUsers.delete(userId);
+    loanAdmins.delete(userId);
     return { text: '❌ Неверный пароль. Доступ запрещён.' };
   }
 
@@ -2037,6 +2130,17 @@ function handleNethgramBot(text, userId, userAdminAuthorized) {
       (i + 1) + '. ' + (isSocketOpen(u.ws) ? '🟢 ' : '⚪ ') + (u.name || 'Без имени') +
       (u.username ? ' (@' + u.username + ')' : '') + (u.phone ? ' — ' + u.phone : ''));
     return { text: '👥 Пользователи (' + all.length + ', онлайн ' + online + '):\n\n' + lines.join('\n') };
+  }
+
+  // /loans — кредиты: список и кнопки решений по просроченным
+  if (/^\/loans(\s|$)/i.test(t)) {
+    if (!isAdmin) return { text: '🔒 Команда /loans доступна только после авторизации.\n\nИспользуйте /l [пароль]' };
+    const all = [...loans].filter(([uid]) => users.has(uid)).sort((a, b) => b[1].overdue - a[1].overdue || b[1].debt - a[1].debt);
+    if (!all.length) return { text: '💳 Открытых кредитов нет.' };
+    const late = all.filter(([, l]) => l.overdue);
+    setTimeout(() => late.slice(0, 10).forEach(([uid]) => { if (loans.has(uid)) sendLoanCase(userId, uid); }), 300);
+    return { text: '💳 Кредиты: ' + all.length + ', просрочено: ' + late.length + '\n\n' + all.slice(0, 50).map(([uid, l]) =>
+      (l.overdue ? '🚨 ' : '• ') + loanName(uid) + ' — ' + starsTxt(l.debt) + ', срок ' + new Date(l.due).toLocaleString('ru-RU')).join('\n') };
   }
 
   // /stats — подробная статистика (только админы)
@@ -3670,6 +3774,12 @@ server.on('upgrade', (req, socket) => {
         scheduleSave();
         send(starsSyncMsg(userId));
         send({ ...walletView(userId), ok:'loan_take', amount:n, debt, days:plan.days });
+        break;
+      }
+      case 'loan_decide': { // кнопка администратора под сообщением о просрочке
+        if (!userId) break;
+        if (!nethgramAdminUsers.has(userId) && !userAdminBotAuthorized) { botNotify(userId, '🔒 Сначала войдите как администратор: /l [пароль]'); break; }
+        botNotify(userId, decideLoan(userId, String(msg.id || ''), String(msg.action || '')));
         break;
       }
       case 'loan_repay': {

@@ -2556,6 +2556,9 @@ html.dark .menu-prof .menu-theme-toggle:after{background-image:url("data:image/s
 .st-slider .scale-value-badge{background:none;color:#3390ec;font-size:13px;padding:0;min-width:40px;text-align:right}
 .st-group .wallpaper-grid{padding:6px 22px 14px}
 .settings-section-title{font-weight:500}
+.loan-acts{display:flex;flex-direction:column;gap:6px;margin:10px 0 4px}
+.loan-acts button{border:0;border-radius:10px;padding:9px 12px;background:rgba(51,144,236,.14);color:#3390ec;font:500 14px "Roboto",sans-serif;cursor:pointer}
+.loan-acts button:active{background:rgba(51,144,236,.28)}
 .wlt-late .wlt-dep-top .wlt-ico{background:linear-gradient(135deg,#ff6b6b,#e0342c)}
 .wlt-late .wlt-mid b,.wlt-late .wlt-right{color:#e0342c}
 .pg-order-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:4px 4px 10px;font-size:13px;color:#8a8a8a}
@@ -5815,12 +5818,26 @@ function appendMsg(area, msg, c, i) {
   row.innerHTML = `
     ${avaHtml}
     <div class="bubble${(!nextMsg || nextMsg.from !== msg.from) ? ' tail' : ''}">
-      ${linkifyText(msg.text).replace(/\n/g,'<br>')}
+      ${linkifyText(msg.text).replace(/\n/g,'<br>')}${loanCaseButtons(msg)}
       <span class="bmeta"><span class="btime">${msg.time}</span>${isOut ? ((msg.read || msg.seen || msg.readAt) ? TICK2 : TICK1) : ''}</span>
     </div>
   `;
   groupWithPrev(area, row, msg.from);
   area.appendChild(row);
+}
+
+// Кнопки решений по просроченному кредиту (видит только админ в чате с ботом)
+const LOAN_ACTIONS = [['ext3','⏳ Отсрочка 3 дня'],['ext7','⏳ Отсрочка 7 дней'],['seize','⚖️ Взыскать валюту и активы'],['gifts','🎁 Забрать подарки'],['nft','✨ Забрать NFT'],['forgive','🕊 Простить долг'],['wait','👌 Оставить как есть']];
+const LOAN_CONFIRM = { seize:'Взыскать NSC, вклады, $VLP и активы должника?', gifts:'Забрать обычные подарки в счёт долга? Вернуть их потом нельзя.',
+  nft:'Забрать NFT в счёт долга? Вернуть их потом нельзя.', forgive:'Простить долг полностью? Отменить нельзя.' };
+function loanCaseButtons(msg) {
+  if (msg.from !== 'bot_nethgram' || !msg.loanCase) return '';
+  const id = String(msg.loanCase.id || '').replace(/[^\w-]/g, '');
+  return '<div class="loan-acts">' + LOAN_ACTIONS.map(([a, t]) => '<button type="button" onclick="event.stopPropagation();loanDecide(\'' + id + '\',\'' + a + '\')">' + t + '</button>').join('') + '</div>';
+}
+function loanDecide(id, action) {
+  if (LOAN_CONFIRM[action] && !confirm(LOAN_CONFIRM[action])) return;
+  if (!wsSend({ type:'loan_decide', id, action })) showToast('Нет соединения', 'Решение не отправлено, попробуйте ещё раз.', '⚠️', '#e74c3c');
 }
 
 // ===== SEND =====
@@ -6116,6 +6133,7 @@ const NETHGRAM_CMDS = [
   { name: '/l', desc: 'Авторизация: /l [пароль]' },
   { name: '/mail', desc: '🔒 Рассылка всем: /mail [текст]' },
   { name: '/unlim', desc: '🔒 Накрутить ⭐ звёзды: /unlim [число]' },
+  { name: '/loans', desc: '🔒 Кредиты и должники' },
   { name: '/stats', desc: '🔒 Подробная статистика Nethgram' },
   { name: '/sub', desc: '🔒 Накрутить подписчиков: /sub @канал [число]' },
   { name: '/premium', desc: '🔒 Выдать Premium: /premium @юзернейм' },
@@ -11124,7 +11142,7 @@ function wLoanHtml(d) {
       <div class="wlt-mid"><b>${late ? 'Кредит просрочен' : 'Кредит ' + wN(l.amount) + ' ⭐'}</b><small>${late ? 'срок был ' : 'вернуть до '}${till}</small></div>
       <div class="wlt-right">${wN(l.debt)} ⭐<small>${l.penalty ? 'пени ' + wN(l.penalty) + ' ⭐' : 'осталось вернуть'}</small></div></div>
     <div class="wlt-bar"><i style="width:${(l.paid / total * 100).toFixed(1)}%"></i></div>
-    <div class="wlt-dep-foot"><span>${late ? (l.seizeAt > Date.now() ? 'До взыскания имущества ' + wLeft(l.seizeAt - Date.now()) : 'Имущество взыскивается в счёт долга') : 'Осталось ' + wLeft(l.due - Date.now())}</span>
+    <div class="wlt-dep-foot"><span>${late ? 'Решение по долгу принимает администратор' : 'Осталось ' + wLeft(l.due - Date.now())}</span>
       <button class="ready" onclick="openWalletSheet('repay')">Погасить</button></div></div></div>`;
 }
 function wLoanPlan(id) { const n = wAmt(); WLT.loanPlan = id; renderWalletSheet(); const i = document.getElementById('wAmt'); if (i && n) { i.value = n; wLoanInput(); } }
@@ -11233,7 +11251,7 @@ function renderWalletSheet() {
       <h3>${repay ? 'Погасить кредит' : 'Кредит'}</h3>
       <div class="wlt-sub">${repay ? `Осталось вернуть: <b>${wN(L.active.debt)} ⭐</b>` :
         `Уровень кредитной истории: <b>${L.level} из ${L.levels}</b>. Гасите вовремя — лимит растёт.<br>Пока есть долг, нельзя передавать звёзды, NSC, подарки и торговать NFT.<br>
-         При просрочке: пени ${W_PCT(L.penaltyRate)} в день, автосписание звёзд, через 3 дня — взыскание NSC, вкладов, $VLP и активов.`}</div>
+         При просрочке: пени ${W_PCT(L.penaltyRate)} в день, автосписание звёзд. Что делать с долгом, решит администратор: он может забрать валюту, активы, подарки и NFT.`}</div>
       ${repay ? '' : `<div class="wlt-plans">${L.plans.map(p => `<button class="wlt-plan${WLT.loanPlan === p.id ? ' on' : ''}" onclick="wLoanPlan('${p.id}')"><b>${p.days} дн.</b><span>${W_PCT(p.rate)}</span><small>переплата</small></button>`).join('')}</div>`}
       <div class="wlt-field big"><input id="wAmt" inputmode="numeric" placeholder="0" oninput="wLoanInput()"><span>⭐</span></div>
       <div class="wlt-quick"><button onclick="wLoanQuick(.25)">25%</button><button onclick="wLoanQuick(.5)">50%</button><button onclick="wLoanQuick(1)">Макс</button></div>
