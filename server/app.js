@@ -180,6 +180,11 @@ const NFT_MODELS_BY_GIFT = {
     {id:'far_out',name:'Far Out'},{id:'jazz_cigarette',name:'Jazz Cigarette'},{id:'psychonaut',name:'Psychonaut'},
     {id:'red_devil',name:'Red Devil'},{id:'spectral_smoke',name:'Spectral Smoke'},
   ],
+  cake: [
+    {id:'noir_night',name:'Noir Night'},{id:'cheese_cake',name:'Cheese Cake'},{id:'cherry_cake',name:'Cherry Cake'},
+    {id:'cherry_kiss',name:'Cherry Kiss'},{id:'chocolate',name:'Chocolate'},{id:'fantasy',name:'Fantasy'},
+    {id:'naughty',name:'Naughty'},{id:'sweet_lilac',name:'Sweet Lilac'},{id:'toxic_cake',name:'Toxic Cake'},
+  ],
   duck: [
     {id:'dark_duck',name:'Dark Duck'},{id:'ducky',name:'Ducky'},{id:'feduck',name:'Feduck'},
     {id:'lovely_duck',name:'Lovely Duck'},{id:'pepe_duck',name:'Pepe Duck'},
@@ -208,7 +213,7 @@ const NFT_GRADIENTS = [
   {name:'Toxic',      css:'linear-gradient(135deg,#56ab2f,#a8e063)'},
 ];
 
-const NFT_UPGRADEABLE = new Set(['scared_cat','wine','plush_pepe','astral_shard','candy_cane','spy_agaric','rolex_watch','cigarette','duck']);
+const NFT_UPGRADEABLE = new Set(['scared_cat','wine','plush_pepe','astral_shard','candy_cane','spy_agaric','rolex_watch','cigarette','duck','cake']);
 
 // ── VELO$IPE ECONOMY ──────────────────────────────────────────────
 // Игровая валюта внутри Nethgram. Не настоящая криптовалюта.
