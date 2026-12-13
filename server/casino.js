@@ -1,0 +1,290 @@
+/**
+ * Казино Nethgram: кейсы, «Ракета» (crash) и апгрейд подарков/NFT.
+ * Играют на виртуальные звёзды, подарки и NFT. Всё решает сервер: клиент только показывает анимацию.
+ *
+ * Ценность предметов: обычный подарок — его цена в магазине, NFT — цена × NFT_MULT
+ * (столько стоит купить подарок и улучшить его).
+ * Преимущество казино заложено в параметрах ниже (RTP — сколько в среднем возвращается игроку).
+ */
+const crypto = require('crypto');
+
+const NFT_MULT      = 1.15;   // NFT ценнее обычного подарка на стоимость улучшения
+const CASE_RTP      = 0.90;   // кейсы в среднем возвращают 90% цены
+const ROCKET_RTP    = 0.96;   // ракета: 4% преимущество казино
+const ROCKET_K      = 0.12;   // скорость роста множителя: x2 за ~5.8 c, x10 за ~19 c
+const ROCKET_MAX    = 100;    // выше ×100 ракета не летит
+const ROCKET_LEAD   = 1200;   // мс обратного отсчёта перед стартом
+const ROCKET_MIN    = 10, ROCKET_MAX_BET = 100000;
+const UP_EDGE       = 0.92;   // апгрейд: шанс = 92% от честного
+const UP_MAX_CHANCE = 0.80;
+const UP_MIN_CHANCE = 0.01;
+const UP_MIN_STARS  = 10, MAX_STAKE = 200000;
+const FEED_SIZE     = 15;
+
+// Кейсы: содержимое. Вероятности подбираются автоматически так, чтобы средний выигрыш был CASE_RTP от цены
+const CASE_DEFS = [
+  { id:'starter', name:'Новичок', price:25, color:'#3390ec', items:[
+    { kind:'stars', amount:5 }, { kind:'stars', amount:10 }, { kind:'stars', amount:20 }, { kind:'stars', amount:40 }, { kind:'stars', amount:100 },
+    { kind:'gift', giftId:'candy_cane' }, { kind:'gift', giftId:'wine' }, { kind:'gift', giftId:'lollipop' },
+    { kind:'nft', giftId:'candy_cane' }, { kind:'nft', giftId:'wine' } ] },
+  { id:'cats', name:'Котики', price:150, color:'#ff9f0a', items:[
+    { kind:'stars', amount:30 }, { kind:'stars', amount:80 }, { kind:'stars', amount:200 }, { kind:'stars', amount:500 },
+    { kind:'gift', giftId:'scared_cat' }, { kind:'gift', giftId:'heart' }, { kind:'gift', giftId:'spy_agaric' }, { kind:'gift', giftId:'cake' },
+    { kind:'nft', giftId:'scared_cat' }, { kind:'nft', giftId:'spy_agaric' }, { kind:'nft', giftId:'cake' } ] },
+  { id:'pepe', name:'Пепе', price:800, color:'#34c759', items:[
+    { kind:'stars', amount:200 }, { kind:'stars', amount:500 }, { kind:'stars', amount:1500 },
+    { kind:'gift', giftId:'astral_shard' }, { kind:'gift', giftId:'frog' }, { kind:'gift', giftId:'light_sword' }, { kind:'gift', giftId:'plush_pepe' },
+    { kind:'nft', giftId:'cake' }, { kind:'nft', giftId:'astral_shard' }, { kind:'nft', giftId:'plush_pepe' } ] },
+  { id:'lux', name:'Люкс', price:3000, color:'#af52de', items:[
+    { kind:'stars', amount:800 }, { kind:'stars', amount:2000 }, { kind:'stars', amount:6000 },
+    { kind:'gift', giftId:'cigarette' }, { kind:'gift', giftId:'rolex_watch' }, { kind:'gift', giftId:'peach' }, { kind:'gift', giftId:'signet_ring' },
+    { kind:'nft', giftId:'cigarette' }, { kind:'nft', giftId:'rolex_watch' }, { kind:'nft', giftId:'plush_pepe' } ] },
+];
+
+/** Случайное число [0, 1) из криптографического генератора */
+const rnd = () => crypto.randomBytes(6).readUIntBE(0, 6) / 2 ** 48;
+
+module.exports = function createCasino(d) {
+  const { users, userGifts, GIFT_DEFS, NFT_MODELS_BY_GIFT, NFT_GRADIENTS, loans } = d;
+  const defOf = id => GIFT_DEFS.find(x => x.id === id);
+  const playable = def => def && !def.hidden && !def.adminOnly;
+  const giftValue = (giftId, nft) => { const def = defOf(giftId); return def ? Math.round(def.price * (nft ? NFT_MULT : 1)) : 0; };
+  const prizeValue = p => p.kind === 'stars' ? p.amount : giftValue(p.giftId, p.kind === 'nft');
+  const itemValue = g => {
+    const def = defOf(g.giftId);
+    if (!playable(def)) return 0;
+    return Math.round(def.price * (g.isNft ? NFT_MULT : 1));
+  };
+  const prizeView = p => {
+    const v = { kind:p.kind, value:prizeValue(p) };
+    if (p.kind === 'stars') v.amount = p.amount;
+    else { v.giftId = p.giftId; v.name = (defOf(p.giftId) || {}).name || p.giftId; }
+    return v;
+  };
+
+  // ── Кейсы: веса w = value^(−α); α подбираем бинарным поиском под нужный RTP ──
+  const CASES = CASE_DEFS.map(c => {
+    const items = c.items.filter(p => p.kind === 'stars' || (playable(defOf(p.giftId)) && (p.kind !== 'nft' || NFT_MODELS_BY_GIFT[p.giftId])));
+    const vals = items.map(prizeValue);
+    const target = c.price * CASE_RTP;
+    const ev = a => { let s = 0, w = 0; vals.forEach(v => { const x = Math.pow(v, -a); s += v * x; w += x; }); return s / w; };
+    let lo = 0, hi = 20;
+    for (let i = 0; i < 80; i++) { const mid = (lo + hi) / 2; if (ev(mid) > target) lo = mid; else hi = mid; }
+    const ws = vals.map(v => Math.pow(v, -(lo + hi) / 2)), tot = ws.reduce((a, b) => a + b, 0);
+    const probs = ws.map(w => w / tot);
+    return { id:c.id, name:c.name, price:c.price, color:c.color, items, probs, rtp:ev((lo + hi) / 2) / c.price };
+  });
+
+  const rockets = new Map();   // userId -> раунд ракеты
+  const feed = [];             // последние крупные выигрыши всех игроков
+  const myCrashes = new Map(); // userId -> последние точки взрыва
+
+  // ── Вспомогательное ──
+  const socketOf = uid => { const u = users.get(uid); return u && u.ws; };
+  const push = (uid, obj) => d.safeSend(socketOf(uid), obj);
+  const syncGifts = uid => push(uid, { type:'user_gifts', userId:uid, gifts:userGifts.get(uid) || [], ordered:!!(users.get(uid) || {}).giftsOrdered });
+  const syncAll = uid => { push(uid, d.starsSyncMsg(uid)); syncGifts(uid); };
+  const blocked = uid => loans.has(uid) ? 'Пока есть кредит, казино недоступно. Сначала погасите долг' : null;
+  const nameOf = uid => (users.get(uid) || {}).name || 'Игрок';
+  const addFeed = (uid, what, mult) => {
+    feed.unshift({ name:nameOf(uid), what, mult:mult || null, ts:Date.now() });
+    if (feed.length > FEED_SIZE) feed.length = FEED_SIZE;
+  };
+
+  /** Выдать приз: звёзды, подарок или новый NFT (модель и фон — случайные) */
+  function grant(uid, p) {
+    if (p.kind === 'stars') { d.addStarsTo(uid, p.amount); d.econFor(uid, 'got', 'casino', p.amount); return null; }
+    const def = defOf(p.giftId), now = Date.now();
+    let g = { giftId:def.id, giftName:def.name, giftPrice:def.price, fromId:'casino', fromName:'Казино', msg:'', ts:now };
+    if (p.kind === 'nft') {
+      const models = NFT_MODELS_BY_GIFT[def.id];
+      const model = models[Math.floor(rnd() * models.length)];
+      const gradient = NFT_GRADIENTS[Math.floor(rnd() * NFT_GRADIENTS.length)];
+      const num = d.nextFreeNftNumber(def.id);
+      g = { ...g, isNft:true, nftModel:model.id, nftModelName:model.name, nftGradient:gradient.css, nftGradientName:gradient.name,
+            nftNumber:num, nftTag:'#' + def.name.replace(/[^a-zA-Z0-9]/g, '') + num,
+            nftSerial:'NFT-' + now.toString(36).toUpperCase() + '-' + Math.random().toString(36).slice(2, 6).toUpperCase(),
+            nftOwnerId:uid, nftTs:now };
+    }
+    if (!userGifts.has(uid)) userGifts.set(uid, []);
+    d.pushGiftUnique(userGifts.get(uid), g);
+    return g;
+  }
+
+  /** Забрать ставку предметом: подарок пропадает из профиля (и снимается, если был надет) */
+  function takeItem(uid, giftTs) {
+    const list = userGifts.get(uid) || [];
+    const i = list.findIndex(g => String(g.ts) === String(giftTs));
+    if (i === -1) return { err:'Подарок не найден' };
+    const g = list[i], value = itemValue(g);
+    if (!value) return { err:'Этот подарок нельзя поставить' };
+    if (value > MAX_STAKE) return { err:'Слишком дорогой подарок для ставки' };
+    list.splice(i, 1);
+    d.unwearIfWorn(uid, g.ts);
+    return { gift:g, value };
+  }
+  function returnItem(uid, g) {
+    if (!userGifts.has(uid)) userGifts.set(uid, []);
+    d.pushGiftUnique(userGifts.get(uid), g);
+  }
+  const itemLabel = g => (g.isNft ? 'NFT ' : '') + (g.giftName || g.giftId) + (g.nftTag ? ' ' + g.nftTag : '');
+  const prizeLabel = p => p.kind === 'stars' ? p.amount.toLocaleString('ru-RU') + ' ⭐' : (p.kind === 'nft' ? 'NFT ' : '') + ((defOf(p.giftId) || {}).name || p.giftId);
+
+  function stateView(uid) {
+    const mine = (userGifts.get(uid) || []).map(g => ({ g, value:itemValue(g) })).filter(x => x.value > 0 && x.value <= MAX_STAKE)
+      .sort((a, b) => b.value - a.value).slice(0, 120)
+      .map(({ g, value }) => ({ ts:g.ts, giftId:g.giftId, giftName:g.giftName, isNft:!!g.isNft, nftModel:g.nftModel || null,
+                               nftGradient:g.nftGradient || null, nftTag:g.nftTag || null, value }));
+    const targets = [];
+    GIFT_DEFS.filter(playable).forEach(def => {
+      targets.push({ kind:'gift', giftId:def.id, name:def.name, value:giftValue(def.id, false) });
+      if (NFT_MODELS_BY_GIFT[def.id]) targets.push({ kind:'nft', giftId:def.id, name:def.name, value:giftValue(def.id, true) });
+    });
+    targets.sort((a, b) => a.value - b.value);
+    const r = rockets.get(uid);
+    return {
+      type:'casino_state', now:Date.now(),
+      cases:CASES.map(c => ({ id:c.id, name:c.name, price:c.price, color:c.color, rtp:Math.round(c.rtp * 1000) / 10,
+                              items:c.items.map((p, i) => ({ ...prizeView(p), chance:c.probs[i] })) })),
+      targets, mine, feed, crashes:myCrashes.get(uid) || [],
+      params:{ upEdge:UP_EDGE, upMax:UP_MAX_CHANCE, upMin:UP_MIN_CHANCE, upMinStars:UP_MIN_STARS, maxStake:MAX_STAKE,
+               rocketK:ROCKET_K, rocketMin:ROCKET_MIN, rocketMaxBet:ROCKET_MAX_BET, rocketMax:ROCKET_MAX, nftMult:NFT_MULT },
+      rocket: r && !r.done ? { id:r.id, start:r.start, bet:r.value, auto:r.auto, item:r.gift ? itemLabel(r.gift) : null } : null,
+      blocked:blocked(uid),
+    };
+  }
+
+  // ── Ракета ──
+  const multAt = ms => ms <= 0 ? 1 : Math.floor(Math.exp(ROCKET_K * ms / 1000) * 100) / 100;
+  const msFor = m => Math.log(m) / ROCKET_K * 1000;
+  function crashPoint() {
+    const c = ROCKET_RTP / (1 - rnd());
+    return c < 1.01 ? 1 : Math.min(ROCKET_MAX, Math.floor(c * 100) / 100);
+  }
+  function rocketEnd(uid, r, win, mult) {
+    if (r.done) return;
+    r.done = true;
+    clearTimeout(r.crashTimer); clearTimeout(r.autoTimer);
+    rockets.delete(uid);
+    let payout = 0;
+    if (win) {
+      if (r.gift) { returnItem(uid, r.gift); payout = Math.floor(r.value * (mult - 1)); }
+      else payout = Math.floor(r.value * mult);
+      if (payout > 0) { d.addStarsTo(uid, payout); d.econFor(uid, 'got', 'casino', payout); }
+      if (mult >= 5) addFeed(uid, '🚀 ' + (r.gift ? itemLabel(r.gift) : r.value.toLocaleString('ru-RU') + ' ⭐'), mult);
+    }
+    const hist = myCrashes.get(uid) || [];
+    hist.unshift(r.crash); if (hist.length > 12) hist.length = 12; myCrashes.set(uid, hist);
+    d.scheduleSave();
+    push(uid, { type:'casino_rocket_end', id:r.id, win, mult, crash:r.crash, payout, item:r.gift ? itemLabel(r.gift) : null, lostTs:!win && r.gift ? r.gift.ts : null });
+    syncAll(uid);
+  }
+
+  function rocketStart(uid, msg, send) {
+    if (rockets.has(uid)) return send({ type:'casino_error', text:'Ракета уже летит' });
+    const auto = Number(msg.auto) >= 1.01 ? Math.min(ROCKET_MAX, Math.floor(Number(msg.auto) * 100) / 100) : null;
+    let value, gift = null;
+    if (msg.stake === 'item') {
+      const t = takeItem(uid, msg.giftTs);
+      if (t.err) return send({ type:'casino_error', text:t.err });
+      gift = t.gift; value = t.value;
+    } else {
+      value = Math.floor(Number(msg.amount));
+      if (!(value >= ROCKET_MIN && value <= ROCKET_MAX_BET)) return send({ type:'casino_error', text:'Ставка: от ' + ROCKET_MIN + ' до ' + ROCKET_MAX_BET.toLocaleString('ru-RU') + ' ⭐' });
+      if (!d.trySpendStars(uid, value, 'casino')) return send({ type:'casino_error', text:'Недостаточно звёзд' });
+    }
+    const r = { id:crypto.randomBytes(6).toString('hex'), value, gift, auto, crash:crashPoint(), start:Date.now() + ROCKET_LEAD, done:false };
+    rockets.set(uid, r);
+    r.crashTimer = setTimeout(() => rocketEnd(uid, r, false, r.crash), ROCKET_LEAD + msFor(r.crash));
+    if (auto && auto < r.crash) r.autoTimer = setTimeout(() => rocketEnd(uid, r, true, auto), ROCKET_LEAD + msFor(auto));
+    d.scheduleSave();
+    send({ type:'casino_rocket_start', id:r.id, start:r.start, now:Date.now(), bet:value, auto, item:gift ? itemLabel(gift) : null, takenTs:gift ? gift.ts : null });
+    syncAll(uid);
+  }
+
+  function rocketCashout(uid) {
+    const r = rockets.get(uid);
+    if (!r || r.done) return;
+    const t = Date.now() - r.start;
+    if (t < 0) return rocketEnd(uid, r, true, 1);   // до старта — ставка возвращается
+    const m = multAt(t);
+    if (m >= r.crash) return rocketEnd(uid, r, false, r.crash);
+    rocketEnd(uid, r, true, m);
+  }
+
+  // ── Апгрейд ──
+  function upgrade(uid, msg, send) {
+    const to = msg.to || {};
+    const def = defOf(to.giftId);
+    if (!playable(def) || (to.kind !== 'gift' && to.kind !== 'nft') || (to.kind === 'nft' && !NFT_MODELS_BY_GIFT[def.id]))
+      return send({ type:'casino_error', text:'Цель не найдена' });
+    const target = { kind:to.kind, giftId:def.id }, vt = prizeValue(target);
+    // считаем шанс до списания ставки
+    let vin;
+    if (msg.from && msg.from.kind === 'item') {
+      const g = (userGifts.get(uid) || []).find(x => String(x.ts) === String(msg.from.giftTs));
+      vin = g ? itemValue(g) : 0;
+      if (!vin) return send({ type:'casino_error', text:'Подарок нельзя поставить' });
+    } else {
+      vin = Math.floor(Number(msg.from && msg.from.amount));
+      if (!(vin >= UP_MIN_STARS)) return send({ type:'casino_error', text:'Минимум ' + UP_MIN_STARS + ' ⭐' });
+    }
+    if (vin > MAX_STAKE) return send({ type:'casino_error', text:'Слишком большая ставка' });
+    if (vt <= vin * 1.05) return send({ type:'casino_error', text:'Выберите цель дороже ставки' });
+    const chance = Math.min(UP_MAX_CHANCE, UP_EDGE * vin / vt);
+    if (chance < UP_MIN_CHANCE) return send({ type:'casino_error', text:'Шанс меньше 1% — выберите цель дешевле' });
+    let lost = null;
+    if (msg.from.kind === 'item') {
+      const t = takeItem(uid, msg.from.giftTs);
+      if (t.err) return send({ type:'casino_error', text:t.err });
+      lost = t.gift;
+    } else if (!d.trySpendStars(uid, vin, 'casino')) return send({ type:'casino_error', text:'Недостаточно звёзд' });
+    const roll = rnd(), win = roll < chance;
+    const gift = win ? grant(uid, target) : null;
+    if (win && vt / vin >= 3) addFeed(uid, '⬆️ ' + prizeLabel(target), Math.round(vt / vin * 10) / 10);
+    d.scheduleSave();
+    send({ type:'casino_upgrade_result', win, roll, chance, prize:prizeView(target), gift, lostTs:lost ? lost.ts : null });
+    syncAll(uid);
+  }
+
+  // ── Кейсы ──
+  function openCase(uid, msg, send) {
+    const c = CASES.find(x => x.id === msg.caseId);
+    if (!c) return send({ type:'casino_error', text:'Кейс не найден' });
+    if (!d.trySpendStars(uid, c.price, 'casino')) return send({ type:'casino_error', text:'Недостаточно звёзд' });
+    let x = rnd(), idx = 0;
+    while (idx < c.probs.length - 1 && x >= c.probs[idx]) { x -= c.probs[idx]; idx++; }
+    const p = c.items[idx];
+    const gift = grant(uid, p);
+    if (prizeValue(p) >= c.price * 3) addFeed(uid, '🎁 ' + prizeLabel(p) + ' из «' + c.name + '»');
+    d.scheduleSave();
+    send({ type:'casino_case_result', caseId:c.id, index:idx, prize:prizeView(p), gift });
+    syncAll(uid);
+  }
+
+  /** Обработать сообщение казино. Возвращает true, если сообщение было для казино. */
+  function handle(uid, msg, send) {
+    if (!msg || typeof msg.type !== 'string' || !msg.type.startsWith('casino_')) return false;
+    if (!uid) return true;
+    if (msg.type === 'casino_get') { send(stateView(uid)); return true; }
+    if (msg.type === 'casino_rocket_cashout') { rocketCashout(uid); return true; }
+    const b = blocked(uid);
+    if (b) { send({ type:'casino_error', text:b }); return true; }
+    if (msg.type === 'casino_open_case') openCase(uid, msg, send);
+    else if (msg.type === 'casino_rocket_start') rocketStart(uid, msg, send);
+    else if (msg.type === 'casino_upgrade') upgrade(uid, msg, send);
+    return true;
+  }
+
+  /** При остановке сервера идущие раунды ракеты возвращают ставку (иначе она пропала бы) */
+  function refundAll() {
+    for (const [uid, r] of rockets) {
+      if (r.done) continue;
+      r.done = true; clearTimeout(r.crashTimer); clearTimeout(r.autoTimer);
+      if (r.gift) returnItem(uid, r.gift); else d.addStarsTo(uid, r.value);
+    }
+    rockets.clear();
+  }
+
+  return { handle, refundAll, CASES, _test:{ crashPoint, multAt } };
+};
