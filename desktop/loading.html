@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self'">
+<title>Nethgram</title>
+<style>
+  html,body{height:100%;margin:0}
+  body{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;
+    background:linear-gradient(160deg,#17212b,#0e1621);color:#fff;font:15px "Segoe UI",Roboto,sans-serif;user-select:none}
+  img{width:96px;height:96px;border-radius:50%;animation:pulse 1.6s ease-in-out infinite;box-shadow:0 10px 40px rgba(51,144,236,.35)}
+  @keyframes pulse{50%{transform:scale(1.06)}}
+  .t{font-size:22px;font-weight:600}
+  .s{color:#8a9aab;text-align:center;max-width:320px;line-height:1.5}
+  .bar{width:160px;height:4px;border-radius:2px;background:rgba(255,255,255,.1);overflow:hidden}
+  .bar::after{content:'';display:block;width:40%;height:100%;border-radius:2px;background:#3390ec;animation:run 1.2s ease-in-out infinite}
+  @keyframes run{from{transform:translateX(-100%)}to{transform:translateX(250%)}}
+</style>
+</head>
+<body>
+  <img src="build/icon.png" alt="">
+  <div class="t">Nethgram</div>
+  <div class="bar"></div>
+  <div class="s" id="s">Подключение к серверу…</div>
+<script>
+  if (new URLSearchParams(location.search).get('offline'))
+    document.getElementById('s').textContent = 'Сервер просыпается или нет интернета. Пробуем снова…';
+  else setTimeout(() => { document.getElementById('s').textContent = 'Сервер просыпается, это может занять до минуты…'; }, 6000);
+</script>
+</body>
+</html>

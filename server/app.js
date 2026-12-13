@@ -456,7 +456,7 @@ function buildStats() {
     shopsale:'продажа подарков', gmsale:'продажа подарков бирже', nscsell:'обмен NSC', vlpsell:'продажа $VLP', divest:'продажа активов',
     daily:'ежедневные награды', admin:'выдано админами', feevlp:'комиссия $VLP', feetrade:'комиссия активов', feegm:'комиссия биржи подарков',
     liq:'ликвидации', resale:'потери при продаже подарков', reset:'обнуление (/rs)', transfer:'переводы между игроками', nft:'NFT-маркет',
-    deposit:'проценты по вкладам (в ⭐)', loan:'кредиты', loanfee:'проценты и пени по кредитам', other:'прочее',
+    deposit:'проценты по вкладам (в ⭐)', casino:'казино', loan:'кредиты', loanfee:'проценты и пени по кредитам', other:'прочее',
   };
   const split = o => { const e = Object.entries(o).sort((a, b) => b[1] - a[1]); return e.length ? e.map(([k, v]) => '   • ' + (NAMES[k] || k) + ': ' + fmt(v)).join('\n') : '   • пока ничего'; };
   // проценты по вкладам приходят в NSC, поэтому в балансе звёзд не участвуют
@@ -894,7 +894,7 @@ const LOAN_PLANS = [
 ];
 const LOAN_LIMITS      = [500000, 750000, 1000000]; // лимит по уровню кредитной истории
 const LOAN_MIN         = 50;
-const LOAN_MIN_AGE     = 3 * 86400e3;   // новым аккаунтам кредит не дают
+const LOAN_MIN_AGE     = 14 * 86400e3;  // новым аккаунтам кредит не дают (защита от мультиаккаунтов)
 const LOAN_LEVEL_HOLD  = 12 * 3600e3;   // кредит короче не повышает уровень (нельзя «накрутить» историю за минуту)
 const LOAN_PENALTY     = 0.03;          // пени в день от остатка долга
 const LOAN_PENALTY_CAP = 1;             // пени за всё время — не больше 100% суммы кредита
@@ -912,7 +912,7 @@ function loanDenied(uid) {
   if (!u) return 'Аккаунт не найден';
   if (loans.has(uid)) return 'Сначала погасите текущий кредит';
   if (starsOf(uid) >= UNLIMITED_STARS) return 'С бесконечными звёздами кредит не нужен';
-  if (u.createdAt && now - u.createdAt < LOAN_MIN_AGE) return 'Кредиты доступны через 3 дня после регистрации';
+  if (u.createdAt && now - u.createdAt < LOAN_MIN_AGE) return 'Кредиты доступны через ' + Math.round(LOAN_MIN_AGE / 86400e3) + ' дней после регистрации';
   if (h.banUntil > now) return 'Из-за просрочки кредиты недоступны до ' + new Date(h.banUntil).toLocaleDateString('ru-RU');
   return null;
 }
@@ -1731,6 +1731,20 @@ function pushGiftUnique(list, gift) {
   while (list.some(x => String(x.ts) === String(gift.ts))) gift.ts = Number(gift.ts) + 1;
   list.push(gift);
 }
+/** Подарок ушёл из профиля — если он был надет, снимаем и сообщаем всем */
+function unwearIfWorn(uid, ts) {
+  const u = users.get(uid);
+  if (!u || !u.wornNft || String(u.wornNft.ts) !== String(ts)) return;
+  u.wornNft = null;
+  broadcastAll(null, { type:'user_profile_updated', userId:uid, name:u.name, initials:u.initials,
+    avatarUrl:u.avatarUrl || null, username:u.username || null, wornNft:null, nameBadge:u.nameBadge || null });
+}
+// ── Казино: кейсы, ракета, апгрейд (server/casino.js) ──
+const casino = require('./casino')({
+  users, userGifts, GIFT_DEFS, NFT_MODELS_BY_GIFT, NFT_GRADIENTS, loans,
+  starsOf, trySpendStars, addStarsTo, nextFreeNftNumber, pushGiftUnique, unwearIfWorn,
+  scheduleSave: () => scheduleSave(), starsSyncMsg, econFor, safeSend: (ws, o) => safeSend(ws, o),
+});
 
 function ensureNewsChannel() {
   let ch = channels.get(NEWS_CHANNEL_ID);
@@ -1770,6 +1784,7 @@ let shuttingDown = false;
 async function shutdown() {
   if (shuttingDown) return; shuttingDown = true;
   setTimeout(() => process.exit(0), 10000).unref();   // Render даёт ~30 с на остановку
+  try { casino.refundAll(); } catch (e) {}
   try { await saveNow(); await storage.flush(); } catch (e) {}
   process.exit(0);
 }
@@ -2737,6 +2752,7 @@ server.on('upgrade', (req, socket) => {
   function handleMessage(msg) {
     cleanClientFields(msg);
     if (pushOwner) return;
+    if (casino.handle(userId, msg, send)) return;
     if (!userId && ['create_channel','update_name','set_username','check_username'].includes(msg.type)) {
       send({ type:'session_lost' });
       return;
@@ -2924,7 +2940,18 @@ server.on('upgrade', (req, socket) => {
         // Gift stock
         const stockObj = {};
         for (const [id, stock] of giftStock) stockObj[id] = stock;
-        send({ type:'my_chats', channels: myChannels, users: allUsers, giftStock: stockObj, giftRestock: restockView() });
+        // С кем уже есть личная переписка: в списке чатов показываются только они, а не все зарегистрированные
+        const chatPeers = [];
+        for (const [key, list] of messages) {
+          if (!list || !list.length || key.startsWith('ch_')) continue;
+          const parts = key.split('::');
+          if (parts.length !== 2 || !parts.includes(userId)) continue;
+          const peer = parts[0] === userId ? parts[1] : parts[0];
+          if (!users.has(peer)) continue;
+          const last = list[list.length - 1];
+          chatPeers.push({ id: peer, last: { text: last.text || '', time: last.time || '', ts: last.ts || 0, from: last.from, type: last.type || null } });
+        }
+        send({ type:'my_chats', channels: myChannels, users: allUsers, chatPeers, giftStock: stockObj, giftRestock: restockView() });
 
         // Legacy-compatible payload with channel messages
         const channelsWithMessages = myChannels.map(ch => ({
@@ -2951,6 +2978,8 @@ server.on('upgrade', (req, socket) => {
         const qRaw = (msg.query || '').trim().toLowerCase();
         const isAt = qRaw.startsWith('@');
         const q = qRaw.replace(/^@+/, '');
+        // пустой запрос не выдаёт список всех пользователей
+        if (!q) { send({ type:'search_results', users: [], channels: [] }); break; }
         const normUn = v => String(v || '').replace(/^@+/, '').toLowerCase();
         const seen = new Set();
         const results = [];
@@ -4537,6 +4566,8 @@ server.on('upgrade', (req, socket) => {
         if (!amount) { send({ type:'velosipe_error', text:'Введите сумму' }); break; }
         const a = assetsMarket.get(def.id);
         const lev = currency === 'stars' && LEVERAGES.includes(Number(msg.lev)) ? Number(msg.lev) : 1;
+        // с непогашенным кредитом плечо запрещено: иначе можно рисковать заёмными звёздами и не возвращать долг при проигрыше
+        if (lev > 1 && loans.has(userId)) { send({ type:'velosipe_error', text:'Пока есть кредит, вкладывать с плечом нельзя. Сначала погасите долг' }); break; }
         // нельзя закинуть миллиард в один актив: общий лимит вложений на актив
         const cap = currency === 'stars' ? MAX_POS_STARS : MAX_POS_VLP;
         const already = positionsOf(userId).filter(p => p.assetId === def.id && p.currency === currency).reduce((n, p) => n + (p.cost || 0), 0);

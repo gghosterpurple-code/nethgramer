@@ -3362,6 +3362,385 @@ html.dark .folder-ind{background:var(--accent)}
 .create-private input:checked+.cp-sw{background:var(--tg-blue)}
 .create-private input:checked+.cp-sw::after{transform:translateX(16px)}
 .create-private input:focus-visible+.cp-sw{outline:2px solid var(--tg-blue);outline-offset:2px}
+
+/* ═════════════════════════════════════════════════════════════
+   LIQUID GLASS — «жидкое стекло» и плавные анимации в духе новых версий Telegram
+   Всё ниже — поверх старых стилей; чтобы отключить, удалите этот блок и скрипт LIQUID GLASS.
+   ═════════════════════════════════════════════════════════════ */
+:root{
+  --glass-bg:rgba(255,255,255,.58);
+  --glass-bg-strong:rgba(255,255,255,.78);
+  --glass-blur:blur(22px) saturate(190%);
+  --glass-edge:inset 0 1px 0 rgba(255,255,255,.85),inset 0 -1px 0 rgba(255,255,255,.25),inset 0 0 0 .5px rgba(255,255,255,.55);
+  --glass-shadow:0 8px 28px rgba(16,35,47,.14),0 1px 3px rgba(16,35,47,.08);
+  --glass-tint:linear-gradient(160deg,rgba(255,255,255,.55) 0%,rgba(255,255,255,.12) 45%,rgba(255,255,255,.28) 100%);
+  --spring:cubic-bezier(.32,1.55,.56,1);
+  --smooth:cubic-bezier(.22,1,.36,1);
+  --hdr-h:56px;
+}
+html.dark{
+  --glass-bg:rgba(28,38,50,.55);
+  --glass-bg-strong:rgba(28,38,50,.8);
+  --glass-edge:inset 0 1px 0 rgba(255,255,255,.14),inset 0 -1px 0 rgba(255,255,255,.04),inset 0 0 0 .5px rgba(255,255,255,.1);
+  --glass-shadow:0 10px 30px rgba(0,0,0,.4),0 1px 3px rgba(0,0,0,.3);
+  --glass-tint:linear-gradient(160deg,rgba(255,255,255,.1) 0%,rgba(255,255,255,0) 50%,rgba(255,255,255,.05) 100%);
+}
+
+/* общий «стеклянный» материал */
+.lg-glass,
+#chatMain .chat-hdr,#chatMain .inp-wrap,#chatMain .ch-readonly-bar,#chatMain .scroll-down-btn,
+.mx-menu,.fab-menu,.toast,.emoji-picker,.cmd-panel{
+  background:var(--glass-tint),var(--glass-bg)!important;
+  -webkit-backdrop-filter:var(--glass-blur)!important;backdrop-filter:var(--glass-blur)!important;
+  box-shadow:var(--glass-edge),var(--glass-shadow)!important;
+  border:0!important;
+}
+
+/* шапка чата: парит над сообщениями, они прокручиваются под стеклом */
+#chatMain .chat-hdr{position:absolute!important;top:0;left:0;right:0;z-index:8;
+  background:var(--glass-bg-strong)!important;box-shadow:inset 0 -.5px 0 rgba(0,0,0,.08),0 4px 18px rgba(16,35,47,.06)!important;
+  animation:lgHdrIn .38s var(--smooth) both}
+html.dark #chatMain .chat-hdr{box-shadow:inset 0 -.5px 0 rgba(255,255,255,.06),0 4px 18px rgba(0,0,0,.25)!important}
+#chatMain .msgs-area{padding-top:calc(var(--hdr-h) + 10px)!important;scroll-padding-top:calc(var(--hdr-h) + 10px)}
+@keyframes lgHdrIn{from{opacity:0;transform:translate3d(0,-14px,0)}to{opacity:1;transform:none}}
+
+/* кнопки в шапке — круглые стеклянные «капли» при наведении/нажатии */
+.chat-hdr .icon-btn,.sidebar-hdr .icon-btn{border-radius:50%;transition:background .2s,transform .35s var(--spring)!important}
+.chat-hdr .icon-btn:hover,.sidebar-hdr .icon-btn:hover{background:rgba(127,127,127,.12)!important}
+.chat-hdr .icon-btn:active,.sidebar-hdr .icon-btn:active{transform:scale(.84)!important}
+.chat-hdr .ava{transition:transform .35s var(--spring)}
+
+/* поле ввода — стеклянная капсула */
+#chatMain .inp-wrap{border-radius:26px!important;transition:box-shadow .25s var(--smooth),transform .3s var(--spring)}
+#chatMain .inp-wrap:focus-within{box-shadow:var(--glass-edge),0 0 0 1.5px rgba(51,144,236,.35),var(--glass-shadow)!important}
+#chatMain .ch-readonly-bar{border-radius:26px!important;color:var(--accent)}
+#chatMain .inp-area{animation:lgBarIn .42s .04s var(--smooth) both}
+@keyframes lgBarIn{from{opacity:0;transform:translate3d(0,18px,0)}to{opacity:1;transform:none}}
+
+/* кнопка отправки: синяя капля с бликом */
+.send-btn{box-shadow:inset 0 1px 0 rgba(255,255,255,.45),inset 0 -2px 6px rgba(0,0,0,.12),0 6px 18px rgba(51,144,236,.35)!important;transition:background .2s,transform .4s var(--spring)!important}
+.send-btn::before{content:'';position:absolute;inset:0;border-radius:50%;pointer-events:none;background:radial-gradient(120% 70% at 30% 10%,rgba(255,255,255,.45),rgba(255,255,255,0) 55%)}
+.send-btn:active{transform:scale(.84)!important}
+.send-btn>span{transition:opacity .2s ease,transform .45s var(--spring)!important}
+
+/* кнопка «вниз» */
+#chatMain .scroll-down-btn{transition:opacity .25s,transform .45s var(--spring)!important}
+
+/* боковая панель: поиск-капсула, плавающая кнопка-капля */
+.s-search{transition:background .25s,border-color .25s,box-shadow .3s var(--smooth)!important}
+.s-search:focus{box-shadow:0 0 0 4px rgba(51,144,236,.12)}
+.fab-create,html.dark .fab-create{box-shadow:inset 0 1px 0 rgba(255,255,255,.45),inset 0 -2px 8px rgba(0,0,0,.14),0 8px 24px rgba(51,144,236,.42)!important;transition:transform .45s var(--spring),background .2s!important}
+.fab-create::after{content:'';position:absolute;inset:0;border-radius:50%;pointer-events:none;background:radial-gradient(120% 70% at 30% 8%,rgba(255,255,255,.45),rgba(255,255,255,0) 55%)}
+.fab-create:active{transform:scale(.86)!important}
+.fab-menu{border-radius:18px!important;padding:6px!important;transform-origin:100% 100%;transition:opacity .22s,transform .4s var(--spring)!important}
+.fab-menu-item{border-radius:12px}
+
+/* вкладки папок: индикатор — «капсула», переезжающая с пружинкой */
+.folder-ind{height:3px;border-radius:3px 3px 0 0;transition:transform .45s var(--spring),width .45s var(--spring)!important}
+.folder-tab{transition:color .25s}
+
+/* строки чатов: мягкое нажатие и появление */
+.chat-item{transition:background .2s,transform .3s var(--spring)!important}
+.chat-item:active{transform:scale(.985)}
+.chats-list.lg-stagger>.chat-item{animation:lgRowIn .42s var(--smooth) both}
+.chats-list.lg-stagger>.chat-item:nth-child(1){animation-delay:0s}
+.chats-list.lg-stagger>.chat-item:nth-child(2){animation-delay:.025s}
+.chats-list.lg-stagger>.chat-item:nth-child(3){animation-delay:.05s}
+.chats-list.lg-stagger>.chat-item:nth-child(4){animation-delay:.075s}
+.chats-list.lg-stagger>.chat-item:nth-child(5){animation-delay:.1s}
+.chats-list.lg-stagger>.chat-item:nth-child(6){animation-delay:.125s}
+.chats-list.lg-stagger>.chat-item:nth-child(7){animation-delay:.15s}
+.chats-list.lg-stagger>.chat-item:nth-child(8){animation-delay:.175s}
+.chats-list.lg-stagger>.chat-item:nth-child(n+9){animation-delay:.2s}
+@keyframes lgRowIn{from{opacity:0;transform:translate3d(0,12px,0)}to{opacity:1;transform:none}}
+
+/* контекстное меню и меню-«шторка» */
+.mx-menu{border-radius:16px!important;padding:6px!important;transform-origin:top left;animation:lgPop .32s var(--spring) both!important}
+.mx-menu button,.mx-items button{border-radius:10px}
+@keyframes lgPop{from{opacity:0;transform:scale(.7)}to{opacity:1;transform:none}}
+.emoji-picker{border-radius:20px!important}
+.emoji-picker.open{animation:lgPop .34s var(--spring) both!important;transform-origin:0 100%}
+.cmd-panel{border-radius:18px!important}
+.menu-panel{background:var(--glass-tint),var(--glass-bg-strong)!important;-webkit-backdrop-filter:var(--glass-blur);backdrop-filter:var(--glass-blur);
+  box-shadow:var(--glass-edge),0 0 40px rgba(0,0,0,.2)!important;border-radius:0 22px 22px 0}
+.menu-overlay.open>.menu-panel{animation:lgDrawer .42s var(--smooth) both!important}
+@keyframes lgDrawer{from{transform:translate3d(-100%,0,0)}to{transform:none}}
+.menu-item{border-radius:12px;margin:0 6px;transition:background .2s,transform .3s var(--spring)}
+.menu-item:active{transform:scale(.97)}
+
+/* всплывающие уведомления */
+.toast{border-radius:18px!important;animation:lgToast .5s var(--spring) both!important}
+@keyframes lgToast{from{opacity:0;transform:translate3d(0,24px,0) scale(.9)}to{opacity:1;transform:none}}
+
+/* окна: размытый фон и пружинистое появление */
+.create-overlay.open,.ch-members-overlay.open,.pun-modal-overlay.open,.ch-info-overlay.open,.ch-edit-overlay.open,.stars-overlay.open,
+.gift-confirm-overlay.open,.nft-transfer-overlay.open,.gift-view-overlay.open,.badge-picker-overlay.open,.prem-overlay.open,.settings-overlay.open,
+.contact-profile-overlay.open,.gift-shop-overlay.open,.profile-overlay.open,.menu-overlay.open>.menu-backdrop,.create-backdrop{
+  -webkit-backdrop-filter:blur(8px) saturate(140%);backdrop-filter:blur(8px) saturate(140%)}
+.create-overlay.open>.create-modal,.ch-members-overlay.open>.ch-members-panel,.pun-modal-overlay.open>.pun-modal,.ch-edit-overlay.open>.ch-edit-panel,
+.stars-overlay.open>.stars-card,.gift-confirm-overlay.open>.gift-confirm-modal,.nft-transfer-overlay.open>.nft-transfer-modal,.gift-view-overlay.open>.gift-view-modal,
+.badge-picker-overlay.open>.badge-picker-modal,.prem-overlay.open>*,.settings-overlay.open>.settings-panel,.contact-profile-overlay.open>.contact-profile-panel,
+.gift-shop-overlay.open>.gift-shop-panel{animation:lgModalIn .46s var(--spring) both!important}
+@keyframes lgModalIn{from{opacity:0;transform:scale(.86) translate3d(0,16px,0)}55%{opacity:1}to{opacity:1;transform:none}}
+.create-modal,.ch-members-panel,.pun-modal,.ch-edit-panel,.stars-card,.gift-confirm-modal,.nft-transfer-modal,.badge-picker-modal,.settings-panel,.contact-profile-panel,.gift-shop-panel{
+  border-radius:22px!important;box-shadow:var(--glass-edge),0 24px 60px rgba(0,0,0,.25)!important}
+.tg-ghost>*{animation:lgModalOut .2s var(--smooth) forwards!important}
+@keyframes lgModalOut{to{opacity:0;transform:scale(.94)}}
+
+/* сообщения: появление с пружинкой чуть мягче */
+.msg-row.mx-new.out>*{animation:tgMsgOut .42s var(--spring) both!important}
+.msg-row.mx-new.in>*{animation:tgMsgIn .4s var(--spring) both!important}
+
+/* переключатели — с пружинкой */
+.create-private .cp-sw::after{transition:transform .4s var(--spring)!important}
+
+/* смена темы кругом (View Transitions) */
+::view-transition-old(root),::view-transition-new(root){animation:none;mix-blend-mode:normal}
+::view-transition-new(root){z-index:9999}
+
+/* телефон */
+@media (max-width:700px){
+  #chatMain .chat-hdr{border-radius:0}
+  .menu-panel{border-radius:0 18px 18px 0}
+  .chat-main{transition:transform .42s var(--smooth),box-shadow .42s!important}
+  .sidebar{transition:transform .42s var(--smooth),filter .42s!important}
+  body.mob-chat .sidebar{filter:brightness(.92)}
+}
+/* без поддержки размытия — плотный фон, чтобы текст читался */
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
+  :root{--glass-bg:rgba(255,255,255,.96);--glass-bg-strong:#fff}
+  html.dark{--glass-bg:rgba(28,38,50,.97);--glass-bg-strong:#1c2632}
+}
+
+/* ── LIQUID GLASS 2: ещё больше плавности ── */
+.users-panel{background:var(--glass-tint),var(--glass-bg-strong)!important;-webkit-backdrop-filter:var(--glass-blur);backdrop-filter:var(--glass-blur);
+  box-shadow:var(--glass-edge),var(--glass-shadow)!important;border-radius:18px!important;transform-origin:50% 0}
+.users-panel.vis{animation:lgDrop .34s var(--spring) both}
+.users-panel.lg-out{display:block;pointer-events:none;animation:lgDropOut .18s ease forwards}
+@keyframes lgDrop{from{opacity:0;transform:translate3d(0,-8px,0) scale(.96)}to{opacity:1;transform:none}}
+@keyframes lgDropOut{to{opacity:0;transform:translate3d(0,-6px,0) scale(.97)}}
+.chats-list.folder-switch{animation:lgFolderDir .34s var(--smooth) both!important}
+@keyframes lgFolderDir{from{opacity:0;transform:translate3d(calc(var(--fdir,1) * 28px),0,0)}to{opacity:1;transform:none}}
+.unread.lg-bump{animation:lgBump .45s var(--spring)}
+@keyframes lgBump{0%{transform:scale(.5)}60%{transform:scale(1.2)}100%{transform:none}}
+.search-wrap .s-ico{transition:transform .35s var(--spring),opacity .2s}
+.search-wrap:focus-within .s-ico{transform:scale(1.12)}
+.hdr-status{transition:color .3s}
+
+/* ═════════ LIQUID GLASS 3: «капсулы» как в Telegram для iOS 26 / macOS ═════════ */
+/* шапка чата: сама прозрачная, над сообщениями — мягкое размытие, элементы — отдельные стеклянные капсулы */
+#chatMain .chat-hdr{background:transparent!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;box-shadow:none!important;
+  border:0!important;height:auto!important;min-height:64px;padding:8px 10px!important;gap:8px!important;isolation:isolate}
+#chatMain .chat-hdr::before{content:'';position:absolute;z-index:-1;left:0;right:0;top:0;bottom:-22px;pointer-events:none;
+  -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);
+  background:linear-gradient(to bottom,var(--hdr-fade) 0%,transparent 100%);
+  -webkit-mask-image:linear-gradient(to bottom,#000 45%,transparent);mask-image:linear-gradient(to bottom,#000 45%,transparent)}
+:root{--hdr-fade:rgba(255,255,255,.35)}
+html.dark{--hdr-fade:rgba(10,16,24,.45)}
+#chatMain .chat-hdr .hdr-info,#chatMain .chat-hdr .hdr-btns,#chatMain .chat-hdr .mob-back-btn{
+  background:var(--glass-tint),var(--glass-bg)!important;-webkit-backdrop-filter:var(--glass-blur);backdrop-filter:var(--glass-blur);
+  box-shadow:var(--glass-edge),var(--glass-shadow)!important}
+#chatMain .chat-hdr .hdr-info{flex:0 1 auto!important;min-width:0;max-width:min(460px,100%);padding:5px 18px 6px;border-radius:24px;
+  transition:transform .4s var(--spring)}
+#chatMain .chat-hdr .hdr-info:active{transform:scale(.96)}
+#chatMain .chat-hdr .hdr-name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#chatMain .chat-hdr .hdr-btns{margin-left:auto;display:flex;align-items:center;gap:0;padding:2px;border-radius:24px}
+#chatMain .chat-hdr .hdr-btns .icon-btn{width:40px!important;height:40px!important}
+#chatMain .chat-hdr .hdr-btns .icon-btn:hover{background:rgba(127,127,127,.14)!important}
+#chatMain .chat-hdr .mob-back-btn{width:44px!important;height:44px!important;border-radius:50%!important;color:var(--text)!important;margin:0!important}
+#chatMain .chat-hdr>.ava{flex-shrink:0;box-shadow:0 0 0 2px rgba(255,255,255,.55),var(--glass-shadow);transition:transform .4s var(--spring)}
+html.dark #chatMain .chat-hdr>.ava{box-shadow:0 0 0 2px rgba(255,255,255,.12),var(--glass-shadow)}
+#chatMain .msgs-area{padding-top:calc(var(--hdr-h) + 6px)!important}
+#chatMain .date-sep{top:calc(var(--hdr-h) + 2px)!important}
+
+/* метка даты — стеклянная капсула */
+.date-sep span,html.dark .date-sep span{background:rgba(0,0,0,.22)!important;-webkit-backdrop-filter:blur(14px) saturate(160%)!important;backdrop-filter:blur(14px) saturate(160%)!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.25),0 2px 10px rgba(0,0,0,.1)!important;border-radius:14px!important;padding:3px 12px!important}
+
+/* папки: капсула под активной вкладкой переезжает с пружинкой */
+.folder-tabs,html.dark .folder-tabs{border-bottom:0!important;padding:6px 8px!important;gap:2px}
+.folder-tab{z-index:1;padding:7px 12px!important;border-radius:18px!important}
+.folder-tab span::after{display:none!important}
+.folder-ind,html.dark .folder-ind{top:6px!important;bottom:6px!important;height:auto!important;z-index:0;border-radius:18px!important;
+  margin-left:-8px;padding:0 8px;box-sizing:content-box;
+  background:rgba(51,144,236,.13)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.6),inset 0 0 0 .5px rgba(51,144,236,.18)}
+html.dark .folder-ind{background:rgba(110,180,255,.16)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.1)}
+
+/* боковая панель: поиск — стеклянная капсула, выбранный чат — скруглённая подложка */
+.s-search{background:rgba(118,118,128,.12)!important;border-color:transparent!important}
+.s-search:focus{background:var(--surface)!important;border-color:var(--tg-blue)!important}
+.chat-item{border-radius:14px!important}
+
+/* панель вкладок внизу (телефон) */
+.lg-tabbar{display:none}
+@media (max-width:700px){
+  .lg-tabbar{display:flex;position:absolute;z-index:30;left:50%;bottom:calc(10px + env(safe-area-inset-bottom));transform:translateX(-50%);
+    padding:4px;gap:2px;border-radius:32px;
+    background:var(--glass-tint),var(--glass-bg);-webkit-backdrop-filter:var(--glass-blur);backdrop-filter:var(--glass-blur);
+    box-shadow:var(--glass-edge),var(--glass-shadow);animation:lgTabIn .5s .1s var(--spring) both}
+  @keyframes lgTabIn{from{opacity:0;transform:translate(-50%,30px) scale(.9)}to{opacity:1;transform:translateX(-50%)}}
+  .lg-tab{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;width:64px;height:54px;border:0;
+    background:none;border-radius:28px;color:var(--text2);font:500 10px "Roboto",system-ui,sans-serif;cursor:pointer;transition:color .25s,transform .35s var(--spring)}
+  .lg-tab svg{width:26px;height:26px}
+  .lg-tab.on{color:var(--tg-blue)}
+  .lg-tab:active{transform:scale(.88)}
+  .lg-tab-pill{position:absolute;z-index:0;top:4px;left:4px;width:64px;height:54px;border-radius:28px;background:rgba(127,127,127,.14);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.5);transition:transform .5s var(--spring)}
+  html.dark .lg-tab-pill{background:rgba(255,255,255,.1);box-shadow:inset 0 1px 0 rgba(255,255,255,.08)}
+  .chats-list{padding-bottom:calc(96px + env(safe-area-inset-bottom))!important}
+  .fab-create,html.dark .fab-create{bottom:calc(80px + env(safe-area-inset-bottom))!important}
+  .fab-menu{bottom:calc(148px + env(safe-area-inset-bottom))!important}
+  #chatMain .chat-hdr{padding-top:calc(6px + env(safe-area-inset-top))!important}
+  #chatMain .chat-hdr .hdr-info{flex:1 1 auto!important;text-align:center;padding:5px 12px 6px}
+  #chatMain .chat-hdr .hdr-btns{order:2;margin-left:0}
+  #chatMain .chat-hdr .hdr-btns .icon-btn{width:36px!important;height:36px!important}
+  #chatMain .chat-hdr .hdr-btns .icon-btn[title="Поиск по сообщениям"]{display:none!important}
+  #chatMain .chat-hdr>.ava{order:3;width:40px!important;height:40px!important}
+  #chatMain .chat-hdr .hdr-info{order:1}
+  #chatMain .chat-hdr .mob-back-btn{order:0}
+  #chatMain .chat-hdr .hdr-info .hdr-status{justify-content:center}
+}
+
+/* ═════════ КАЗИНО: кейсы, ракета, апгрейд ═════════ */
+.cz-ov{position:fixed;inset:0;z-index:950;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.35);
+  -webkit-backdrop-filter:blur(10px) saturate(140%);backdrop-filter:blur(10px) saturate(140%)}
+.cz-ov.open{display:flex;animation:tgFade .25s ease both}
+.cz-panel{position:relative;width:min(540px,calc(100vw - 32px));height:min(880px,calc(100vh - 32px));display:flex;flex-direction:column;overflow:hidden;
+  border-radius:26px;background:var(--surface);color:var(--text);box-shadow:var(--glass-edge),0 30px 80px rgba(0,0,0,.35);animation:lgModalIn .5s var(--spring) both}
+html.dark .cz-panel{background:#17212b}
+.cz-hdr{display:flex;align-items:center;gap:10px;padding:14px 14px 8px 20px}
+.cz-title{flex:1;font-size:22px;font-weight:700;letter-spacing:-.3px}
+.cz-bal{display:flex;align-items:center;gap:5px;padding:6px 12px;border-radius:20px;font-weight:600;font-size:15px;
+  background:var(--glass-tint),rgba(255,184,0,.14);box-shadow:var(--glass-edge)}
+.cz-bal img{width:18px;height:18px}
+.cz-bal.bump{animation:lgBump .5s var(--spring)}
+.cz-x{width:38px;height:38px;border:0;border-radius:50%;background:rgba(127,127,127,.14);color:var(--text);font-size:20px;cursor:pointer;transition:transform .3s var(--spring)}
+.cz-x:active{transform:scale(.86)}
+.cz-tabs{position:relative;display:flex;margin:4px 16px 10px;padding:3px;border-radius:16px;background:rgba(127,127,127,.12)}
+.cz-tab{position:relative;z-index:1;flex:1;height:36px;border:0;background:none;border-radius:13px;font:600 14px "Roboto",system-ui,sans-serif;color:var(--text2);cursor:pointer;transition:color .25s}
+.cz-tab.on{color:var(--text)}
+.cz-tabpill{position:absolute;z-index:0;top:3px;bottom:3px;left:3px;width:calc((100% - 6px) / 3);border-radius:13px;background:var(--surface);
+  box-shadow:0 2px 8px rgba(0,0,0,.12),inset 0 1px 0 rgba(255,255,255,.7);transition:transform .45s var(--spring)}
+html.dark .cz-tabpill{background:#2b3a4a;box-shadow:0 2px 8px rgba(0,0,0,.3),inset 0 1px 0 rgba(255,255,255,.08)}
+.cz-body{flex:1;overflow-y:auto;padding:4px 16px 20px;overscroll-behavior:contain}
+.cz-body>*{animation:lgRowIn .4s var(--smooth) both}
+.cz-note{font-size:12px;color:var(--text2);text-align:center;margin:10px 0 0;line-height:1.4}
+.cz-err{margin:8px 0;padding:10px 14px;border-radius:14px;background:rgba(255,59,48,.12);color:#ff3b30;font-size:14px;text-align:center}
+
+/* значок предмета */
+.cz-ic{position:relative;flex:none;display:flex;align-items:center;justify-content:center;width:72px;height:72px;border-radius:18px;overflow:hidden;
+  background:rgba(127,127,127,.1)}
+.cz-ic .cz-still{width:78%;height:78%}
+.cz-ic .cz-still img,.cz-ic .cz-still canvas{width:100%!important;height:100%!important;object-fit:contain}
+.cz-ic i{position:absolute;right:4px;top:4px;padding:1px 5px;border-radius:6px;background:rgba(0,0,0,.45);color:#fff;font:700 9px/1.3 "Roboto",sans-serif;font-style:normal}
+.cz-ic.star{flex-direction:column;gap:2px;background:linear-gradient(160deg,rgba(255,200,60,.28),rgba(255,160,0,.12))}
+.cz-ic.star img{width:38%;height:38%}
+.cz-ic.star b{font-size:13px;font-weight:700;color:var(--text)}
+
+/* лента выигрышей */
+.cz-feed{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:0 -16px 12px;padding:2px 16px}
+.cz-feed::-webkit-scrollbar{display:none}
+.cz-feed span{flex:none;padding:6px 10px;border-radius:12px;background:rgba(127,127,127,.1);font-size:12px;white-space:nowrap;color:var(--text2)}
+.cz-feed b{color:var(--text);font-weight:600}
+
+/* кейсы */
+.cz-cases{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+.cz-case{position:relative;display:flex;flex-direction:column;align-items:center;gap:8px;padding:16px 10px 12px;border:0;border-radius:22px;cursor:pointer;color:#fff;
+  background:radial-gradient(120% 90% at 50% 0%,rgba(255,255,255,.35),transparent 60%),var(--cc);box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 10px 24px -8px var(--cc);
+  transition:transform .4s var(--spring)}
+.cz-case:hover{transform:translateY(-3px)}
+.cz-case:active{transform:scale(.95)}
+.cz-case .cz-ic{width:84px;height:84px;background:rgba(255,255,255,.2);box-shadow:inset 0 1px 0 rgba(255,255,255,.5)}
+.cz-case h4{font-size:16px;font-weight:700}
+.cz-case .cz-price{display:flex;align-items:center;gap:4px;padding:4px 12px;border-radius:12px;background:rgba(0,0,0,.22);font-weight:600;font-size:14px}
+.cz-case .cz-price img{width:15px;height:15px}
+.cz-back{display:inline-flex;align-items:center;gap:4px;border:0;background:none;color:var(--tg-blue);font:500 15px "Roboto",sans-serif;cursor:pointer;padding:6px 0;margin-bottom:6px}
+.cz-reel{position:relative;height:118px;margin:4px -16px 14px;overflow:hidden;
+  -webkit-mask-image:linear-gradient(90deg,transparent,#000 18%,#000 82%,transparent);mask-image:linear-gradient(90deg,transparent,#000 18%,#000 82%,transparent)}
+.cz-reel::after{content:'';position:absolute;left:50%;top:0;bottom:0;width:3px;margin-left:-1.5px;border-radius:2px;background:#ffcc00;box-shadow:0 0 12px #ffcc00;z-index:2}
+.cz-strip{position:absolute;left:0;top:11px;display:flex;gap:8px;will-change:transform}
+.cz-cell{flex:none;width:96px;height:96px;display:flex;align-items:center;justify-content:center;border-radius:20px;background:rgba(127,127,127,.08);
+  box-shadow:inset 0 -3px 0 var(--rc,transparent)}
+.cz-cell .cz-ic{width:84px;height:84px;background:none}
+.cz-cell.win{animation:czWin 1s var(--spring) both}
+@keyframes czWin{0%{transform:scale(1)}40%{transform:scale(1.18)}100%{transform:scale(1.08);box-shadow:inset 0 -3px 0 var(--rc),0 0 0 3px #ffcc00,0 0 30px rgba(255,204,0,.6)}}
+.cz-items{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px;margin-top:10px}
+.cz-item{display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 4px;border-radius:16px;background:rgba(127,127,127,.07);font-size:11px;color:var(--text2);
+  box-shadow:inset 0 -3px 0 var(--rc,transparent);text-align:center}
+.cz-item b{color:var(--text);font-size:12px;font-weight:600;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cz-item .cz-ic{width:60px;height:60px}
+.cz-h{font-size:15px;font-weight:600;margin:16px 0 4px}
+
+/* большая кнопка */
+.cz-btn{width:100%;height:52px;border:0;border-radius:18px;background:var(--tg-blue);color:#fff;font:600 16px "Roboto",sans-serif;cursor:pointer;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.4),0 8px 20px -6px rgba(51,144,236,.6);transition:transform .35s var(--spring),background .2s,opacity .2s}
+.cz-btn:active{transform:scale(.96)}
+.cz-btn:disabled{opacity:.5;cursor:default;transform:none}
+.cz-btn.go{background:#34c759;box-shadow:inset 0 1px 0 rgba(255,255,255,.4),0 8px 20px -6px rgba(52,199,89,.6)}
+.cz-btn img{width:18px;height:18px;vertical-align:-3px}
+
+/* ракета */
+.cz-stage{position:relative;height:250px;margin-bottom:10px;border-radius:22px;overflow:hidden;
+  background:radial-gradient(120% 100% at 0% 100%,rgba(51,144,236,.35),transparent 60%),linear-gradient(160deg,#0f1a2b,#1d2b45)}
+.cz-stage canvas{position:absolute;inset:0;width:100%;height:100%}
+.cz-mult{position:absolute;left:0;right:0;top:34%;text-align:center;font:800 48px/1 "Roboto",sans-serif;color:#fff;text-shadow:0 4px 24px rgba(0,0,0,.4);transition:color .2s}
+.cz-mult small{display:block;margin-top:8px;font-size:14px;font-weight:500;opacity:.75}
+.cz-stage.crash .cz-mult{color:#ff453a;animation:czShake .5s}
+.cz-stage.cashed .cz-mult{color:#34c759}
+@keyframes czShake{20%{transform:translateX(-8px)}40%{transform:translateX(7px)}60%{transform:translateX(-5px)}80%{transform:translateX(3px)}}
+.cz-rocket{position:absolute;left:0;top:0;font-size:32px;line-height:1;will-change:transform;pointer-events:none;filter:drop-shadow(0 4px 10px rgba(255,120,0,.6))}
+.cz-hist{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin-bottom:12px}
+.cz-hist span{flex:none;padding:4px 9px;border-radius:10px;font-size:12px;font-weight:600;background:rgba(127,127,127,.1)}
+.cz-hist .hi{color:#34c759}.cz-hist .lo{color:#ff453a}
+.cz-seg{display:flex;gap:4px;padding:3px;border-radius:14px;background:rgba(127,127,127,.12);margin-bottom:10px}
+.cz-seg button{flex:1;height:34px;border:0;border-radius:11px;background:none;color:var(--text2);font:600 13px "Roboto",sans-serif;cursor:pointer;transition:background .25s,color .25s}
+.cz-seg button.on{background:var(--surface);color:var(--text);box-shadow:0 1px 4px rgba(0,0,0,.12)}
+html.dark .cz-seg button.on{background:#2b3a4a}
+.cz-row{display:flex;gap:8px;align-items:center;margin-bottom:10px}
+.cz-in{flex:1;min-width:0;height:46px;padding:0 14px;border:1.5px solid transparent;border-radius:14px;background:rgba(127,127,127,.1);color:var(--text);font:500 16px "Roboto",sans-serif;outline:none;transition:border-color .2s}
+.cz-in:focus{border-color:var(--tg-blue)}
+.cz-chip{flex:none;height:34px;padding:0 12px;border:0;border-radius:11px;background:rgba(127,127,127,.12);color:var(--text);font:600 13px "Roboto",sans-serif;cursor:pointer;transition:transform .3s var(--spring)}
+.cz-chip:active{transform:scale(.9)}
+.cz-chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.cz-pick{display:flex;gap:8px;overflow-x:auto;scrollbar-width:thin;padding:2px 2px 8px;margin-bottom:6px}
+.cz-pick .cz-item{flex:none;width:92px;cursor:pointer;border:2px solid transparent;transition:border-color .2s,transform .3s var(--spring)}
+.cz-pick .cz-item.on{border-color:var(--tg-blue);transform:translateY(-2px)}
+.cz-empty{padding:18px;text-align:center;color:var(--text2);font-size:14px}
+
+/* апгрейд */
+.cz-up{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:6px 0 12px}
+.cz-slot{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;min-width:0;font-size:12px;color:var(--text2);text-align:center}
+.cz-slot b{color:var(--text);font-size:13px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cz-slot .cz-ic{width:76px;height:76px}
+.cz-gauge{position:relative;flex:none;width:170px;height:170px}
+.cz-gauge svg{width:100%;height:100%;transform:rotate(-90deg)}
+.cz-gauge .trk{fill:none;stroke:rgba(127,127,127,.16);stroke-width:14}
+.cz-gauge .arc{fill:none;stroke:url(#czGrad);stroke-width:14;stroke-linecap:round;transition:stroke-dasharray .6s var(--smooth)}
+.cz-needle{position:absolute;left:50%;top:6px;bottom:50%;width:4px;margin-left:-2px;transform-origin:50% 100%;will-change:transform}
+.cz-needle::before{content:'';position:absolute;left:-5px;top:-4px;border:7px solid transparent;border-top:12px solid var(--text);border-bottom:0}
+.cz-gc{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none}
+.cz-gc b{font-size:30px;font-weight:800}
+.cz-gc small{font-size:12px;color:var(--text2)}
+.cz-gauge.win .cz-gc b{color:#34c759}.cz-gauge.lose .cz-gc b{color:#ff453a}
+.cz-targets{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px}
+.cz-targets .cz-item{cursor:pointer;border:2px solid transparent;transition:border-color .2s,transform .3s var(--spring)}
+.cz-targets .cz-item.on{border-color:var(--tg-blue)}
+.cz-targets .cz-item:active{transform:scale(.94)}
+
+/* окно выигрыша */
+.cz-res{position:absolute;inset:0;z-index:5;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.4);
+  -webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);animation:tgFade .2s ease both}
+.cz-res-card{width:min(320px,calc(100% - 40px));padding:24px 20px 18px;border-radius:26px;background:var(--surface);text-align:center;
+  box-shadow:var(--glass-edge),0 24px 60px rgba(0,0,0,.35);animation:tgGiftPop .55s var(--spring) both}
+html.dark .cz-res-card{background:#1f2c3a}
+.cz-res-card .cz-ic{width:120px;height:120px;margin:0 auto 12px;border-radius:28px}
+.cz-res-card h3{font-size:20px;font-weight:700;margin-bottom:4px}
+.cz-res-card p{font-size:14px;color:var(--text2);margin-bottom:16px;line-height:1.4}
+@media (max-width:700px){
+  .cz-panel{width:100vw;height:100vh;height:100dvh;border-radius:0;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)}
+  .cz-gauge{width:150px;height:150px}
+  .cz-slot .cz-ic{width:64px;height:64px}
+}
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/lottie-web/5.12.2/lottie.min.js"></script>
 </head>
@@ -3676,6 +4055,7 @@ html.dark .folder-ind{background:var(--accent)}
       <div class="menu-item" onclick="toggleDarkTheme(!document.documentElement.classList.contains('dark'))"><span class="mi-icon"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" ><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></span>Ночной режим<button class="menu-theme-toggle" aria-label="Переключить тему"></button></div>
       <div class="menu-item" onclick="openStars();setTimeout(closeMenu,50)"><span class="mi-icon"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" ><path d="m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1z"/></svg></span>Мои звёзды <span class="menu-stars-chip" style="margin-left:auto;font-size:12px;color:var(--text3)"><img src="https://nztcdn.com/files/6514f1e6-dab4-4d49-806a-3ff22d7793e5.webp" id="menuStarImg"> <span id="menuStarNum">0</span></span></div>
       <div class="menu-item" onclick="openVelosipe();setTimeout(closeMenu,50)"><span class="mi-icon"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" ><circle cx="12" cy="12" r="9"/><path d="M12 7v10M9.5 9.5h4a1.5 1.5 0 0 1 0 3h-3a1.5 1.5 0 0 0 0 3h4"/></svg></span>VELO$IPE</div>
+      <div class="menu-item" onclick="openCasino();setTimeout(closeMenu,50)"><span class="mi-icon"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="8" cy="8" r="1.3" fill="currentColor"/><circle cx="16" cy="8" r="1.3" fill="currentColor"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/><circle cx="8" cy="16" r="1.3" fill="currentColor"/><circle cx="16" cy="16" r="1.3" fill="currentColor"/></svg></span>Казино</div>
 
       <div class="menu-div"></div>
       <div class="menu-item" onclick="openProfile();setTimeout(closeMenu,50)"><span class="mi-icon"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" ><circle cx="12" cy="8" r="4"/><path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1"/></svg></span>Мой профиль</div>
@@ -3727,6 +4107,12 @@ function countLabel(n, isChannel) {
 /* Папки списка чатов (фильтр на клиенте) */
 let currentFolder = 'all';
 const CHAT_FOLDERS = [['all','Все чаты'],['personal','Личные'],['groups','Группы'],['channels','Каналы'],['bots','Боты']];
+/* Пользователь виден в списке чатов, только если с ним уже есть переписка (или чат открыт сейчас).
+   Остальных зарегистрированных можно найти лишь через поиск по имени или @юзернейму. */
+function chatVisible(c) {
+  if (!c || c.type !== 'user') return true;
+  return !!(c.hasChat || c.pinned || c.id === activeId || (c.messages && c.messages.length) || c.lastMsg);
+}
 function chatInFolder(c) {
   switch (currentFolder) {
     case 'personal': return c.type === 'user';
@@ -4192,6 +4578,14 @@ function handleWS(msg) {
 
       // Upsert users list
       (msg.users || []).forEach(u => addOrUpdateContact(u));
+      // С кем уже есть переписка — только эти люди видны в списке чатов
+      (msg.chatPeers || []).forEach(p => {
+        const c = contacts.get(p.id); if (!c) return;
+        c.hasChat = true;
+        if (!c.messages.length && p.last) {
+          c.lastMsg = previewCut(chatPreviewText(p.last.text)); c.time = p.last.time; c.updatedAt = p.last.ts || c.updatedAt || 0;
+        }
+      });
 
       // Upsert channels/groups list
       (msg.channels || []).forEach(ch => {
@@ -4979,6 +5373,10 @@ function handleWS(msg) {
       break;
     }
 
+    case 'casino_state': case 'casino_error': case 'casino_case_result': case 'casino_upgrade_result':
+    case 'casino_rocket_start': case 'casino_rocket_end':
+      if (window.czHandle) window.czHandle(msg); break;
+
     case 'velosipe_market': case 'velosipe_trade_ok': case 'velosipe_error':
     case 'velosipe_history': case 'velosipe_tick': case 'velosipe_limit': case 'market_news': case 'nft_listings': case 'gm_done':
     case 'velosipe_liq':
@@ -5622,7 +6020,7 @@ function renderChats(filter) {
 
   const q = filter ? filter.toLowerCase() : '';
   renderFolderTabs();
-  const all = [...contacts.values()].map(fixContactLook).filter(c => q || chatInFolder(c));
+  const all = [...contacts.values()].map(fixContactLook).filter(c => chatVisible(c) && (q || chatInFolder(c)));
   const filtered = q ? all.filter(c =>
     c.name.toLowerCase().includes(q) ||
     (c.username && c.username.toLowerCase().includes(q))
@@ -6300,7 +6698,7 @@ function buildMemberPicker() {
     allUsersForPicker = BOTS.filter(b => !existingMembers.has(b.id));
     document.getElementById('memberSearchInput').placeholder = 'Поиск ботов...';
   } else {
-    allUsersForPicker = [...contacts.values()].filter(c => c.type === 'user' || c.type === 'bot' || c.type === 'devbot');
+    allUsersForPicker = [...contacts.values()].filter(c => (c.type === 'user' && chatVisible(c)) || c.type === 'bot' || c.type === 'devbot');
     document.getElementById('memberSearchInput').placeholder = 'Поиск пользователей...';
   }
   renderMemberList(allUsersForPicker);
@@ -6670,7 +7068,7 @@ function openAddMembersModal() {
   closeMembersOverlay();
   // Reuse member picker for adding
   selectedMemberIds = new Set();
-  allUsersForPicker = [...contacts.values()].filter(c => c.type === 'user' || c.type === 'bot' || c.type === 'devbot');
+  allUsersForPicker = [...contacts.values()].filter(c => (c.type === 'user' && chatVisible(c)) || c.type === 'bot' || c.type === 'devbot');
   // Quick inline overlay reuse - create step2 standalone
   document.getElementById('createModalTitle').textContent = 'Добавить участников';
   document.getElementById('createStep1').style.display = 'none';
@@ -8455,7 +8853,7 @@ function closeNftTransfer() {
 function nftTransferTargets(q) {
   const needle = String(q || '').toLowerCase();
   return [...contacts.values()].filter(c =>
-    (c.type === 'user' || c.type === 'created') && c.id !== giftViewChannelId && (
+    (c.type === 'user' || c.type === 'created') && chatVisible(c) && c.id !== giftViewChannelId && (
       !needle || String(c.name || '').toLowerCase().includes(needle) ||
       String(c.username || '').toLowerCase().includes(needle)
     )
@@ -11205,7 +11603,7 @@ function closeWalletSheet() {
 }
 function wRecentUsers() {
   try {
-    return [...contacts.values()].filter(c => c && c.type === 'user' && c.id && !String(c.id).startsWith('bot_'))
+    return [...contacts.values()].filter(c => c && c.type === 'user' && chatVisible(c) && c.id && !String(c.id).startsWith('bot_'))
       .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0)).slice(0, 12);
   } catch (e) { return []; }
 }
@@ -12000,7 +12398,8 @@ function renderTrade() {
     ? `<div class="vlp-seg"><button class="${T.currency === 'stars' ? 'on' : ''}" onclick="tradeCurrency('stars')">⭐ Звёзды</button><button class="${T.currency === 'vlp' ? 'on' : ''}" onclick="tradeCurrency('vlp')">$VLP</button></div>` : '';
   if (T.mode === 'invest' && T.currency === 'stars') {
     seg += levBtns(F.levs);
-    if ((T.lev || 1) > 1) seg += `<div class="vlp-warn">⚠️ Плечо ×${T.lev}: курс упадёт примерно на ${Math.max(1, Math.round((1 - F.trade - F.liq) / ((1 - F.trade) * T.lev) * 100))}% — и вложенное сгорит целиком</div>`;
+    if ((T.lev || 1) > 1 && (((WLT.data || {}).loan || {}).active)) seg += `<div class="vlp-warn">🚫 Пока есть кредит, вложения с плечом недоступны — сначала погасите долг</div>`;
+    else if ((T.lev || 1) > 1) seg += `<div class="vlp-warn">⚠️ Плечо ×${T.lev}: курс упадёт примерно на ${Math.max(1, Math.round((1 - F.trade - F.liq) / ((1 - F.trade) * T.lev) * 100))}% — и вложенное сгорит целиком</div>`;
   }
   if (T.mode === 'divest' && a) {
     const levs = [...new Set(VLP.positions.filter(p => p.assetId === a.id && p.currency === T.currency).map(p => p.lev || 1))];
@@ -12422,7 +12821,7 @@ function mxOpenForward(c, m) {
   const list = ov.querySelector('.mx-fwd-list'), q = ov.querySelector('input');
   const draw = () => {
     const s = q.value.trim().toLowerCase();
-    const items = [...contacts.values()].map(fixContactLook).filter(t => mxCanWriteTo(t) &&
+    const items = [...contacts.values()].map(fixContactLook).filter(t => mxCanWriteTo(t) && chatVisible(t) &&
       (!s || String(t.name || '').toLowerCase().includes(s) || String(t.username || '').toLowerCase().includes(s)));
     list.innerHTML = items.length ? items.map(t =>
       '<div class="mx-fwd-item" data-id="' + mxEsc(t.id) + '"><div class="ava" style="background:' + (t.avatarUrl ? 'none' : t.color) + '">' +
@@ -12995,6 +13394,589 @@ function openPhotoViewer(imgId) {
     const r = origGo.apply(this, arguments);
     if (tgv.i !== before && motionOK()) tgv.img.animate([{ opacity: .2, transform: 'translate3d(' + (d * 70) + 'px,0,0)' }, { opacity: 1, transform: 'none' }], { duration: 230, easing: EASE });
     return r;
+  };
+})();
+
+/* ═════════ LIQUID GLASS: высота парящей шапки, появление списка, смена темы кругом ═════════ */
+(function () {
+  const reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // шапка чата парит над сообщениями — отступ сообщений равен её реальной высоте
+  const main = document.getElementById('chatMain');
+  if (main && window.ResizeObserver) {
+    const ro = new ResizeObserver(es => es.forEach(e => main.style.setProperty('--hdr-h', Math.round(e.target.getBoundingClientRect().height) + 'px')));
+    let cur = null;
+    const watch = () => { const h = main.querySelector(':scope > .chat-hdr'); if (h === cur) return; if (cur) ro.unobserve(cur); cur = h; if (h) ro.observe(h); };
+    new MutationObserver(watch).observe(main, { childList: true }); watch();
+  }
+  // список чатов появляется «лесенкой» при первой загрузке
+  const list = document.getElementById('chatsList');
+  if (list && !reduce) {
+    const mo = new MutationObserver(() => {
+      if (!list.querySelector('.chat-item')) return;
+      mo.disconnect();
+      list.classList.add('lg-stagger');
+      setTimeout(() => list.classList.remove('lg-stagger'), 900);
+    });
+    mo.observe(list, { childList: true });
+  }
+  // смена темы — круг расходится от места нажатия, как в Telegram
+  let px = innerWidth - 40, py = 40;
+  addEventListener('pointerdown', e => { px = e.clientX; py = e.clientY; }, true);
+  const orig = window.toggleDarkTheme;
+  if (typeof orig === 'function' && document.startViewTransition && !reduce) {
+    window.toggleDarkTheme = function (on) {
+      if (!!on === document.documentElement.classList.contains('dark')) return orig.apply(this, arguments);
+      const args = arguments, self = this;
+      const r = Math.hypot(Math.max(px, innerWidth - px), Math.max(py, innerHeight - py));
+      let t;
+      try { t = document.startViewTransition(() => orig.apply(self, args)); } catch (_) { return orig.apply(self, args); }
+      t.ready.then(() => document.documentElement.animate(
+        { clipPath: ['circle(0px at ' + px + 'px ' + py + 'px)', 'circle(' + r + 'px at ' + px + 'px ' + py + 'px)'] },
+        { duration: 520, easing: 'cubic-bezier(.22,1,.36,1)', pseudoElement: '::view-transition-new(root)' })).catch(() => {});
+    };
+  }
+})();
+
+/* ═════════ LIQUID GLASS 2: счётчики, направление папок, поочерёдное появление ═════════ */
+(function () {
+  const ok = () => !(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) && !document.hidden;
+  const EASE = 'cubic-bezier(.22,1,.36,1)';
+  // элементы появляются по одному, сверху вниз
+  const stagger = (els, opts) => {
+    if (!ok()) return;
+    opts = opts || {};
+    [...els].slice(0, opts.max || 14).forEach((el, i) => {
+      if (!el.offsetParent) return;
+      el.animate([{ opacity: 0, transform: 'translate3d(' + (opts.x || 0) + 'px,' + (opts.y == null ? 10 : opts.y) + 'px,0)' }, { opacity: 1, transform: 'none' }],
+        { duration: opts.d || 360, delay: i * (opts.step || 28), easing: EASE, fill: 'backwards' });
+    });
+  };
+
+  // счётчик непрочитанных «подпрыгивает», когда меняется
+  const origRC = window.renderChats;
+  if (typeof origRC === 'function') {
+    window.renderChats = function () {
+      const list = document.getElementById('chatsList'), was = new Map();
+      if (list) list.querySelectorAll('.chat-item[data-cid]').forEach(el => { const u = el.querySelector('.unread'); was.set(el.dataset.cid, u ? u.textContent : ''); });
+      const r = origRC.apply(this, arguments);
+      if (list && was.size && ok()) list.querySelectorAll('.chat-item[data-cid]').forEach(el => {
+        const u = el.querySelector('.unread');
+        if (u && u.textContent && was.has(el.dataset.cid) && was.get(el.dataset.cid) !== u.textContent) {
+          u.classList.remove('lg-bump'); void u.offsetWidth; u.classList.add('lg-bump');
+        }
+      });
+      return r;
+    };
+  }
+
+  // смена папки: список уезжает в сторону выбранной вкладки
+  const origSF = window.setChatFolder;
+  if (typeof origSF === 'function' && typeof CHAT_FOLDERS !== 'undefined') {
+    window.setChatFolder = function (id) {
+      const idx = x => CHAT_FOLDERS.findIndex(f => f[0] === x);
+      const list = document.getElementById('chatsList');
+      if (list) list.style.setProperty('--fdir', idx(id) >= idx(currentFolder) ? 1 : -1);
+      return origSF.apply(this, arguments);
+    };
+  }
+
+  // результаты поиска появляются по одному; панель плавно закрывается
+  const panel = document.getElementById('usersPanel');
+  if (panel) {
+    new MutationObserver(() => stagger(panel.querySelectorAll('.user-found,.channel-found,.search-section-title'), { step: 24, y: 8 }))
+      .observe(panel, { childList: true });
+    const origHide = window.hideUsersPanel;
+    if (typeof origHide === 'function') window.hideUsersPanel = function () {
+      if (panel.classList.contains('vis') && ok()) {
+        panel.classList.add('lg-out');
+        setTimeout(() => panel.classList.remove('lg-out'), 190);
+      }
+      return origHide.apply(this, arguments);
+    };
+  }
+
+  // контекстные меню: пункты выезжают по очереди
+  new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(n => {
+    if (n.nodeType !== 1) return;
+    const menu = n.classList.contains('mx-menu') ? n : n.querySelector && n.querySelector('.mx-menu');
+    if (menu) stagger(menu.querySelectorAll('.mx-items button, .mx-menu > button'), { step: 22, y: 6, d: 280 });
+  }))).observe(document.body, { childList: true });
+
+  // настройки, профиль, звёзды, меню: строки появляются лесенкой при открытии
+  const ROWS = '.st-row,.profile-row,.cp-row,.prem-feature-row,.menu-item,.ch-member-row';
+  ['settingsOverlay', 'profileOverlay', 'contactProfileOverlay', 'starsOverlay', 'menuOverlay', 'chInfoOverlay', 'premOverlay'].forEach(id => {
+    const o = document.getElementById(id); if (!o) return;
+    let was = o.classList.contains('open');
+    new MutationObserver(() => {
+      const now = o.classList.contains('open');
+      if (now && !was) requestAnimationFrame(() => stagger(o.querySelectorAll(ROWS), { step: 26, y: 12, max: 16 }));
+      was = now;
+    }).observe(o, { attributes: true, attributeFilter: ['class'] });
+  });
+})();
+
+/* ═════════ LIQUID GLASS 3: плавающая панель вкладок на телефоне ═════════ */
+(function () {
+  const sb = document.getElementById('sidebar'); if (!sb) return;
+  const ic = d => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + d + '</svg>';
+  const TABS = [
+    ['chats', 'Чаты', ic('<path d="M21 11.5a8.4 8.4 0 0 1-12.3 7.5L3 21l2-5.3A8.4 8.4 0 1 1 21 11.5z"/>'), () => { const l = document.getElementById('chatsList'); if (l) l.scrollTo({ top: 0, behavior: 'smooth' }); }],
+    ['games', 'Игры', ic('<rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="8" cy="8" r="1.2" fill="currentColor"/><circle cx="16" cy="16" r="1.2" fill="currentColor"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/>'), () => window.openCasino && openCasino()],
+    ['wallet', 'Кошелёк', ic('<rect x="3" y="6" width="18" height="14" rx="3"/><path d="M3 10h18M16 15h2"/>'), () => window.openWallet && openWallet()],
+    ['profile', 'Профиль', ic('<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/>'), () => window.openProfile && openProfile()],
+    ['settings', 'Настройки', ic('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>'), () => window.openSettings && openSettings()],
+  ];
+  const bar = document.createElement('nav');
+  bar.className = 'lg-tabbar';
+  bar.innerHTML = '<span class="lg-tab-pill"></span>' + TABS.map(([id, label, svg], i) =>
+    '<button type="button" class="lg-tab' + (i ? '' : ' on') + '" data-i="' + i + '">' + svg + '<span>' + label + '</span></button>').join('');
+  sb.appendChild(bar);
+  const pill = bar.querySelector('.lg-tab-pill');
+  const select = i => {
+    bar.querySelectorAll('.lg-tab').forEach((b, k) => b.classList.toggle('on', k === i));
+    pill.style.transform = 'translateX(' + (i * 66) + 'px)';
+  };
+  bar.addEventListener('click', e => {
+    const b = e.target.closest('.lg-tab'); if (!b) return;
+    const i = +b.dataset.i;
+    select(i);
+    TABS[i][3]();
+    // открытое окно закрыли — капсула возвращается на «Чаты»
+    if (i) setTimeout(() => select(0), 700);
+  });
+})();
+
+/* ═════════ КАЗИНО: кейсы, ракета, апгрейд. Результат решает сервер, здесь — только показ ═════════ */
+(function () {
+  const CZ = { open:false, tab:'cases', st:null, caseId:null, spinning:false, rocket:null, offset:0, raf:0,
+               stake:'stars', amt:100, auto:'', rkItem:null, upFrom:'stars', upAmt:100, upItem:null, upTarget:null, upRot:0, hist:[] };
+  const esc = v => mxEsc(v);
+  const fmt = n => Math.round(n).toLocaleString('ru-RU');
+  const STAR = () => '<img src="' + STAR_IMG + '" alt="⭐">';
+  const GRAD_OK = /^linear-gradient\([#0-9a-zA-Z,.\s%()-]+\)$/;
+  const NFT_BG = 'linear-gradient(135deg,#6a5acd,#4facfe)';
+  const colorOk = c => /^#[0-9a-f]{3,8}$/i.test(c || '') ? c : '#3390ec';
+  const P = () => (CZ.st && CZ.st.params) || { upEdge:.92, upMax:.8, upMin:.01, upMinStars:10, rocketK:.12, rocketMin:10, rocketMaxBet:100000 };
+
+  /** Значок предмета: звёзды, подарок или NFT (картинка — первый кадр анимации подарка) */
+  function icon(it, cls) {
+    if (!it) return '<div class="cz-ic ' + (cls || '') + '" style="font-size:30px;color:var(--text2)">?</div>';
+    if (it.kind === 'stars') return '<div class="cz-ic star ' + (cls || '') + '">' + STAR() + '<b>' + fmt(it.amount) + '</b></div>';
+    const nft = it.kind === 'nft' || it.isNft;
+    const bg = nft ? (GRAD_OK.test(it.nftGradient || '') ? it.nftGradient : NFT_BG) : '';
+    return '<div class="cz-ic ' + (cls || '') + '"' + (bg ? ' style="background:' + bg + '"' : '') + '><div class="cz-still" data-cz-model="' +
+      esc(it.nftModel || it.giftId) + '"></div>' + (nft ? '<i>NFT</i>' : '') + '</div>';
+  }
+  function mount(root) {
+    root.querySelectorAll('.cz-still[data-cz-model]').forEach(el => {
+      const m = el.dataset.czModel; el.removeAttribute('data-cz-model');
+      try { renderGiftFallback(el, m); } catch (e) {}
+      try { mountGiftStill(el, m); } catch (e) {}
+    });
+  }
+  const label = it => it.kind === 'stars' ? fmt(it.amount) + ' ⭐' : (it.kind === 'nft' || it.isNft ? 'NFT ' : '') + (it.name || it.giftName || it.giftId);
+  const mineLabel = g => (g.isNft ? 'NFT ' : '') + (g.giftName || g.giftId) + (g.nftTag ? ' ' + g.nftTag : '');
+  // цвет редкости: чем дороже относительно ставки, тем «теплее»
+  const rc = (v, ref) => { const r = v / ref; return r < .5 ? '#8e8e93' : r < 1 ? '#3390ec' : r < 2 ? '#af52de' : r < 5 ? '#ff2d55' : '#ffcc00'; };
+  const pct = c => { const p = c * 100; return (p >= 10 ? p.toFixed(0) : p >= 1 ? p.toFixed(1) : p.toFixed(2)) + '%'; };
+  const removeLocalGift = ts => {
+    const me = myUser && myUser.id;
+    if (ts != null && me && receivedGifts[me]) receivedGifts[me] = receivedGifts[me].filter(g => String(g.ts) !== String(ts));
+  };
+
+  // ── Окно ──
+  function build() {
+    if (document.getElementById('czOv')) return;
+    const ov = document.createElement('div');
+    ov.className = 'cz-ov'; ov.id = 'czOv';
+    ov.innerHTML = '<div class="cz-panel"><div class="cz-hdr"><div class="cz-title">🎰 Казино</div><div class="cz-bal" id="czBal"></div>' +
+      '<button class="cz-x" type="button" aria-label="Закрыть">✕</button></div>' +
+      '<div class="cz-tabs"><span class="cz-tabpill"></span><button class="cz-tab on" data-t="cases">Кейсы</button>' +
+      '<button class="cz-tab" data-t="rocket">Ракета</button><button class="cz-tab" data-t="upgrade">Апгрейд</button></div>' +
+      '<div class="cz-body" id="czBody"></div></div>';
+    document.body.appendChild(ov);
+    ov.addEventListener('click', e => { if (e.target === ov) closeCasino(); });
+    ov.querySelector('.cz-x').onclick = closeCasino;
+    ov.querySelectorAll('.cz-tab').forEach(b => b.onclick = () => setTab(b.dataset.t));
+  }
+  function setTab(t) {
+    if (CZ.spinning) return;
+    CZ.tab = t; CZ.caseId = null;
+    const ov = document.getElementById('czOv'), tabs = [...ov.querySelectorAll('.cz-tab')], i = tabs.findIndex(b => b.dataset.t === t);
+    tabs.forEach((b, k) => b.classList.toggle('on', k === i));
+    ov.querySelector('.cz-tabpill').style.transform = 'translateX(' + (i * 100) + '%)';
+    render();
+  }
+  function renderBal(bump) {
+    const el = document.getElementById('czBal'); if (!el) return;
+    el.innerHTML = STAR() + (isStarsUnlimited ? '∞' : fmt(starBalance || 0));
+    if (bump) { el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); }
+  }
+  window.openCasino = function () {
+    build();
+    CZ.open = true;
+    document.getElementById('czOv').classList.add('open');
+    renderBal(); render();
+    wsSend({ type:'casino_get' });
+  };
+  function closeCasino() {
+    CZ.open = false;
+    const ov = document.getElementById('czOv'); if (ov) ov.classList.remove('open');
+  }
+  window.closeCasino = closeCasino;
+  const origStarsUI = window.updateStarsUI;
+  if (typeof origStarsUI === 'function') window.updateStarsUI = function () { const r = origStarsUI.apply(this, arguments); if (CZ.open) renderBal(true); return r; };
+
+  function render() {
+    const body = document.getElementById('czBody'); if (!body) return;
+    if (!CZ.st) { body.innerHTML = '<div class="cz-empty">Загрузка…</div>'; return; }
+    if (CZ.tab === 'cases') renderCases(body);
+    else if (CZ.tab === 'rocket') renderRocket(body);
+    else renderUpgrade(body);
+    mount(body);
+  }
+  const blockedHtml = () => CZ.st.blocked ? '<div class="cz-err">' + esc(CZ.st.blocked) + '</div>' : '';
+  const feedHtml = () => (CZ.st.feed || []).length ? '<div class="cz-feed">' + CZ.st.feed.map(f =>
+    '<span><b>' + esc(f.name) + '</b> ' + esc(f.what) + (f.mult ? ' ×' + esc(f.mult) : '') + '</span>').join('') + '</div>' : '';
+
+  /** Окно результата поверх казино */
+  function showResult(ic, title, text, good) {
+    const panel = document.querySelector('#czOv .cz-panel'); if (!panel) return;
+    const r = document.createElement('div');
+    r.className = 'cz-res';
+    r.innerHTML = '<div class="cz-res-card">' + ic + '<h3>' + title + '</h3><p>' + text + '</p><button class="cz-btn" type="button">' + (good ? 'Отлично' : 'Понятно') + '</button></div>';
+    panel.appendChild(r);
+    mount(r);
+    const close = () => { r.style.animation = 'tgFadeOut .18s ease forwards'; setTimeout(() => r.remove(), 180); };
+    r.querySelector('button').onclick = close;
+    r.addEventListener('click', e => { if (e.target === r) close(); });
+    if (good && window.tgConfetti) { const b = panel.getBoundingClientRect(); window.tgConfetti(b.left + b.width / 2, b.top + b.height / 2.6); }
+  }
+
+  // ═════ КЕЙСЫ ═════
+  function weightedPick(items) { let x = Math.random(), i = 0; while (i < items.length - 1 && x >= items[i].chance) { x -= items[i].chance; i++; } return items[i]; }
+  const CELL = 104; // ширина клетки ленты + промежуток
+  function stripHtml(cells, ref) {
+    return cells.map(it => '<div class="cz-cell" style="--rc:' + rc(it.value, ref) + '">' + icon(it) + '</div>').join('');
+  }
+  function renderCases(body) {
+    const st = CZ.st;
+    let h = blockedHtml() + feedHtml();
+    const c = st.cases.find(x => x.id === CZ.caseId);
+    if (!c) {
+      h += '<div class="cz-cases">' + st.cases.map(cs => {
+        const top = cs.items.reduce((a, b) => b.value > a.value ? b : a);
+        return '<button class="cz-case" type="button" data-c="' + esc(cs.id) + '" style="--cc:' + colorOk(cs.color) + '">' + icon(top) +
+          '<h4>' + esc(cs.name) + '</h4><div class="cz-price">' + STAR() + fmt(cs.price) + '</div></button>';
+      }).join('') + '</div><div class="cz-note">Внутри — звёзды, подарки и NFT. Шансы видны в каждом кейсе.</div>';
+      body.innerHTML = h;
+      body.querySelectorAll('.cz-case').forEach(b => b.onclick = () => { CZ.caseId = b.dataset.c; render(); });
+      return;
+    }
+    const cells = Array.from({ length: 12 }, () => weightedPick(c.items));
+    h += '<button class="cz-back" type="button">‹ Все кейсы</button><div class="cz-reel" id="czReel"><div class="cz-strip" id="czStrip">' + stripHtml(cells, c.price) + '</div></div>' +
+      '<button class="cz-btn" type="button" id="czOpen"' + (st.blocked ? ' disabled' : '') + '>Открыть «' + esc(c.name) + '» за ' + STAR() + ' ' + fmt(c.price) + '</button>' +
+      '<div class="cz-h">Содержимое</div><div class="cz-items">' + c.items.slice().sort((a, b) => b.value - a.value).map(it =>
+        '<div class="cz-item" style="--rc:' + rc(it.value, c.price) + '">' + icon(it) + '<b>' + esc(label(it)) + '</b>' + pct(it.chance) + '</div>').join('') + '</div>' +
+      '<div class="cz-note">В среднем кейс возвращает ' + esc(c.rtp) + '% своей цены.</div>';
+    body.innerHTML = h;
+    body.querySelector('.cz-back').onclick = () => { if (!CZ.spinning) { CZ.caseId = null; render(); } };
+    const strip = body.querySelector('#czStrip'), reel = body.querySelector('#czReel');
+    requestAnimationFrame(() => { strip.style.transform = 'translateX(' + (reel.clientWidth / 2 - (5 * CELL + 48)) + 'px)'; });
+    body.querySelector('#czOpen').onclick = () => {
+      if (CZ.spinning) return;
+      if (!isStarsUnlimited && (starBalance || 0) < c.price) { showToast('Казино', 'Недостаточно звёзд', 'logo', '#ff5c5c'); return; }
+      CZ.spinning = true;
+      body.querySelector('#czOpen').disabled = true;
+      wsSend({ type:'casino_open_case', caseId:c.id });
+    };
+  }
+  function spinCase(msg) {
+    const c = CZ.st && CZ.st.cases.find(x => x.id === msg.caseId);
+    const strip = document.getElementById('czStrip'), reel = document.getElementById('czReel');
+    const prize = Object.assign({}, msg.prize, msg.gift && msg.gift.isNft ? { nftModel:msg.gift.nftModel, nftGradient:msg.gift.nftGradient } : {});
+    const finish = () => {
+      CZ.spinning = false;
+      const btn = document.getElementById('czOpen'); if (btn) btn.disabled = false;
+      const good = !c || prize.value >= c.price;
+      showResult(icon(prize), good ? 'Выигрыш!' : 'Ваш приз', esc(label(prize)) + ' · ценность ' + fmt(prize.value) + ' ⭐' +
+        (prize.kind !== 'stars' ? '<br>Подарок уже в вашем профиле' : ''), good);
+      wsSend({ type:'casino_get' });
+    };
+    if (!c || !strip || !reel || !motionOK()) { finish(); return; }
+    const WIN = 50, cells = Array.from({ length: 58 }, () => weightedPick(c.items));
+    cells[WIN] = prize;
+    strip.style.transition = 'none';
+    strip.innerHTML = stripHtml(cells, c.price);
+    mount(strip);
+    const W = reel.clientWidth;
+    strip.style.transform = 'translateX(' + (W / 2 - (3 * CELL + 48)) + 'px)';
+    void strip.offsetWidth;
+    const jitter = (Math.random() - .5) * 70;
+    strip.style.transition = 'transform 6s cubic-bezier(.12,.75,.12,1)';
+    strip.style.transform = 'translateX(' + (W / 2 - (WIN * CELL + 48 + jitter)) + 'px)';
+    let done = false;
+    const end = () => { if (done) return; done = true; strip.children[WIN] && strip.children[WIN].classList.add('win'); setTimeout(finish, 650); };
+    strip.addEventListener('transitionend', end, { once:true });
+    setTimeout(end, 6400);
+  }
+  function motionOK() { return !(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches); }
+
+  // ═════ РАКЕТА ═════
+  function stakeControls(prefix, from, amt, selTs) {
+    const mine = CZ.st.mine || [];
+    let h = '<div class="cz-seg" data-seg="' + prefix + '"><button type="button" data-v="stars" class="' + (from === 'stars' ? 'on' : '') + '">Звёзды</button>' +
+      '<button type="button" data-v="item" class="' + (from === 'item' ? 'on' : '') + '">Подарок или NFT</button></div>';
+    if (from === 'stars') {
+      h += '<div class="cz-row"><input class="cz-in" id="' + prefix + 'Amt" type="number" inputmode="numeric" min="1" value="' + esc(amt) + '"></div>' +
+        '<div class="cz-chips" data-chips="' + prefix + '">' + ['10', '100', '1000', '½', '×2', 'Макс'].map(x => '<button type="button" class="cz-chip">' + x + '</button>').join('') + '</div>';
+    } else if (!mine.length) {
+      h += '<div class="cz-empty">У вас нет подарков, которые можно поставить</div>';
+    } else {
+      h += '<div class="cz-pick" data-pick="' + prefix + '">' + mine.map(g =>
+        '<div class="cz-item' + (String(g.ts) === String(selTs) ? ' on' : '') + '" data-ts="' + esc(g.ts) + '">' + icon(g) + '<b>' + esc(mineLabel(g)) + '</b>' + fmt(g.value) + ' ⭐</div>').join('') + '</div>';
+    }
+    return h;
+  }
+  function wireStake(body, prefix, get, set, onChange) {
+    body.querySelectorAll('[data-seg="' + prefix + '"] button').forEach(b => b.onclick = () => { set('from', b.dataset.v); render(); });
+    const inp = body.querySelector('#' + prefix + 'Amt');
+    if (inp) inp.oninput = () => { set('amt', Math.max(0, Math.floor(+inp.value || 0))); onChange && onChange(); };
+    body.querySelectorAll('[data-chips="' + prefix + '"] .cz-chip').forEach(b => b.onclick = () => {
+      let v = get('amt') || 0; const t = b.textContent;
+      if (t === '½') v = Math.floor(v / 2); else if (t === '×2') v = v * 2; else if (t === 'Макс') v = isStarsUnlimited ? 100000 : Math.floor(starBalance || 0); else v = +t;
+      v = Math.max(1, Math.min(v, prefix === 'rk' ? P().rocketMaxBet : P().maxStake || 200000));
+      set('amt', v); if (inp) inp.value = v; onChange && onChange();
+    });
+    body.querySelectorAll('[data-pick="' + prefix + '"] .cz-item').forEach(el => el.onclick = () => {
+      set('item', el.dataset.ts);
+      body.querySelectorAll('[data-pick="' + prefix + '"] .cz-item').forEach(x => x.classList.toggle('on', x === el));
+      onChange && onChange();
+    });
+  }
+  function renderRocket(body) {
+    const st = CZ.st, R = CZ.rocket;
+    const hist = (st.crashes || []).concat().slice(0, 12);
+    let h = blockedHtml() + (hist.length ? '<div class="cz-hist">' + hist.map(x => '<span class="' + (x >= 2 ? 'hi' : 'lo') + '">×' + Number(x).toFixed(2) + '</span>').join('') + '</div>' : '') +
+      '<div class="cz-stage" id="czStage"><canvas id="czCv"></canvas><div class="cz-rocket" id="czRk">🚀</div><div class="cz-mult" id="czMult">×1.00<small>Сделайте ставку и заберите выигрыш до взрыва</small></div></div>';
+    if (!R) {
+      h += stakeControls('rk', CZ.stake, CZ.amt, CZ.rkItem) +
+        '<div class="cz-row"><input class="cz-in" id="czAuto" type="number" step="0.1" min="1.01" placeholder="Автовывод на множителе, например 2" value="' + esc(CZ.auto) + '"></div>' +
+        '<button class="cz-btn" type="button" id="czGo"' + (st.blocked ? ' disabled' : '') + '>🚀 Запустить</button>' +
+        '<div class="cz-note">Множитель растёт, пока ракета летит. Заберите выигрыш до взрыва — иначе ставка сгорит. Ставка подарком: при выигрыше подарок возвращается, а сверху — звёзды.</div>';
+    } else {
+      h += R.finished ? '<button class="cz-btn" type="button" id="czNew">Новая ставка</button>' : '<button class="cz-btn go" type="button" id="czCash">Забрать</button>';
+    }
+    body.innerHTML = h;
+    if (!R) {
+      wireStake(body, 'rk', k => k === 'amt' ? CZ.amt : null, (k, v) => { if (k === 'from') CZ.stake = v; else if (k === 'amt') CZ.amt = v; else CZ.rkItem = v; });
+      const auto = body.querySelector('#czAuto'); auto.oninput = () => { CZ.auto = auto.value; };
+      body.querySelector('#czGo').onclick = () => {
+        const a = parseFloat(CZ.auto);
+        const m = { type:'casino_rocket_start', auto: a >= 1.01 ? a : null };
+        if (CZ.stake === 'item') {
+          const g = (st.mine || []).find(x => String(x.ts) === String(CZ.rkItem));
+          if (!g) { showToast('Казино', 'Выберите подарок для ставки', 'logo', '#ff5c5c'); return; }
+          if (!confirm('Поставить «' + mineLabel(g) + '»? Если ракета взорвётся раньше, чем вы заберёте, подарок пропадёт.')) return;
+          m.stake = 'item'; m.giftTs = g.ts;
+        } else {
+          if (!(CZ.amt >= P().rocketMin)) { showToast('Казино', 'Минимальная ставка — ' + P().rocketMin + ' ⭐', 'logo', '#ff5c5c'); return; }
+          m.stake = 'stars'; m.amount = CZ.amt;
+        }
+        body.querySelector('#czGo').disabled = true;
+        wsSend(m);
+      };
+    } else {
+      const cash = body.querySelector('#czCash'), again = body.querySelector('#czNew');
+      if (cash) cash.onclick = () => { if (CZ.rocket && !CZ.rocket.end) wsSend({ type:'casino_rocket_cashout' }); };
+      if (again) again.onclick = () => { CZ.rocket = null; render(); };
+    }
+    drawRocket();
+  }
+  function rocketPayout(R, m) { return R.item ? Math.floor(R.bet * (m - 1)) : Math.floor(R.bet * m); }
+  function drawRocket() {
+    const R = CZ.rocket, cv = document.getElementById('czCv'), stage = document.getElementById('czStage');
+    if (!cv || !stage) return null;
+    const K = P().rocketK, dpr = Math.min(devicePixelRatio || 1, 2), W = stage.clientWidth, H = stage.clientHeight;
+    if (cv.width !== W * dpr) { cv.width = W * dpr; cv.height = H * dpr; }
+    const ctx = cv.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H);
+    const rk = document.getElementById('czRk'), mult = document.getElementById('czMult');
+    if (!R) { rk.style.transform = 'translate(20px,' + (H - 52) + 'px) rotate(0deg)'; return null; }
+    const now = Date.now() + CZ.offset;
+    let t = (now - R.start) / 1000, m = t <= 0 ? 1 : Math.exp(K * t), crashed = false;
+    if (R.end) {
+      const stopAt = R.end.win ? Math.min(R.end.crash, R.cashMult * Math.exp(K * 4)) : R.end.crash; // после вывода летим ещё до 4 с
+      if (m >= stopAt) { m = stopAt; t = Math.log(m) / K; crashed = true; }
+    }
+    const tmax = Math.max(8, t * 1.15), mmax = Math.max(2, m * 1.2), pad = 20;
+    const X = s => pad + s / tmax * (W - 2 * pad - 20), Y = mm => H - pad - (mm - 1) / (mmax - 1) * (H - 2 * pad - 30);
+    // сетка
+    ctx.strokeStyle = 'rgba(255,255,255,.07)'; ctx.lineWidth = 1;
+    for (let i = 1; i < 4; i++) { const y = pad + i * (H - 2 * pad) / 4; ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+    if (t > 0) {
+      const g = ctx.createLinearGradient(0, H, W, 0); g.addColorStop(0, '#3390ec'); g.addColorStop(1, crashed && !R.end.win ? '#ff453a' : '#ffb800');
+      ctx.beginPath(); ctx.moveTo(X(0), Y(1));
+      const N = 60; for (let i = 1; i <= N; i++) { const s = t * i / N; ctx.lineTo(X(s), Y(Math.exp(K * s))); }
+      ctx.lineWidth = 4; ctx.strokeStyle = g; ctx.lineCap = 'round'; ctx.stroke();
+      ctx.lineTo(X(t), H); ctx.lineTo(X(0), H); ctx.closePath();
+      const f = ctx.createLinearGradient(0, 0, 0, H); f.addColorStop(0, 'rgba(255,184,0,.25)'); f.addColorStop(1, 'rgba(51,144,236,0)');
+      ctx.fillStyle = f; ctx.fill();
+    }
+    const x = X(Math.max(0, t)), y = Y(m), dt = .05, a = Math.atan2(Y(m) - Y(Math.exp(K * (Math.max(0, t) + dt))), X(Math.max(0, t) + dt) - x) * 180 / Math.PI;
+    const boom = crashed && !R.end.win;
+    rk.textContent = boom ? '💥' : '🚀';
+    rk.style.transform = 'translate(' + (x - 16) + 'px,' + (y - 18) + 'px) rotate(' + (boom ? 0 : 45 - a) + 'deg)' + (boom ? ' scale(1.6)' : '');
+    stage.classList.toggle('crash', boom);
+    stage.classList.toggle('cashed', !!(R.end && R.end.win));
+    let sub;
+    if (t < 0) sub = 'Старт через ' + Math.ceil(-t) + '…';
+    else if (R.end && R.end.win) sub = 'Вы забрали на ×' + R.cashMult.toFixed(2) + ' · +' + fmt(R.end.payout) + ' ⭐' + (crashed ? ' · взрыв на ×' + R.end.crash.toFixed(2) : '');
+    else if (boom) sub = 'Взрыв! ' + (R.item ? 'Подарок сгорел' : 'Ставка сгорела');
+    else sub = (R.item ? R.item + ' + ' : '') + fmt(rocketPayout(R, m)) + ' ⭐' + (R.auto ? ' · автовывод ×' + R.auto : '');
+    mult.innerHTML = '×' + (boom ? R.end.crash : R.end && R.end.win && !crashed ? m : m).toFixed(2) + '<small>' + esc(sub) + '</small>';
+    const cash = document.getElementById('czCash');
+    if (cash && !R.end) cash.textContent = t < 0 ? 'Отменить ставку' : 'Забрать ×' + m.toFixed(2) + ' · ' + (R.item ? 'подарок + ' : '') + fmt(rocketPayout(R, m)) + ' ⭐';
+    return { crashed };
+  }
+  function rocketLoop() {
+    CZ.raf = 0;
+    const R = CZ.rocket; if (!R) return;
+    const r = drawRocket();
+    if (r && r.crashed) { if (!R.finished) finishRocket(); return; }
+    if (!r && R.end) { finishRocket(); return; } // окно закрыто — сразу итог
+    CZ.raf = requestAnimationFrame(rocketLoop);
+  }
+  function startLoop() { if (!CZ.raf) CZ.raf = requestAnimationFrame(rocketLoop); }
+  function finishRocket() {
+    const R = CZ.rocket; if (!R || R.finished) return;
+    R.finished = true;
+    const cash = document.getElementById('czCash');
+    if (R.end.win && R.end.payout >= 0 && window.tgConfetti && CZ.open && R.end.mult >= 2) {
+      const s = document.getElementById('czStage'); if (s) { const b = s.getBoundingClientRect(); window.tgConfetti(b.left + b.width / 2, b.top + b.height / 2); }
+    }
+    if (cash) {
+      cash.textContent = 'Новая ставка'; cash.classList.remove('go');
+      cash.onclick = () => { CZ.rocket = null; render(); };
+    } else CZ.rocket = null;
+    if (!CZ.open && !R.end.win) showToast('Казино', 'Ракета взорвалась на ×' + R.end.crash.toFixed(2), 'logo', '#ff5c5c');
+    wsSend({ type:'casino_get' });
+  }
+
+  // ═════ АПГРЕЙД ═════
+  function upInput() {
+    if (CZ.upFrom === 'item') { const g = (CZ.st.mine || []).find(x => String(x.ts) === String(CZ.upItem)); return g ? { v:g.value, ic:icon(g), name:mineLabel(g), g } : { v:0 }; }
+    const a = Math.floor(CZ.upAmt || 0); return { v:a, ic:icon({ kind:'stars', amount:a }), name:fmt(a) + ' ⭐' };
+  }
+  const tKey = t => t.kind + ':' + t.giftId;
+  function upChance(vin, t) {
+    const p = P(); if (!vin || !t || t.value <= vin * 1.05) return 0;
+    const c = Math.min(p.upMax, p.upEdge * vin / t.value); return c < p.upMin ? 0 : c;
+  }
+  function renderUpgrade(body) {
+    const st = CZ.st;
+    body.innerHTML = blockedHtml() + stakeControls('up', CZ.upFrom, CZ.upAmt, CZ.upItem) +
+      '<div class="cz-up"><div class="cz-slot" id="czSlotIn"></div>' +
+      '<div class="cz-gauge" id="czGauge"><svg viewBox="0 0 100 100"><defs><linearGradient id="czGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#34c759"/><stop offset="1" stop-color="#30b0c7"/></linearGradient></defs>' +
+      '<circle class="trk" cx="50" cy="50" r="42"/><circle class="arc" id="czArc" cx="50" cy="50" r="42" stroke-dasharray="0 264"/></svg>' +
+      '<div class="cz-needle" id="czNeedle" style="transform:rotate(' + (CZ.upRot % 360) + 'deg)"></div><div class="cz-gc"><b id="czPct">0%</b><small id="czX">шанс</small></div></div>' +
+      '<div class="cz-slot" id="czSlotOut"></div></div>' +
+      '<button class="cz-btn" type="button" id="czUp" disabled>Выберите цель</button>' +
+      '<div class="cz-h">Цель</div><div class="cz-targets" id="czTargets"></div>' +
+      '<div class="cz-note">Шанс зависит от того, во сколько раз цель дороже ставки. При неудаче ставка сгорает. NFT получает случайную модель и фон.</div>';
+    wireStake(body, 'up', k => k === 'amt' ? CZ.upAmt : null, (k, v) => { if (k === 'from') CZ.upFrom = v; else if (k === 'amt') CZ.upAmt = v; else CZ.upItem = v; }, updateUp);
+    body.querySelector('#czUp').onclick = doUpgrade;
+    updateUp();
+  }
+  function updateUp() {
+    const st = CZ.st, inp = upInput(), C = 2 * Math.PI * 42;
+    const tgt = (st.targets || []).find(t => tKey(t) === CZ.upTarget) || null;
+    const ch = upChance(inp.v, tgt);
+    const slotIn = document.getElementById('czSlotIn'); if (!slotIn) return;
+    slotIn.innerHTML = (inp.v ? inp.ic : icon(null)) + '<b>' + (inp.v ? esc(inp.name) : 'Ставка') + '</b>' + (inp.v ? fmt(inp.v) + ' ⭐' : '');
+    document.getElementById('czSlotOut').innerHTML = icon(tgt) + '<b>' + (tgt ? esc(label(tgt)) : 'Цель') + '</b>' + (tgt ? fmt(tgt.value) + ' ⭐' : '');
+    document.getElementById('czArc').setAttribute('stroke-dasharray', (ch * C).toFixed(1) + ' ' + C.toFixed(1));
+    document.getElementById('czPct').textContent = ch ? pct(ch) : '—';
+    document.getElementById('czX').textContent = tgt && inp.v ? '×' + (tgt.value / inp.v).toFixed(2) : 'шанс';
+    const btn = document.getElementById('czUp');
+    btn.disabled = !ch || CZ.spinning || !!st.blocked;
+    btn.textContent = !inp.v ? 'Выберите ставку' : !tgt ? 'Выберите цель' : !ch ? 'Цель должна быть дороже ставки' : 'Апгрейд · шанс ' + pct(ch);
+    const list = (st.targets || []).filter(t => !inp.v || upChance(inp.v, t) > 0);
+    const box = document.getElementById('czTargets');
+    box.innerHTML = list.length ? list.map(t => '<div class="cz-item' + (tKey(t) === CZ.upTarget ? ' on' : '') + '" data-k="' + esc(tKey(t)) + '" style="--rc:' + rc(t.value, inp.v || t.value) + '">' +
+      icon(t) + '<b>' + esc(label(t)) + '</b>' + fmt(t.value) + ' ⭐' + (inp.v ? ' · ' + pct(upChance(inp.v, t)) : '') + '</div>').join('') : '<div class="cz-empty">Для такой ставки целей нет</div>';
+    box.querySelectorAll('.cz-item').forEach(el => el.onclick = () => { if (CZ.spinning) return; CZ.upTarget = el.dataset.k; updateUp(); });
+    mount(document.getElementById('czOv'));
+  }
+  function doUpgrade() {
+    if (CZ.spinning) return;
+    const inp = upInput(), tgt = (CZ.st.targets || []).find(t => tKey(t) === CZ.upTarget);
+    if (!tgt || !upChance(inp.v, tgt)) return;
+    if (CZ.upFrom === 'item' && !confirm('Поставить «' + inp.name + '»? При неудаче подарок пропадёт.')) return;
+    if (CZ.upFrom === 'stars' && !isStarsUnlimited && (starBalance || 0) < inp.v) { showToast('Казино', 'Недостаточно звёзд', 'logo', '#ff5c5c'); return; }
+    CZ.spinning = true;
+    document.getElementById('czUp').disabled = true;
+    document.getElementById('czGauge').classList.remove('win', 'lose');
+    wsSend({ type:'casino_upgrade', from: CZ.upFrom === 'item' ? { kind:'item', giftTs:inp.g.ts } : { kind:'stars', amount:inp.v }, to:{ kind:tgt.kind, giftId:tgt.giftId } });
+  }
+  function spinUpgrade(msg) {
+    if (msg.lostTs != null) removeLocalGift(msg.lostTs);
+    const needle = document.getElementById('czNeedle'), gauge = document.getElementById('czGauge');
+    const prize = Object.assign({}, msg.prize, msg.gift && msg.gift.isNft ? { nftModel:msg.gift.nftModel, nftGradient:msg.gift.nftGradient } : {});
+    const finish = () => {
+      CZ.spinning = false;
+      if (gauge) gauge.classList.add(msg.win ? 'win' : 'lose');
+      if (CZ.upFrom === 'item') CZ.upItem = null;
+      if (msg.win) showResult(icon(prize), 'Апгрейд удался!', esc(label(prize)) + ' уже в вашем профиле', true);
+      else showResult('<div class="cz-ic" style="font-size:54px">💔</div>', 'Не повезло', 'Шанс был ' + pct(msg.chance) + '. Ставка сгорела.', false);
+      wsSend({ type:'casino_get' });
+    };
+    if (!needle || !motionOK()) { finish(); return; }
+    const base = Math.ceil(CZ.upRot / 360) * 360;
+    CZ.upRot = base + 360 * 5 + msg.roll * 360;
+    needle.style.transition = 'transform 4.6s cubic-bezier(.15,.85,.2,1)';
+    needle.style.transform = 'rotate(' + CZ.upRot + 'deg)';
+    let done = false;
+    const end = () => { if (done) return; done = true; setTimeout(finish, 350); };
+    needle.addEventListener('transitionend', end, { once:true });
+    setTimeout(end, 5000);
+  }
+
+  // ═════ Сообщения сервера ═════
+  window.czHandle = function (msg) {
+    switch (msg.type) {
+      case 'casino_state':
+        CZ.st = msg; CZ.offset = (msg.now || Date.now()) - Date.now();
+        if (msg.rocket && !CZ.rocket) { CZ.rocket = { id:msg.rocket.id, start:msg.rocket.start, bet:msg.rocket.bet, auto:msg.rocket.auto, item:msg.rocket.item }; startLoop(); }
+        // не перерисовываем открытый кейс и летящую ракету — иначе собьётся анимация
+        if (CZ.open && !CZ.spinning && !(CZ.tab === 'rocket' && CZ.rocket) && !(CZ.tab === 'cases' && CZ.caseId) && CZ.tab !== 'upgrade') render();
+        if (CZ.open && CZ.tab === 'upgrade' && !CZ.spinning) updateUp();
+        break;
+      case 'casino_error':
+        CZ.spinning = false;
+        showToast('Казино', msg.text || 'Ошибка', 'logo', '#ff5c5c');
+        if (CZ.open && !CZ.rocket) render();
+        break;
+      case 'casino_case_result': spinCase(msg); break;
+      case 'casino_upgrade_result': spinUpgrade(msg); break;
+      case 'casino_rocket_start':
+        if (msg.takenTs != null) removeLocalGift(msg.takenTs);
+        CZ.offset = (msg.now || Date.now()) - Date.now();
+        CZ.rocket = { id:msg.id, start:msg.start, bet:msg.bet, auto:msg.auto, item:msg.item };
+        if (CZ.open && CZ.tab === 'rocket') render();
+        startLoop();
+        break;
+      case 'casino_rocket_end': {
+        if (msg.lostTs != null) removeLocalGift(msg.lostTs);
+        let R = CZ.rocket;
+        if (!R || R.id !== msg.id) R = CZ.rocket = { id:msg.id, start:Date.now() + CZ.offset, bet:0, item:msg.item };
+        R.end = msg; R.cashMult = msg.mult;
+        const cash = document.getElementById('czCash'); if (cash) cash.disabled = false;
+        if (msg.win && cash) cash.textContent = '✅ Забрали ×' + msg.mult.toFixed(2) + ' · +' + fmt(msg.payout) + ' ⭐';
+        if (!CZ.open && msg.win) showToast('Казино', '🚀 Забрали ×' + msg.mult.toFixed(2) + ' · +' + fmt(msg.payout) + ' ⭐', 'logo');
+        startLoop();
+        break;
+      }
+    }
   };
 })();
 </script>

@@ -1,0 +1,32 @@
+{
+  "name": "nethgram-desktop",
+  "productName": "Nethgram",
+  "version": "1.0.0",
+  "description": "Nethgram для Windows",
+  "author": "Nethgram",
+  "main": "main.js",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "build": "electron-builder --win nsis portable"
+  },
+  "devDependencies": {
+    "electron": "^33.2.1",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.nethgram.desktop",
+    "productName": "Nethgram",
+    "directories": { "output": "dist", "buildResources": "build" },
+    "files": ["main.js", "loading.html", "build/icon.png"],
+    "win": { "icon": "build/icon.ico", "target": ["nsis", "portable"] },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "shortcutName": "Nethgram",
+      "artifactName": "Nethgram-Setup-${version}.exe"
+    },
+    "portable": { "artifactName": "Nethgram-${version}-portable.exe" }
+  }
+}
