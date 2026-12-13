@@ -318,6 +318,7 @@ const MAX_POS_STARS = 500000;      // максимум вложений в од�
 const MAX_POS_VLP   = 100;         // максимум вложений в один актив, в $VLP
 const LIQ_LEVEL = 0.1;             // ликвидация, когда от вложенного осталось 10%            // каждая сделка двигает курс на 1%
 const giftMarket  = new Map();     // giftId -> {rate, prevRate, series, stock, ev, trend}
+const marketStore = { listings:[], sold:[] }; // маркетплейс номеров и юзернеймов (server/market.js)
 const nftListings = [];            // [{id, sellerId, sellerName, price, ts, nft}]
 // hidden — подарок скрыт: не продаётся в магазине, не торгуется на бирже, не возвращается; у владельцев остаётся
 const GIFT_DEFS_TRADABLE = () => GIFT_DEFS.filter(d => !d.adminOnly && !d.hidden);
@@ -456,7 +457,7 @@ function buildStats() {
     shopsale:'продажа подарков', gmsale:'продажа подарков бирже', nscsell:'обмен NSC', vlpsell:'продажа $VLP', divest:'продажа активов',
     daily:'ежедневные награды', admin:'выдано админами', feevlp:'комиссия $VLP', feetrade:'комиссия активов', feegm:'комиссия биржи подарков',
     liq:'ликвидации', resale:'потери при продаже подарков', reset:'обнуление (/rs)', transfer:'переводы между игроками', nft:'NFT-маркет',
-    deposit:'проценты по вкладам (в ⭐)', casino:'казино', loan:'кредиты', loanfee:'проценты и пени по кредитам', other:'прочее',
+    deposit:'проценты по вкладам (в ⭐)', casino:'казино', market:'маркет', loan:'кредиты', loanfee:'проценты и пени по кредитам', other:'прочее',
   };
   const split = o => { const e = Object.entries(o).sort((a, b) => b[1] - a[1]); return e.length ? e.map(([k, v]) => '   • ' + (NAMES[k] || k) + ': ' + fmt(v)).join('\n') : '   • пока ничего'; };
   // проценты по вкладам приходят в NSC, поэтому в балансе звёзд не участвуют
@@ -1247,7 +1248,7 @@ function serializeVelosipe() {
   const mapObj = m => { const o = {}; for (const [k, v] of m) o[k] = v; return o; };
   const assets = {}; for (const [id, a] of assetsMarket) assets[id] = a;
   return { market:velosipe, users:mapObj(userVelosipe), trades:mapObj(velosipeTrades), positions:mapObj(userPositions), assets, news:marketNews,
-           giftMarket:mapObj(giftMarket), gmDropAt, econ, loans:mapObj(loans), loanHistory:mapObj(loanHistory), loanAdmins:mapObj(loanAdmins), nftListings, assetScaleVer, nsc:mapObj(userNsc), walletTx:mapObj(walletTx), nscDeposits:mapObj(nscDeposits) };
+           giftMarket:mapObj(giftMarket), gmDropAt, econ, loans:mapObj(loans), loanHistory:mapObj(loanHistory), loanAdmins:mapObj(loanAdmins), nftListings, market2:marketStore, assetScaleVer, nsc:mapObj(userNsc), walletTx:mapObj(walletTx), nscDeposits:mapObj(nscDeposits) };
 }
 function loadVelosipe(d) {
   if (!d) return;
@@ -1264,6 +1265,7 @@ function loadVelosipe(d) {
   for (const [k, v] of Object.entries(d.loanAdmins || {})) loanAdmins.set(k, v);
   if (d.econ && typeof d.econ === 'object') for (const k of Object.keys(econ)) if (typeof d.econ[k] === typeof econ[k] && d.econ[k]) econ[k] = d.econ[k];
   if (Array.isArray(d.nftListings)) { nftListings.length = 0; nftListings.push(...d.nftListings); }
+  if (d.market2) { marketStore.listings = Array.isArray(d.market2.listings) ? d.market2.listings : []; marketStore.sold = Array.isArray(d.market2.sold) ? d.market2.sold : []; }
   for (const [k, v] of Object.entries(d.nsc || {})) { const n = Number(v); if (Number.isFinite(n) && n > 0) userNsc.set(k, Math.floor(n)); }
   for (const [k, v] of Object.entries(d.walletTx || {})) if (Array.isArray(v)) walletTx.set(k, v);
   for (const [k, v] of Object.entries(d.nscDeposits || {})) if (Array.isArray(v) && v.length) nscDeposits.set(k, v);
@@ -1289,7 +1291,7 @@ function scheduleSave() {
 function saveNow() {
   try {
     const usersArr = [...users.values()].map(u => ({
-      id:u.id, name:u.name, phone:u.phone, initials:u.initials, color:u.color,
+      id:u.id, name:u.name, phone:u.phone, extraPhones:u.extraPhones||[], initials:u.initials, color:u.color,
       avatarUrl:u.avatarUrl||null, username:u.username||null, wornNft:u.wornNft||null, nameBadge:u.nameBadge||null,
       profileBg:u.profileBg||null, bio:u.bio||'', cloudPwd:u.cloudPwd||null, tokens:u.tokens||[],
       verifiedOrg:u.verifiedOrg||null, pushDevices:u.pushDevices||null, createdAt:u.createdAt||null, assetAlerts:!!u.assetAlerts, giftsOrdered:!!u.giftsOrdered,
@@ -1812,6 +1814,10 @@ const BOTS = {
     avatarType:'logo', online:true, status:'Всегда в сети',
   },
 };
+
+const market = require('./market')({ users, channels, premiumUsernames, BOTS, store:marketStore,
+  trySpendStars, addStarsTo, econFor, starsSyncMsg, scheduleSave: () => scheduleSave(),
+  safeSend: (ws, o) => safeSend(ws, o), broadcastAll: (ex, o) => broadcastAll(ex, o) });
 
 const SIMPSON_CMDS = {
   '/hello':'D\'oh! Привет, человек! Я Гомер Симпсон 😄',
@@ -2476,7 +2482,7 @@ function timeNow() {
 function phoneDigits(p) { return String(p || '').replace(/\D/g, ''); }
 function findUserByPhone(p) {
   const d = phoneDigits(p); if (!d) return null;
-  for (const u of users.values()) { if (phoneDigits(u.phone) === d) return u; }
+  for (const u of users.values()) { if (phoneDigits(u.phone) === d || (u.extraPhones || []).some(x => phoneDigits(x) === d)) return u; }
   return null;
 }
 function chatKey(a, b) { return [a, b].sort().join('::'); }
@@ -2753,6 +2759,7 @@ server.on('upgrade', (req, socket) => {
     cleanClientFields(msg);
     if (pushOwner) return;
     if (casino.handle(userId, msg, send)) return;
+    if (market.handle(userId, msg, send)) return;
     if (!userId && ['create_channel','update_name','set_username','check_username'].includes(msg.type)) {
       send({ type:'session_lost' });
       return;
@@ -2818,7 +2825,7 @@ server.on('upgrade', (req, socket) => {
         send({ type:'code_sent', code });
         // Кто-то пытается войти в существующий аккаунт — бот Nethgram присылает код владельцу
         for (const acc of users.values()) {
-          if (phoneDigits(acc.phone) !== phoneDigits(msg.phone)) continue;
+          if (findUserByPhone(msg.phone) !== acc) continue;
           const loginText = 'Login code: ' + code + '. Do not give this code to anyone, even if they say they are from Nethgram!\n\n' +
             'This code can be used to log in to your Telegram account. We never ask it for anything else.\n\n' +
             'If you didn\'t request this code by trying to log in on another device, simply ignore this message.\n\n' +
@@ -2907,6 +2914,10 @@ server.on('upgrade', (req, socket) => {
         } else {
           // Новый аккаунт: нужен подтверждённый код и обязательный облачный пароль
           if (!codeOk) { send({ type:'login_required' }); return; }
+          if (market.isPremiumPhone(msg.phone)) {
+            send({ type:'register_error', text:'Номера +888, +999 и +555 нельзя получить бесплатно — их продают на маркетплейсе. Зарегистрируйтесь с обычным номером и купите красивый номер там.' });
+            return;
+          }
           if (!validCloudPwd(msg.password)) {
             send({ type:'password_wrong', text:'Облачный пароль обязателен (минимум ' + CLOUD_PWD_MIN + ' символа).' });
             return;
@@ -3088,7 +3099,7 @@ server.on('upgrade', (req, socket) => {
         if (!userId) break;
         const makePrivate = msg.isPrivate === true && (msg.channelType || msg.chType) === 'group';
         const wantUn = makePrivate ? '' : String(msg.username || '').replace(/^@/, '').toLowerCase();
-        if (wantUn && [...channels.values()].some(c => (c.username || '').toLowerCase() === wantUn)) {
+        if (wantUn && ([...channels.values()].some(c => (c.username || '').toLowerCase() === wantUn) || market.isReservedUsername(wantUn))) {
           send({ type:'create_channel_result', ok:false, error:'Юзернейм @' + wantUn + ' уже занят' });
           break;
         }
@@ -3428,7 +3439,7 @@ server.on('upgrade', (req, socket) => {
         if (!userId) break;
         const uname = (msg.username || '').toLowerCase().trim();
         if (!uname || uname.length < 5) { send({ type:'username_taken', reason:'too_short', username: uname || null }); break; }
-        let isTaken = false;
+        let isTaken = market.isReservedUsername(uname);
         // Check against users
         for (const [uid, u] of users) {
           if (uid !== userId && u.username && u.username.toLowerCase() === uname) {
@@ -3472,6 +3483,8 @@ server.on('upgrade', (req, socket) => {
           }
           // Check premium usernames
           if (!taken) taken = isPremiumUsernameTaken(lower, userId);
+          // Редкие юзернеймы с маркетплейса — только покупкой
+          if (!taken && market.isReservedUsername(lower)) taken = true;
           if (taken) { send({ type:'username_taken', username: newUname }); break; }
         }
         u.username = newUname;

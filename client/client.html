@@ -3661,6 +3661,16 @@ html.dark .cz-tabpill{background:#2b3a4a;box-shadow:0 2px 8px rgba(0,0,0,.3),ins
 .cz-case .cz-price img{width:13px;height:13px}
 .cz-ic u{position:absolute;left:4px;bottom:4px;padding:1px 5px;border-radius:6px;background:#ff3b30;color:#fff;font:700 8.5px/1.35 "Roboto",sans-serif;text-decoration:none;letter-spacing:.2px}
 @media (max-width:600px){.cz-cases{grid-template-columns:repeat(2,1fr)}}
+.cz-reels .cz-reel.sm{height:66px;margin-bottom:6px}
+.cz-reel.sm .cz-strip{top:7px;gap:6px}
+.cz-reel.sm .cz-cell{width:52px;height:52px;border-radius:13px}
+.cz-reel.sm .cz-cell .cz-ic{width:46px;height:46px}
+.cz-reel.sm .cz-ic.star b{font-size:10px}
+.cz-reels{margin-bottom:8px}
+.cz-cnt{justify-content:center;margin:2px 0 10px}
+.cz-chip.on{background:var(--tg-blue);color:#fff}
+.cz-multi{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;max-height:210px;overflow:auto;margin-bottom:12px}
+.cz-res-card .cz-multi .cz-ic{width:54px;height:54px;margin:0;border-radius:14px}
 .cz-back{display:inline-flex;align-items:center;gap:4px;border:0;background:none;color:var(--tg-blue);font:500 15px "Roboto",sans-serif;cursor:pointer;padding:6px 0;margin-bottom:6px}
 .cz-reel{position:relative;height:118px;margin:4px -16px 14px;overflow:hidden;
   -webkit-mask-image:linear-gradient(90deg,transparent,#000 18%,#000 82%,transparent);mask-image:linear-gradient(90deg,transparent,#000 18%,#000 82%,transparent)}
@@ -3748,6 +3758,22 @@ html.dark .cz-res-card{background:#1f2c3a}
   .cz-gauge{width:150px;height:150px}
   .cz-slot .cz-ic{width:64px;height:64px}
 }
+
+/* маркетплейс */
+.mk-sub{font-size:13px;color:var(--text2);line-height:1.4;margin:2px 2px 12px}
+.mk-sub b{color:var(--text)}
+.mk-list{display:flex;flex-direction:column;border-radius:16px;overflow:hidden;background:rgba(127,127,127,.07)}
+.mk-row{display:grid;grid-template-columns:1fr auto auto;grid-template-areas:"v p b" "s p b";align-items:center;column-gap:8px;padding:10px 12px;border-bottom:1px solid rgba(127,127,127,.12)}
+.mk-row:last-child{border-bottom:0}
+.mk-val{grid-area:v;font-size:16px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mk-val.num{font-variant-numeric:tabular-nums;letter-spacing:.3px}
+.mk-seller{grid-area:s;font-size:12px;color:var(--text2)}
+.mk-price{grid-area:p;width:96px;height:34px;padding:0 10px;border:0;border-radius:10px;background:rgba(127,127,127,.12);color:var(--text);font:500 14px "Roboto",sans-serif}
+.mk-buy{grid-area:b;display:flex;align-items:center;gap:4px;height:34px;padding:0 12px;border:0;border-radius:11px;background:var(--tg-blue);color:#fff;font:600 14px "Roboto",sans-serif;cursor:pointer;white-space:nowrap;transition:transform .3s var(--spring)}
+.mk-buy img{width:15px;height:15px}
+.mk-buy:active{transform:scale(.93)}
+.mk-buy:disabled{opacity:.5}
+.mk-buy.ghost{background:rgba(127,127,127,.14);color:var(--text)}
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/lottie-web/5.12.2/lottie.min.js"></script>
 </head>
@@ -3778,6 +3804,7 @@ html.dark .cz-res-card{background:#1f2c3a}
         <option value="+555">🌐 +555</option>
         <option value="+888">🌐 +888</option>
         <option value="+998">🇺🇿 +998</option>
+        <option value="+999">🌐 +999</option>
         <option value="+99966">🇹🇲 +99966</option>
       </select>
       <input class="auth-input" type="tel" id="phoneInput" placeholder="Номер телефона" maxlength="7" inputmode="numeric">
@@ -4063,6 +4090,7 @@ html.dark .cz-res-card{background:#1f2c3a}
       <div class="menu-item" onclick="openStars();setTimeout(closeMenu,50)"><span class="mi-icon"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" ><path d="m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1z"/></svg></span>Мои звёзды <span class="menu-stars-chip" style="margin-left:auto;font-size:12px;color:var(--text3)"><img src="https://nztcdn.com/files/6514f1e6-dab4-4d49-806a-3ff22d7793e5.webp" id="menuStarImg"> <span id="menuStarNum">0</span></span></div>
       <div class="menu-item" onclick="openVelosipe();setTimeout(closeMenu,50)"><span class="mi-icon"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" ><circle cx="12" cy="12" r="9"/><path d="M12 7v10M9.5 9.5h4a1.5 1.5 0 0 1 0 3h-3a1.5 1.5 0 0 0 0 3h4"/></svg></span>VELO$IPE</div>
       <div class="menu-item" onclick="openCasino();setTimeout(closeMenu,50)"><span class="mi-icon"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="8" cy="8" r="1.3" fill="currentColor"/><circle cx="16" cy="8" r="1.3" fill="currentColor"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/><circle cx="8" cy="16" r="1.3" fill="currentColor"/><circle cx="16" cy="16" r="1.3" fill="currentColor"/></svg></span>Казино</div>
+      <div class="menu-item" onclick="openMarket();setTimeout(closeMenu,50)"><span class="mi-icon"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9l1.5-5h13L20 9"/><path d="M4 9h16v2a3 3 0 0 1-5.33 1.9A3 3 0 0 1 12 14a3 3 0 0 1-2.67-1.1A3 3 0 0 1 4 11z"/><path d="M5 13.5V20h14v-6.5"/><path d="M10 20v-4h4v4"/></svg></span>Маркет</div>
 
       <div class="menu-div"></div>
       <div class="menu-item" onclick="openProfile();setTimeout(closeMenu,50)"><span class="mi-icon"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" ><circle cx="12" cy="8" r="4"/><path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1"/></svg></span>Мой профиль</div>
@@ -5383,6 +5411,9 @@ function handleWS(msg) {
     case 'casino_state': case 'casino_error': case 'casino_case_result': case 'casino_upgrade_result':
     case 'casino_rocket_start': case 'casino_rocket_end':
       if (window.czHandle) window.czHandle(msg); break;
+
+    case 'market_state': case 'market_error': case 'market_bought': case 'market_sold':
+      if (window.mkHandle) window.mkHandle(msg); break;
 
     case 'velosipe_market': case 'velosipe_trade_ok': case 'velosipe_error':
     case 'velosipe_history': case 'velosipe_tick': case 'velosipe_limit': case 'market_news': case 'nft_listings': case 'gm_done':
@@ -13682,51 +13713,70 @@ function openPhotoViewer(imgId) {
       body.querySelectorAll('.cz-case').forEach(b => b.onclick = () => { CZ.caseId = b.dataset.c; render(); });
       return;
     }
-    const cells = Array.from({ length: 12 }, () => weightedPick(c.items));
-    h += '<button class="cz-back" type="button">‹ Все кейсы</button><div class="cz-reel" id="czReel"><div class="cz-strip" id="czStrip">' + stripHtml(cells, c.price) + '</div></div>' +
-      '<button class="cz-btn" type="button" id="czOpen"' + (st.blocked ? ' disabled' : '') + '>Открыть за ' + STAR() + ' ' + fmt(c.price) + '</button>' +
+    const n = CZ.cnt || 1, G = geo(n);
+    const reels = Array.from({ length:n }, (_, k) => '<div class="cz-reel' + (n > 1 ? ' sm' : '') + '"><div class="cz-strip">' +
+      stripHtml(Array.from({ length: 12 }, () => weightedPick(c.items)), c.price) + '</div></div>').join('');
+    const counts = [1, 2, 3, 5, 10].filter(x => x <= (P().maxOpen || 10));
+    h += '<button class="cz-back" type="button">‹ Все кейсы</button><div class="cz-reels" id="czReels">' + reels + '</div>' +
+      '<div class="cz-chips cz-cnt">' + counts.map(x => '<button type="button" class="cz-chip' + (x === n ? ' on' : '') + '" data-n="' + x + '">×' + x + '</button>').join('') + '</div>' +
+      '<button class="cz-btn" type="button" id="czOpen"' + (st.blocked ? ' disabled' : '') + '>Открыть' + (n > 1 ? ' ' + n + ' шт.' : '') + ' за ' + STAR() + ' ' + fmt(c.price * n) + '</button>' +
       '<div class="cz-h">Содержимое</div><div class="cz-items">' + c.items.slice().sort((a, b) => b.value - a.value).map(it =>
         '<div class="cz-item" style="--rc:' + rc(it.value, c.price) + '">' + icon(it) + '<b>' + esc(label(it)) + '</b>' + pct(it.chance) + '</div>').join('') + '</div>' +
       '<div class="cz-note">Возврат ' + esc(c.rtp) + '%</div>';
     body.innerHTML = h;
     body.querySelector('.cz-back').onclick = () => { if (!CZ.spinning) { CZ.caseId = null; render(); } };
-    const strip = body.querySelector('#czStrip'), reel = body.querySelector('#czReel');
-    requestAnimationFrame(() => { strip.style.transform = 'translateX(' + (reel.clientWidth / 2 - (5 * CELL + 48)) + 'px)'; });
+    body.querySelectorAll('.cz-cnt .cz-chip').forEach(b => b.onclick = () => { if (!CZ.spinning) { CZ.cnt = +b.dataset.n; render(); } });
+    requestAnimationFrame(() => body.querySelectorAll('.cz-reel').forEach(reel =>
+      { reel.firstChild.style.transform = 'translateX(' + (reel.clientWidth / 2 - (5 * G.step + G.half)) + 'px)'; }));
     body.querySelector('#czOpen').onclick = () => {
       if (CZ.spinning) return;
-      if (!isStarsUnlimited && (starBalance || 0) < c.price) { showToast('Казино', 'Недостаточно звёзд', 'logo', '#ff5c5c'); return; }
+      if (!isStarsUnlimited && (starBalance || 0) < c.price * n) { showToast('Казино', 'Недостаточно звёзд', 'logo', '#ff5c5c'); return; }
       CZ.spinning = true;
       body.querySelector('#czOpen').disabled = true;
-      wsSend({ type:'casino_open_case', caseId:c.id });
+      wsSend({ type:'casino_open_case', caseId:c.id, count:n });
     };
   }
+  // размеры клетки: одна лента — крупная, несколько — компактные
+  function geo(n) { return n > 1 ? { step:58, half:26 } : { step:CELL, half:48 }; }
   function spinCase(msg) {
     const c = CZ.st && CZ.st.cases.find(x => x.id === msg.caseId);
-    const strip = document.getElementById('czStrip'), reel = document.getElementById('czReel');
-    const prize = Object.assign({}, msg.prize, msg.gift && msg.gift.isNft ? { nftModel:msg.gift.nftModel, nftGradient:msg.gift.nftGradient } : {});
+    const list = (msg.results || [{ prize:msg.prize, gift:msg.gift }]).map(r =>
+      Object.assign({}, r.prize, r.gift && r.gift.isNft ? { nftModel:r.gift.nftModel, nftGradient:r.gift.nftGradient } : {}));
+    const reels = [...document.querySelectorAll('#czReels .cz-reel')];
     const finish = () => {
       CZ.spinning = false;
       const btn = document.getElementById('czOpen'); if (btn) btn.disabled = false;
-      const good = !c || prize.value >= c.price;
-      showResult(icon(prize), esc(label(prize)), fmt(prize.value) + ' ⭐' + (prize.kind !== 'stars' ? ' · в профиле' : ''), good);
+      const total = list.reduce((a, p) => a + p.value, 0), cost = c ? c.price * list.length : 0;
+      if (list.length === 1) {
+        const prize = list[0];
+        showResult(icon(prize), esc(label(prize)), fmt(prize.value) + ' ⭐' + (prize.kind !== 'stars' ? ' · в профиле' : ''), !c || prize.value >= c.price);
+      } else {
+        const best = list.slice().sort((a, b) => b.value - a.value);
+        showResult('<div class="cz-multi">' + best.map(p => icon(p)).join('') + '</div>', 'Выпало ' + list.length + ' предм.',
+          'Всего на ' + fmt(total) + ' ⭐ · потрачено ' + fmt(cost) + ' ⭐', total >= cost);
+      }
       wsSend({ type:'casino_get' });
     };
-    if (!c || !strip || !reel || !motionOK()) { finish(); return; }
-    const WIN = 50, cells = Array.from({ length: 58 }, () => weightedPick(c.items));
-    cells[WIN] = prize;
-    strip.style.transition = 'none';
-    strip.innerHTML = stripHtml(cells, c.price);
-    mount(strip);
-    const W = reel.clientWidth;
-    strip.style.transform = 'translateX(' + (W / 2 - (3 * CELL + 48)) + 'px)';
-    void strip.offsetWidth;
-    const jitter = (Math.random() - .5) * 70;
-    strip.style.transition = 'transform 6s cubic-bezier(.12,.75,.12,1)';
-    strip.style.transform = 'translateX(' + (W / 2 - (WIN * CELL + 48 + jitter)) + 'px)';
-    let done = false;
-    const end = () => { if (done) return; done = true; strip.children[WIN] && strip.children[WIN].classList.add('win'); setTimeout(finish, 650); };
-    strip.addEventListener('transitionend', end, { once:true });
-    setTimeout(end, 6400);
+    if (!c || reels.length !== list.length || !motionOK()) { finish(); return; }
+    const G = geo(list.length), WIN = 50;
+    let left = reels.length;
+    reels.forEach((reel, k) => {
+      const strip = reel.firstChild, cells = Array.from({ length: 58 }, () => weightedPick(c.items));
+      cells[WIN] = list[k];
+      strip.style.transition = 'none';
+      strip.innerHTML = stripHtml(cells, c.price);
+      mount(strip);
+      const W = reel.clientWidth;
+      strip.style.transform = 'translateX(' + (W / 2 - (3 * G.step + G.half)) + 'px)';
+      void strip.offsetWidth;
+      const jitter = (Math.random() - .5) * G.step * .7, dur = 5.4 + k * .18;
+      strip.style.transition = 'transform ' + dur + 's cubic-bezier(.12,.75,.12,1)';
+      strip.style.transform = 'translateX(' + (W / 2 - (WIN * G.step + G.half + jitter)) + 'px)';
+      let done = false;
+      const end = () => { if (done) return; done = true; strip.children[WIN] && strip.children[WIN].classList.add('win'); if (--left === 0) setTimeout(finish, 650); };
+      strip.addEventListener('transitionend', end, { once:true });
+      setTimeout(end, dur * 1000 + 400);
+    });
   }
   function motionOK() { return !(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches); }
 
@@ -13983,6 +14033,95 @@ function openPhotoViewer(imgId) {
         break;
       }
     }
+  };
+})();
+
+/* ═════════ МАРКЕТПЛЕЙС: красивые номера и редкие юзернеймы ═════════ */
+(function () {
+  const MK = { open:false, tab:'number', st:null, busy:false };
+  const esc = v => mxEsc(v), fmt = n => Math.round(n).toLocaleString('ru-RU');
+  const STAR = () => '<img src="' + STAR_IMG + '" alt="⭐">';
+  function build() {
+    if (document.getElementById('mkOv')) return;
+    const ov = document.createElement('div');
+    ov.className = 'cz-ov'; ov.id = 'mkOv';
+    ov.innerHTML = '<div class="cz-panel"><div class="cz-hdr"><div class="cz-title">Маркет</div><div class="cz-bal" id="mkBal"></div>' +
+      '<button class="cz-x" type="button" aria-label="Закрыть">✕</button></div>' +
+      '<div class="cz-tabs"><span class="cz-tabpill"></span><button class="cz-tab on" data-t="number">Номера</button>' +
+      '<button class="cz-tab" data-t="username">Юзернеймы</button><button class="cz-tab" data-t="mine">Мои</button></div>' +
+      '<div class="cz-body" id="mkBody"></div></div>';
+    document.body.appendChild(ov);
+    ov.addEventListener('click', e => { if (e.target === ov) close(); });
+    ov.querySelector('.cz-x').onclick = close;
+    ov.querySelectorAll('.cz-tab').forEach((b, i) => b.onclick = () => {
+      MK.tab = b.dataset.t;
+      ov.querySelectorAll('.cz-tab').forEach(x => x.classList.toggle('on', x === b));
+      ov.querySelector('.cz-tabpill').style.transform = 'translateX(' + (i * 100) + '%)';
+      render();
+    });
+  }
+  function bal() { const el = document.getElementById('mkBal'); if (el) el.innerHTML = STAR() + (isStarsUnlimited ? '∞' : fmt(starBalance || 0)); }
+  window.openMarket = function () {
+    build(); MK.open = true;
+    document.getElementById('mkOv').classList.add('open');
+    bal(); render(); wsSend({ type:'market_get' });
+  };
+  function close() { MK.open = false; const ov = document.getElementById('mkOv'); if (ov) ov.classList.remove('open'); }
+  const prevStars = window.updateStarsUI;
+  if (typeof prevStars === 'function') window.updateStarsUI = function () { const r = prevStars.apply(this, arguments); if (MK.open) bal(); return r; };
+
+  function render() {
+    const body = document.getElementById('mkBody'); if (!body) return;
+    const st = MK.st;
+    if (!st) { body.innerHTML = '<div class="cz-empty">Загрузка…</div>'; return; }
+    if (MK.tab === 'mine') return renderMine(body);
+    const lots = st.lots.filter(l => l.kind === MK.tab).sort((a, b) => b.price - a.price);
+    body.innerHTML = (MK.tab === 'number'
+        ? '<div class="mk-sub">Номера +888, +999 и +555 нельзя получить при регистрации. Купленный номер станет основным, а войти можно будет и по старому.</div>'
+        : '<div class="mk-sub">Если у вас ещё нет юзернейма, купленный станет основным. Если есть — добавится как дополнительный.</div>') +
+      (lots.length ? '<div class="mk-list">' + lots.map(l =>
+        '<div class="mk-row"><div class="mk-val' + (l.kind === 'number' ? ' num' : '') + '">' + esc(l.value) + '</div>' +
+        '<div class="mk-seller">' + (l.system ? 'Nethgram' : 'продаёт ' + esc(l.seller)) + '</div>' +
+        (l.mine ? '<button class="mk-buy ghost" type="button" data-un="' + esc(l.id) + '">Снять</button>'
+                : '<button class="mk-buy" type="button" data-id="' + esc(l.id) + '" data-v="' + esc(l.value) + '" data-p="' + l.price + '">' + STAR() + fmt(l.price) + '</button>') +
+        '</div>').join('') + '</div>' : '<div class="cz-empty">Сейчас ничего не продаётся</div>');
+    body.querySelectorAll('[data-id]').forEach(b => b.onclick = () => {
+      if (MK.busy) return;
+      if (!isStarsUnlimited && (starBalance || 0) < +b.dataset.p) { showToast('Маркет', 'Недостаточно звёзд', 'logo', '#ff5c5c'); return; }
+      if (!confirm('Купить ' + b.dataset.v + ' за ' + fmt(+b.dataset.p) + ' ⭐?')) return;
+      MK.busy = true; b.disabled = true;
+      wsSend({ type:'market_buy', id:b.dataset.id });
+    });
+    body.querySelectorAll('[data-un]').forEach(b => b.onclick = () => wsSend({ type:'market_unlist', id:b.dataset.un }));
+  }
+  function renderMine(body) {
+    const mine = MK.st.mine || [];
+    body.innerHTML = '<div class="mk-sub">Ваш номер: <b>' + esc(MK.st.phone || '—') + '</b>. Продать можно номера +888/+999/+555 (если останется другой номер для входа) и юзернеймы.</div>' +
+      (mine.length ? '<div class="mk-list">' + mine.map((m, i) =>
+        '<div class="mk-row"><div class="mk-val' + (m.kind === 'number' ? ' num' : '') + '">' + esc(m.value) + '</div>' +
+        '<div class="mk-seller">' + (m.main ? 'основной' : 'дополнительный') + (m.listed ? ' · выставлен за ' + fmt(m.price) + ' ⭐' : '') + '</div>' +
+        (m.listed ? '<button class="mk-buy ghost" type="button" data-un="' + esc(m.listed) + '">Снять</button>'
+                  : '<input class="mk-price" type="number" min="1" placeholder="Цена ⭐" data-i="' + i + '"><button class="mk-buy" type="button" data-sell="' + i + '">Продать</button>') +
+        '</div>').join('') + '</div>' : '<div class="cz-empty">Пока нечего продать</div>');
+    body.querySelectorAll('[data-sell]').forEach(b => b.onclick = () => {
+      const m = mine[+b.dataset.sell], inp = body.querySelector('.mk-price[data-i="' + b.dataset.sell + '"]');
+      const price = Math.floor(+inp.value || 0);
+      if (price < 1) { inp.focus(); return; }
+      if (m.main && m.kind === 'username' && !confirm('Это ваш основной юзернейм. После продажи его место займёт дополнительный (если есть). Выставить?')) return;
+      wsSend({ type:'market_list', kind:m.kind, value:m.raw, price });
+    });
+    body.querySelectorAll('[data-un]').forEach(b => b.onclick = () => wsSend({ type:'market_unlist', id:b.dataset.un }));
+  }
+
+  window.mkHandle = function (msg) {
+    if (msg.type === 'market_state') { MK.st = msg; MK.busy = false; if (MK.open) render(); return; }
+    MK.busy = false;
+    if (msg.type === 'market_error') { showToast('Маркет', msg.text || 'Ошибка', 'logo', '#ff5c5c'); if (MK.open) render(); }
+    else if (msg.type === 'market_bought') {
+      showToast('Маркет', msg.text, 'logo');
+      if (window.tgConfetti && MK.open && /теперь ваш|юзернейм/.test(msg.text)) window.tgConfetti(innerWidth / 2, innerHeight / 3);
+    }
+    else if (msg.type === 'market_sold') { showToast('Маркет', msg.text, 'logo'); if (MK.open) wsSend({ type:'market_get' }); }
   };
 })();
 </script>

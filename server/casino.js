@@ -19,6 +19,8 @@ const UP_EDGE       = 0.92;   // апгрейд: шанс = 92% от честн�
 const UP_MAX_CHANCE = 0.80;
 const UP_MIN_CHANCE = 0.01;
 const UP_MIN_STARS  = 10, MAX_STAKE = 5000000;
+const BANNED        = new Set(['durov_cap']); // нельзя ставить, выиграть и получить в казино
+const MAX_OPEN      = 10;     // сколько кейсов можно открыть за раз
 const SOLD_MULT     = 300;    // подарок распродан в магазине — в казино он стоит в 300 раз дороже
 const FEED_SIZE     = 15;
 
@@ -66,9 +68,9 @@ const CASE_DEFS = [
     { kind:'stars', amount:1000 }, { kind:'stars', amount:3000 }, { kind:'stars', amount:10000 },
     { kind:'gift', giftId:'facepalm' }, { kind:'gift', giftId:'spy_agaric' }, { kind:'gift', giftId:'astral_shard' }, { kind:'gift', giftId:'signet_ring' },
     { kind:'nft', giftId:'spy_agaric' }, { kind:'nft', giftId:'astral_shard' } ] },
-  { id:'durov', name:'Дуров', price:8000, color:'#1c1c1e', items:[
+  { id:'oligarch', name:'Олигарх', price:8000, color:'#1c1c1e', items:[
     { kind:'stars', amount:2000 }, { kind:'stars', amount:5000 }, { kind:'stars', amount:20000 },
-    { kind:'gift', giftId:'durov_cap' }, { kind:'gift', giftId:'hat' }, { kind:'gift', giftId:'peach' }, { kind:'gift', giftId:'signet_ring' }, { kind:'gift', giftId:'plush_pepe' },
+    { kind:'gift', giftId:'hat' }, { kind:'gift', giftId:'peach' }, { kind:'gift', giftId:'signet_ring' }, { kind:'gift', giftId:'plush_pepe' },
     { kind:'nft', giftId:'plush_pepe' }, { kind:'nft', giftId:'rolex_watch' } ] },
 ];
 
@@ -78,7 +80,8 @@ const rnd = () => crypto.randomBytes(6).readUIntBE(0, 6) / 2 ** 48;
 module.exports = function createCasino(d) {
   const { users, userGifts, GIFT_DEFS, NFT_MODELS_BY_GIFT, NFT_GRADIENTS, loans, giftStock } = d;
   const defOf = id => GIFT_DEFS.find(x => x.id === id);
-  const playable = def => def && !def.hidden && !def.adminOnly;
+  const playable = def => def && !def.hidden && !def.adminOnly && !BANNED.has(def.id);   // можно выиграть
+  const stakeable = def => def && !BANNED.has(def.id) && def.price > 0;                    // можно поставить (любой, кроме Durov Cap)
   // распродан = лимитированный подарок, которого больше нет в магазине
   const soldOut = def => !!(def && def.limited && giftStock && !(giftStock.get(def.id) > 0));
   const baseValue = def => def.price * (soldOut(def) ? SOLD_MULT : 1);
@@ -86,7 +89,7 @@ module.exports = function createCasino(d) {
   const prizeValue = p => p.kind === 'stars' ? p.amount : giftValue(p.giftId, p.kind === 'nft');
   const itemValue = g => {
     const def = defOf(g.giftId);
-    if (!playable(def)) return 0;
+    if (!stakeable(def)) return 0;
     return Math.round(baseValue(def) * (g.isNft ? NFT_MULT : 1));
   };
   const prizeView = p => {
@@ -158,8 +161,7 @@ module.exports = function createCasino(d) {
     const i = list.findIndex(g => String(g.ts) === String(giftTs));
     if (i === -1) return { err:'Подарок не найден' };
     const g = list[i], value = itemValue(g);
-    if (!value) return { err:'Этот подарок нельзя поставить' };
-    if (value > MAX_STAKE) return { err:'Слишком дорогой подарок для ставки' };
+    if (!value) return { err:g.giftId === 'durov_cap' ? 'Durov Cap нельзя ставить в казино' : 'Этот подарок нельзя поставить' };
     list.splice(i, 1);
     d.unwearIfWorn(uid, g.ts);
     return { gift:g, value };
@@ -172,8 +174,8 @@ module.exports = function createCasino(d) {
   const prizeLabel = p => p.kind === 'stars' ? p.amount.toLocaleString('ru-RU') + ' ⭐' : (p.kind === 'nft' ? 'NFT ' : '') + ((defOf(p.giftId) || {}).name || p.giftId);
 
   function stateView(uid) {
-    const mine = (userGifts.get(uid) || []).map(g => ({ g, value:itemValue(g) })).filter(x => x.value > 0 && x.value <= MAX_STAKE)
-      .sort((a, b) => b.value - a.value).slice(0, 120)
+    const mine = (userGifts.get(uid) || []).map(g => ({ g, value:itemValue(g) })).filter(x => x.value > 0)
+      .sort((a, b) => b.value - a.value).slice(0, 200)
       .map(({ g, value }) => ({ ts:g.ts, giftId:g.giftId, giftName:g.giftName, isNft:!!g.isNft, nftModel:g.nftModel || null,
                                nftGradient:g.nftGradient || null, nftTag:g.nftTag || null, value, sold:soldOut(defOf(g.giftId)) || undefined }));
     const targets = [];
@@ -190,7 +192,7 @@ module.exports = function createCasino(d) {
                               items:c.items.map((p, i) => ({ ...prizeView(p), chance:c.probs[i] })) })),
       targets, mine, feed, crashes:myCrashes.get(uid) || [],
       params:{ upEdge:UP_EDGE, upMax:UP_MAX_CHANCE, upMin:UP_MIN_CHANCE, upMinStars:UP_MIN_STARS, maxStake:MAX_STAKE,
-               rocketK:ROCKET_K, rocketMin:ROCKET_MIN, rocketMaxBet:ROCKET_MAX_BET, rocketMax:ROCKET_MAX, nftMult:NFT_MULT },
+               rocketK:ROCKET_K, rocketMin:ROCKET_MIN, rocketMaxBet:ROCKET_MAX_BET, rocketMax:ROCKET_MAX, nftMult:NFT_MULT, maxOpen:MAX_OPEN },
       rocket: r && !r.done ? { id:r.id, start:r.start, bet:r.value, auto:r.auto, item:r.gift ? itemLabel(r.gift) : null } : null,
       blocked:blocked(uid),
     };
@@ -266,12 +268,12 @@ module.exports = function createCasino(d) {
     if (msg.from && msg.from.kind === 'item') {
       const g = (userGifts.get(uid) || []).find(x => String(x.ts) === String(msg.from.giftTs));
       vin = g ? itemValue(g) : 0;
-      if (!vin) return send({ type:'casino_error', text:'Подарок нельзя поставить' });
+      if (!vin) return send({ type:'casino_error', text:g && g.giftId === 'durov_cap' ? 'Durov Cap нельзя ставить в казино' : 'Подарок нельзя поставить' });
     } else {
       vin = Math.floor(Number(msg.from && msg.from.amount));
       if (!(vin >= UP_MIN_STARS)) return send({ type:'casino_error', text:'Минимум ' + UP_MIN_STARS + ' ⭐' });
+      if (vin > MAX_STAKE) return send({ type:'casino_error', text:'Слишком большая ставка' });
     }
-    if (vin > MAX_STAKE) return send({ type:'casino_error', text:'Слишком большая ставка' });
     if (vt <= vin * 1.05) return send({ type:'casino_error', text:'Выберите цель дороже ставки' });
     const chance = Math.min(UP_MAX_CHANCE, UP_EDGE * vin / vt);
     if (chance < UP_MIN_CHANCE) return send({ type:'casino_error', text:'Шанс меньше 1% — выберите цель дешевле' });
@@ -293,14 +295,19 @@ module.exports = function createCasino(d) {
   function openCase(uid, msg, send) {
     const c = cases().find(x => x.id === msg.caseId);
     if (!c) return send({ type:'casino_error', text:'Кейс не найден' });
-    if (!d.trySpendStars(uid, c.price, 'casino')) return send({ type:'casino_error', text:'Недостаточно звёзд' });
-    let x = rnd(), idx = 0;
-    while (idx < c.probs.length - 1 && x >= c.probs[idx]) { x -= c.probs[idx]; idx++; }
-    const p = c.items[idx];
-    const gift = grant(uid, p);
-    if (prizeValue(p) >= c.price * 3) addFeed(uid, prizeLabel(p) + ' · «' + c.name + '»');
+    const n = Math.max(1, Math.min(MAX_OPEN, Math.floor(Number(msg.count) || 1)));
+    if (!d.trySpendStars(uid, c.price * n, 'casino')) return send({ type:'casino_error', text:'Недостаточно звёзд: нужно ' + (c.price * n).toLocaleString('ru-RU') + ' ⭐' });
+    const results = [];
+    for (let k = 0; k < n; k++) {
+      let x = rnd(), idx = 0;
+      while (idx < c.probs.length - 1 && x >= c.probs[idx]) { x -= c.probs[idx]; idx++; }
+      const p = c.items[idx];
+      const gift = grant(uid, p);
+      if (prizeValue(p) >= c.price * 3) addFeed(uid, prizeLabel(p) + ' · «' + c.name + '»');
+      results.push({ index:idx, prize:prizeView(p), gift });
+    }
     d.scheduleSave();
-    send({ type:'casino_case_result', caseId:c.id, index:idx, prize:prizeView(p), gift });
+    send({ type:'casino_case_result', caseId:c.id, count:n, results, prize:results[0].prize, gift:results[0].gift });
     syncAll(uid);
   }
 
