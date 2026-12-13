@@ -3644,16 +3644,23 @@ html.dark .cz-tabpill{background:#2b3a4a;box-shadow:0 2px 8px rgba(0,0,0,.3),ins
 .cz-feed b{color:var(--text);font-weight:600}
 
 /* кейсы */
-.cz-cases{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
-.cz-case{position:relative;display:flex;flex-direction:column;align-items:center;gap:8px;padding:16px 10px 12px;border:0;border-radius:22px;cursor:pointer;color:#fff;
-  background:radial-gradient(120% 90% at 50% 0%,rgba(255,255,255,.35),transparent 60%),var(--cc);box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 10px 24px -8px var(--cc);
-  transition:transform .4s var(--spring)}
-.cz-case:hover{transform:translateY(-3px)}
-.cz-case:active{transform:scale(.95)}
-.cz-case .cz-ic{width:84px;height:84px;background:rgba(255,255,255,.2);box-shadow:inset 0 1px 0 rgba(255,255,255,.5)}
-.cz-case h4{font-size:16px;font-weight:700}
-.cz-case .cz-price{display:flex;align-items:center;gap:4px;padding:4px 12px;border-radius:12px;background:rgba(0,0,0,.22);font-weight:600;font-size:14px}
-.cz-case .cz-price img{width:15px;height:15px}
+.cz-cases{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.cz-case{position:relative;display:flex;flex-direction:column;align-items:stretch;gap:0;padding:0;border:0;border-radius:18px;cursor:pointer;color:var(--text);text-align:left;
+  background:rgba(127,127,127,.08);overflow:hidden;transition:transform .35s var(--spring),background .2s}
+.cz-case:hover{background:rgba(127,127,127,.13)}
+.cz-case:active{transform:scale(.96)}
+.cz-case .cz-art{position:relative;height:104px;display:flex;align-items:center;justify-content:center;
+  background:linear-gradient(180deg,color-mix(in srgb,var(--cc) 22%,transparent),color-mix(in srgb,var(--cc) 6%,transparent))}
+.cz-case .cz-art .cz-ic{position:absolute;width:62px;height:62px;background:none}
+.cz-case .cz-art .cz-ic:nth-child(1){z-index:2;width:74px;height:74px}
+.cz-case .cz-art .cz-ic:nth-child(2){transform:translateX(-38px) rotate(-12deg) scale(.82);opacity:.75}
+.cz-case .cz-art .cz-ic:nth-child(3){transform:translateX(38px) rotate(12deg) scale(.82);opacity:.75}
+.cz-case .cz-meta{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:9px 11px 10px}
+.cz-case h4{font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cz-case .cz-price{display:flex;align-items:center;gap:3px;font-weight:600;font-size:13px;color:var(--text2);flex:none}
+.cz-case .cz-price img{width:13px;height:13px}
+.cz-ic u{position:absolute;left:4px;bottom:4px;padding:1px 5px;border-radius:6px;background:#ff3b30;color:#fff;font:700 8.5px/1.35 "Roboto",sans-serif;text-decoration:none;letter-spacing:.2px}
+@media (max-width:600px){.cz-cases{grid-template-columns:repeat(2,1fr)}}
 .cz-back{display:inline-flex;align-items:center;gap:4px;border:0;background:none;color:var(--tg-blue);font:500 15px "Roboto",sans-serif;cursor:pointer;padding:6px 0;margin-bottom:6px}
 .cz-reel{position:relative;height:118px;margin:4px -16px 14px;overflow:hidden;
   -webkit-mask-image:linear-gradient(90deg,transparent,#000 18%,#000 82%,transparent);mask-image:linear-gradient(90deg,transparent,#000 18%,#000 82%,transparent)}
@@ -13565,7 +13572,7 @@ function openPhotoViewer(imgId) {
     const nft = it.kind === 'nft' || it.isNft;
     const bg = nft ? (GRAD_OK.test(it.nftGradient || '') ? it.nftGradient : NFT_BG) : '';
     return '<div class="cz-ic ' + (cls || '') + '"' + (bg ? ' style="background:' + bg + '"' : '') + '><div class="cz-still" data-cz-model="' +
-      esc(it.nftModel || it.giftId) + '"></div>' + (nft ? '<i>NFT</i>' : '') + '</div>';
+      esc(it.nftModel || it.giftId) + '"></div>' + (nft ? '<i>NFT</i>' : '') + (it.sold ? '<u>SOLD OUT</u>' : '') + '</div>';
   }
   function mount(root) {
     root.querySelectorAll('.cz-still[data-cz-model]').forEach(el => {
@@ -13589,7 +13596,7 @@ function openPhotoViewer(imgId) {
     if (document.getElementById('czOv')) return;
     const ov = document.createElement('div');
     ov.className = 'cz-ov'; ov.id = 'czOv';
-    ov.innerHTML = '<div class="cz-panel"><div class="cz-hdr"><div class="cz-title">🎰 Казино</div><div class="cz-bal" id="czBal"></div>' +
+    ov.innerHTML = '<div class="cz-panel"><div class="cz-hdr"><div class="cz-title">Казино</div><div class="cz-bal" id="czBal"></div>' +
       '<button class="cz-x" type="button" aria-label="Закрыть">✕</button></div>' +
       '<div class="cz-tabs"><span class="cz-tabpill"></span><button class="cz-tab on" data-t="cases">Кейсы</button>' +
       '<button class="cz-tab" data-t="rocket">Ракета</button><button class="cz-tab" data-t="upgrade">Апгрейд</button></div>' +
@@ -13644,7 +13651,7 @@ function openPhotoViewer(imgId) {
     const panel = document.querySelector('#czOv .cz-panel'); if (!panel) return;
     const r = document.createElement('div');
     r.className = 'cz-res';
-    r.innerHTML = '<div class="cz-res-card">' + ic + '<h3>' + title + '</h3><p>' + text + '</p><button class="cz-btn" type="button">' + (good ? 'Отлично' : 'Понятно') + '</button></div>';
+    r.innerHTML = '<div class="cz-res-card">' + ic + '<h3>' + title + '</h3><p>' + text + '</p><button class="cz-btn" type="button">' + 'Ок' + '</button></div>';
     panel.appendChild(r);
     mount(r);
     const close = () => { r.style.animation = 'tgFadeOut .18s ease forwards'; setTimeout(() => r.remove(), 180); };
@@ -13665,20 +13672,22 @@ function openPhotoViewer(imgId) {
     const c = st.cases.find(x => x.id === CZ.caseId);
     if (!c) {
       h += '<div class="cz-cases">' + st.cases.map(cs => {
-        const top = cs.items.reduce((a, b) => b.value > a.value ? b : a);
-        return '<button class="cz-case" type="button" data-c="' + esc(cs.id) + '" style="--cc:' + colorOk(cs.color) + '">' + icon(top) +
-          '<h4>' + esc(cs.name) + '</h4><div class="cz-price">' + STAR() + fmt(cs.price) + '</div></button>';
-      }).join('') + '</div><div class="cz-note">Внутри — звёзды, подарки и NFT. Шансы видны в каждом кейсе.</div>';
+        // три самых дорогих подарка — веером, звёзды только если подарков нет
+        const g = cs.items.filter(x => x.kind !== 'stars').sort((a, b) => b.value - a.value);
+        const art = (g.length ? g : cs.items.slice().sort((a, b) => b.value - a.value)).slice(0, 3);
+        return '<button class="cz-case" type="button" data-c="' + esc(cs.id) + '" style="--cc:' + colorOk(cs.color) + '"><div class="cz-art">' +
+          art.map(x => icon(Object.assign({}, x, { sold:false }))).join('') + '</div><div class="cz-meta"><h4>' + esc(cs.name) + '</h4><div class="cz-price">' + STAR() + fmt(cs.price) + '</div></div></button>';
+      }).join('') + '</div>';
       body.innerHTML = h;
       body.querySelectorAll('.cz-case').forEach(b => b.onclick = () => { CZ.caseId = b.dataset.c; render(); });
       return;
     }
     const cells = Array.from({ length: 12 }, () => weightedPick(c.items));
     h += '<button class="cz-back" type="button">‹ Все кейсы</button><div class="cz-reel" id="czReel"><div class="cz-strip" id="czStrip">' + stripHtml(cells, c.price) + '</div></div>' +
-      '<button class="cz-btn" type="button" id="czOpen"' + (st.blocked ? ' disabled' : '') + '>Открыть «' + esc(c.name) + '» за ' + STAR() + ' ' + fmt(c.price) + '</button>' +
+      '<button class="cz-btn" type="button" id="czOpen"' + (st.blocked ? ' disabled' : '') + '>Открыть за ' + STAR() + ' ' + fmt(c.price) + '</button>' +
       '<div class="cz-h">Содержимое</div><div class="cz-items">' + c.items.slice().sort((a, b) => b.value - a.value).map(it =>
         '<div class="cz-item" style="--rc:' + rc(it.value, c.price) + '">' + icon(it) + '<b>' + esc(label(it)) + '</b>' + pct(it.chance) + '</div>').join('') + '</div>' +
-      '<div class="cz-note">В среднем кейс возвращает ' + esc(c.rtp) + '% своей цены.</div>';
+      '<div class="cz-note">Возврат ' + esc(c.rtp) + '%</div>';
     body.innerHTML = h;
     body.querySelector('.cz-back').onclick = () => { if (!CZ.spinning) { CZ.caseId = null; render(); } };
     const strip = body.querySelector('#czStrip'), reel = body.querySelector('#czReel');
@@ -13699,8 +13708,7 @@ function openPhotoViewer(imgId) {
       CZ.spinning = false;
       const btn = document.getElementById('czOpen'); if (btn) btn.disabled = false;
       const good = !c || prize.value >= c.price;
-      showResult(icon(prize), good ? 'Выигрыш!' : 'Ваш приз', esc(label(prize)) + ' · ценность ' + fmt(prize.value) + ' ⭐' +
-        (prize.kind !== 'stars' ? '<br>Подарок уже в вашем профиле' : ''), good);
+      showResult(icon(prize), esc(label(prize)), fmt(prize.value) + ' ⭐' + (prize.kind !== 'stars' ? ' · в профиле' : ''), good);
       wsSend({ type:'casino_get' });
     };
     if (!c || !strip || !reel || !motionOK()) { finish(); return; }
@@ -13758,12 +13766,11 @@ function openPhotoViewer(imgId) {
     const st = CZ.st, R = CZ.rocket;
     const hist = (st.crashes || []).concat().slice(0, 12);
     let h = blockedHtml() + (hist.length ? '<div class="cz-hist">' + hist.map(x => '<span class="' + (x >= 2 ? 'hi' : 'lo') + '">×' + Number(x).toFixed(2) + '</span>').join('') + '</div>' : '') +
-      '<div class="cz-stage" id="czStage"><canvas id="czCv"></canvas><div class="cz-rocket" id="czRk">🚀</div><div class="cz-mult" id="czMult">×1.00<small>Сделайте ставку и заберите выигрыш до взрыва</small></div></div>';
+      '<div class="cz-stage" id="czStage"><canvas id="czCv"></canvas><div class="cz-rocket" id="czRk">🚀</div><div class="cz-mult" id="czMult">×1.00<small>Заберите до взрыва</small></div></div>';
     if (!R) {
       h += stakeControls('rk', CZ.stake, CZ.amt, CZ.rkItem) +
-        '<div class="cz-row"><input class="cz-in" id="czAuto" type="number" step="0.1" min="1.01" placeholder="Автовывод на множителе, например 2" value="' + esc(CZ.auto) + '"></div>' +
-        '<button class="cz-btn" type="button" id="czGo"' + (st.blocked ? ' disabled' : '') + '>🚀 Запустить</button>' +
-        '<div class="cz-note">Множитель растёт, пока ракета летит. Заберите выигрыш до взрыва — иначе ставка сгорит. Ставка подарком: при выигрыше подарок возвращается, а сверху — звёзды.</div>';
+        '<div class="cz-row"><input class="cz-in" id="czAuto" type="number" step="0.1" min="1.01" placeholder="Автовывод, ×" value="' + esc(CZ.auto) + '"></div>' +
+        '<button class="cz-btn" type="button" id="czGo"' + (st.blocked ? ' disabled' : '') + '>Поставить</button>';
     } else {
       h += R.finished ? '<button class="cz-btn" type="button" id="czNew">Новая ставка</button>' : '<button class="cz-btn go" type="button" id="czCash">Забрать</button>';
     }
@@ -13881,8 +13888,7 @@ function openPhotoViewer(imgId) {
       '<div class="cz-needle" id="czNeedle" style="transform:rotate(' + (CZ.upRot % 360) + 'deg)"></div><div class="cz-gc"><b id="czPct">0%</b><small id="czX">шанс</small></div></div>' +
       '<div class="cz-slot" id="czSlotOut"></div></div>' +
       '<button class="cz-btn" type="button" id="czUp" disabled>Выберите цель</button>' +
-      '<div class="cz-h">Цель</div><div class="cz-targets" id="czTargets"></div>' +
-      '<div class="cz-note">Шанс зависит от того, во сколько раз цель дороже ставки. При неудаче ставка сгорает. NFT получает случайную модель и фон.</div>';
+      '<div class="cz-h">Цель</div><div class="cz-targets" id="czTargets"></div>';
     wireStake(body, 'up', k => k === 'amt' ? CZ.upAmt : null, (k, v) => { if (k === 'from') CZ.upFrom = v; else if (k === 'amt') CZ.upAmt = v; else CZ.upItem = v; }, updateUp);
     body.querySelector('#czUp').onclick = doUpgrade;
     updateUp();
@@ -13926,8 +13932,8 @@ function openPhotoViewer(imgId) {
       CZ.spinning = false;
       if (gauge) gauge.classList.add(msg.win ? 'win' : 'lose');
       if (CZ.upFrom === 'item') CZ.upItem = null;
-      if (msg.win) showResult(icon(prize), 'Апгрейд удался!', esc(label(prize)) + ' уже в вашем профиле', true);
-      else showResult('<div class="cz-ic" style="font-size:54px">💔</div>', 'Не повезло', 'Шанс был ' + pct(msg.chance) + '. Ставка сгорела.', false);
+      if (msg.win) showResult(icon(prize), esc(label(prize)), fmt(prize.value) + ' ⭐ · в профиле', true);
+      else showResult(icon(prize), 'Мимо', 'Шанс был ' + pct(msg.chance), false);
       wsSend({ type:'casino_get' });
     };
     if (!needle || !motionOK()) { finish(); return; }
@@ -13971,8 +13977,8 @@ function openPhotoViewer(imgId) {
         if (!R || R.id !== msg.id) R = CZ.rocket = { id:msg.id, start:Date.now() + CZ.offset, bet:0, item:msg.item };
         R.end = msg; R.cashMult = msg.mult;
         const cash = document.getElementById('czCash'); if (cash) cash.disabled = false;
-        if (msg.win && cash) cash.textContent = '✅ Забрали ×' + msg.mult.toFixed(2) + ' · +' + fmt(msg.payout) + ' ⭐';
-        if (!CZ.open && msg.win) showToast('Казино', '🚀 Забрали ×' + msg.mult.toFixed(2) + ' · +' + fmt(msg.payout) + ' ⭐', 'logo');
+        if (msg.win && cash) cash.textContent = 'Забрали ×' + msg.mult.toFixed(2) + ' · +' + fmt(msg.payout) + ' ⭐';
+        if (!CZ.open && msg.win) showToast('Казино', 'Забрали ×' + msg.mult.toFixed(2) + ' · +' + fmt(msg.payout) + ' ⭐', 'logo');
         startLoop();
         break;
       }

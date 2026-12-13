@@ -1741,7 +1741,7 @@ function unwearIfWorn(uid, ts) {
 }
 // ── Казино: кейсы, ракета, апгрейд (server/casino.js) ──
 const casino = require('./casino')({
-  users, userGifts, GIFT_DEFS, NFT_MODELS_BY_GIFT, NFT_GRADIENTS, loans,
+  users, userGifts, giftStock, GIFT_DEFS, NFT_MODELS_BY_GIFT, NFT_GRADIENTS, loans,
   starsOf, trySpendStars, addStarsTo, nextFreeNftNumber, pushGiftUnique, unwearIfWorn,
   scheduleSave: () => scheduleSave(), starsSyncMsg, econFor, safeSend: (ws, o) => safeSend(ws, o),
 });
