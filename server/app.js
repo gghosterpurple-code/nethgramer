@@ -220,6 +220,12 @@ const NFT_MODELS_BY_GIFT = {
     {id:'panda_puff',name:'Panda Puff'},{id:'sunrise',name:'Sunrise'},{id:'sweet_cane',name:'Sweet Cane'},
     {id:'yule_hat',name:'Yule Hat'},
   ],
+  light_sword: [
+    {id:'bifrost',name:'Bifrost'},{id:'clown_wars',name:'Clown Wars'},{id:'crystal_queen',name:'Crystal Queen'},
+    {id:'darksaber',name:'Darksaber'},{id:'dedushkin_huy',name:'Dedushkin Huy'},{id:'electric_force',name:'Electric Force'},
+    {id:'enforcer',name:'Enforcer'},{id:'lava_forge',name:'Lava Forge'},{id:'love_samurai',name:'Love Samurai'},
+    {id:'master_yoda',name:'Master Yoda'},
+  ],
 };
 
 const NFT_GRADIENTS = [
@@ -245,7 +251,7 @@ const NFT_GRADIENTS = [
   {name:'Royal',      css:'linear-gradient(135deg,#2f0743,#41295a,#c9a227)'},
 ];
 
-const NFT_UPGRADEABLE = new Set(['scared_cat','wine','plush_pepe','astral_shard','candy_cane','spy_agaric','rolex_watch','cigarette','duck','cake','peach','santa_hat']);
+const NFT_UPGRADEABLE = new Set(['scared_cat','wine','plush_pepe','astral_shard','candy_cane','spy_agaric','rolex_watch','cigarette','duck','cake','peach','santa_hat','light_sword']);
 
 // ── VELO$IPE ECONOMY ──────────────────────────────────────────────
 // Игровая валюта внутри Nethgram. Не настоящая криптовалюта.
@@ -350,6 +356,8 @@ const MAX_POS_STARS = 500000;      // максимум вложений в од�
 const MAX_POS_VLP   = 100;         // максимум вложений в один актив, в $VLP
 const LIQ_LEVEL = 0.1;             // ликвидация, когда от вложенного осталось 10%            // каждая сделка двигает курс на 1%
 const giftMarket  = new Map();     // giftId -> {rate, prevRate, series, stock, ev, trend}
+const stickerStore = new Map();   // пользовательские стикеры: id -> {id, owner, mime, data, emoji, ts} (server/stickers.js)
+const stickerPacks = new Map();   // uid -> [id] — «Мои стикеры»
 const gbStore = {};   // бот Gifts: known — известные подарки, muted, daily (server/giftsbot.js)
 const marketStore = { listings:[], sold:[] }; // маркетплейс номеров и юзернеймов (server/market.js)
 const nftListings = [];            // [{id, sellerId, sellerName, price, ts, nft}]
@@ -1364,6 +1372,8 @@ function saveNow() {
       giveaways: giveawaysObj,
       dailyRewards: Object.fromEntries(dailyRewards),
       giftBuysToday: Object.fromEntries(giftBuysToday),
+      stickers: Object.fromEntries(stickerStore),
+      stickerPacks: Object.fromEntries(stickerPacks),
       giftLimitCfg,
       giftRestock,
       globalSoldOut,
@@ -1512,6 +1522,8 @@ function loadState() {
     for (const [uid, bal] of Object.entries(data.userStars||{})) userStars.set(uid, Number(bal));
     for (const [uid, ts] of Object.entries(data.dailyRewards||{})) dailyRewards.set(uid, Number(ts));
     for (const [uid, r] of Object.entries(data.giftBuysToday||{})) if (r && r.n) giftBuysToday.set(uid, r);
+    for (const [id, st] of Object.entries(data.stickers||{})) if (st && st.data) stickerStore.set(id, st);
+    for (const [uid, ids] of Object.entries(data.stickerPacks||{})) if (Array.isArray(ids)) stickerPacks.set(uid, ids);
     if (data.giftLimitCfg) Object.assign(giftLimitCfg, { off:!!data.giftLimitCfg.off, max:Number(data.giftLimitCfg.max) || GIFT_DAY_LIMIT,
       users:Array.isArray(data.giftLimitCfg.users) ? data.giftLimitCfg.users : [] });
     for (const [uid, uns] of Object.entries(data.premiumUsernames||{})) premiumUsernames.set(uid, uns);
@@ -1539,6 +1551,13 @@ function cleanFwd(f) {
   const name = cleanText(String(f.name || '').trim(), 64);
   if (!name) return null;
   return { name, id: f.id ? String(f.id).replace(/[^\w-]/g, '').slice(0, 64) : null };
+}
+/** Ответ на сообщение: { id, name, text } — короткая цитата оригинала */
+function cleanReply(r) {
+  if (!r || typeof r !== 'object') return null;
+  const id = String(r.id || '').replace(/[^\w-]/g, '').slice(0, 64);
+  if (!id) return null;
+  return { id, name: cleanText(String(r.name || '').trim(), 64), text: cleanText(String(r.text || '').replace(/\s+/g, ' ').trim(), 140) };
 }
 function isJsonObjectText(t) {
   try { const d = JSON.parse(t); return !!d && typeof d === 'object'; } catch (e) { return false; }
@@ -1858,6 +1877,7 @@ const BOTS = {
   }
 };
 
+const stickers = require('./stickers')({ users, store:stickerStore, packs:stickerPacks, scheduleSave: () => scheduleSave() });
 const giftsBot = require('./giftsbot')({ users, GIFT_DEFS, giftStock, userGifts, store:gbStore,
   globalSoldOut: () => globalSoldOut, noDailyLimit: uid => giftLimitOff(uid), trySpendStars, starsSyncMsg, pushGiftUnique, botReply, pushBotMsg, chatKey, pushNotify,
   scheduleSave: () => scheduleSave(), safeSend: (ws, o) => safeSend(ws, o), broadcastAll: (ex, o) => broadcastAll(ex, o) });
@@ -2717,6 +2737,7 @@ const server = http.createServer((req, res) => {
     serveClientHtml();
     return;
   }
+  if (reqPath.startsWith('/ustickers/') && stickers.serve(reqPath, res)) return;
   if (reqPath.startsWith('/gifts/')) {
     rQJkdWSseE2mBwikUnnQ1gw5QpfGY2pyBh(path.join(STATIC_DIR, 'gifts'), path.basename(reqPath), (err, data) => {
       if (err) { res.writeHead(404); res.end('Not found'); return; }
@@ -2863,6 +2884,7 @@ server.on('upgrade', (req, socket) => {
     if (casino.handle(userId, msg, send)) return;
     if (market.handle(userId, msg, send)) return;
     if (giftsBot.handle(userId, msg)) return;
+    if (stickers.handle(userId, msg, send)) return;
     if (!userId && ['create_channel','update_name','set_username','check_username'].includes(msg.type)) {
       send({ type:'session_lost' });
       return;
@@ -3448,6 +3470,8 @@ server.on('upgrade', (req, socket) => {
         };
         const chFwd = cleanFwd(msg.fwd);
         if (chFwd) newMsg.fwd = chFwd;
+        const chReply = cleanReply(msg.replyTo);
+        if (chReply) newMsg.replyTo = chReply;
         const key = 'ch_' + msg.channelId;
         if (!messages.has(key)) messages.set(key, []);
         messages.get(key).push(newMsg);
@@ -3608,6 +3632,8 @@ server.on('upgrade', (req, socket) => {
         const newMsg = { id:messageId, from:userId, text:msg.text, time:now, ts:msgTs };
         const fwdInfo = cleanFwd(msg.fwd);
         if (fwdInfo) newMsg.fwd = fwdInfo;
+        const replyInfo = cleanReply(msg.replyTo);
+        if (replyInfo) newMsg.replyTo = replyInfo;
 
         if (msg.isGift) {
           // Цену, название и наличие определяет сервер; звёзды списываются до доставки

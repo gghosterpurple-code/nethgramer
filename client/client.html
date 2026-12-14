@@ -3814,6 +3814,54 @@ img.ae-emoji{display:inline-block;width:1.25em;height:1.25em;margin:0 .05em;vert
 .gsort-sw{width:26px;height:26px;border-radius:50%;border:2px solid rgba(255,255,255,.9);box-shadow:0 0 0 1px rgba(128,128,128,.35);cursor:pointer;padding:0;transition:transform .2s}
 .gsort-sw:hover{transform:scale(1.12)}
 .gsort-sw.on{box-shadow:0 0 0 2px #3390ec;transform:scale(1.12)}
+
+/* ответы */
+.rp-quote{display:flex;flex-direction:column;min-width:0;max-width:100%;margin:2px 0 5px;padding:3px 8px 3px 9px;border-left:3px solid var(--tg-blue,#3390ec);border-radius:5px;background:rgba(51,144,236,.1);font-size:13.5px;line-height:1.3;cursor:pointer;transition:background .15s}
+.rp-quote:hover{background:rgba(51,144,236,.18)}
+.rp-quote b{color:var(--tg-blue,#3390ec);font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rp-quote span{color:inherit;opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.msg-row.out .rp-quote{border-left-color:#4fae4e;background:rgba(79,174,78,.13)}
+.msg-row.out .rp-quote b{color:#3a9a39}
+.sticker-bubble .rp-quote,.photo-bubble .rp-quote{background:var(--surface,#fff);box-shadow:0 1px 2px rgba(0,0,0,.12);margin-bottom:4px}
+.sticker-bubble{height:auto!important}
+.rp-bar .mx-eb-txt{cursor:pointer}
+.msg-row.rp-flash{animation:rpFlash 1.6s ease}
+@keyframes rpFlash{0%,35%{background:rgba(51,144,236,.22)}100%{background:transparent}}
+/* свои стикеры */
+.ustk-head{display:flex;align-items:center;justify-content:space-between;padding:8px 12px 0;font-size:13px;font-weight:500;color:var(--text2)}
+.ustk-head button{border:0;background:none;color:var(--tg-blue,#3390ec);font:500 13px Roboto,sans-serif;cursor:pointer;padding:2px 4px}
+.ustk-grid{max-height:170px}
+.ustk-item img{width:100%;height:100%;object-fit:contain;pointer-events:none}
+.ustk-add{display:flex;align-items:center;justify-content:center;font-size:30px;font-weight:300;color:var(--tg-blue,#3390ec);border:2px dashed rgba(51,144,236,.45);box-sizing:border-box}
+.ustk-img{width:100%;height:100%;object-fit:contain;display:block;-webkit-user-drag:none;user-select:none}
+.ustk-ov{position:fixed;inset:0;z-index:10050;display:none;align-items:center;justify-content:center;padding:16px;background:rgba(0,0,0,.5)}
+.ustk-ov.open{display:flex;animation:ustkIn .18s ease}
+@keyframes ustkIn{from{opacity:0}to{opacity:1}}
+.ustk-card{width:min(400px,100%);max-height:100%;overflow:auto;background:var(--surface,#fff);color:var(--text,#000);border-radius:16px;padding:14px 16px 16px;box-shadow:0 10px 40px rgba(0,0,0,.3)}
+.ustk-title{display:flex;align-items:center;justify-content:space-between;font-size:17px;font-weight:500;margin-bottom:10px}
+.ustk-x{border:0;background:none;color:var(--text2);cursor:pointer;display:flex;padding:4px}
+.ustk-stage{position:relative;width:100%;aspect-ratio:1;border-radius:12px;overflow:hidden;background:repeating-conic-gradient(rgba(128,128,128,.18) 0 25%,transparent 0 50%) 0 0/20px 20px}
+.ustk-stage canvas{width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+.ustk-stage canvas:active{cursor:grabbing}
+.ustk-pick{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;text-align:center;padding:20px;cursor:pointer;color:var(--tg-blue,#3390ec);font-weight:500}
+.ustk-pick small{color:var(--text2);font-weight:400;font-size:12px}
+.ustk-ctl{display:flex;flex-direction:column;gap:8px;margin-top:12px}
+.ustk-ctl input[type=text]{width:100%;box-sizing:border-box;padding:9px 12px;border:1px solid rgba(128,128,128,.35);border-radius:10px;background:transparent;color:inherit;font-size:14px;outline:none}
+.ustk-ctl input[type=text]:focus{border-color:#3390ec}
+.ustk-row{display:flex;align-items:center;gap:12px;font-size:14px}
+.ustk-row span{flex-shrink:0}
+.ustk-row input[type=range]{flex:1;accent-color:#3390ec}
+.ustk-seg{display:flex;gap:3px;padding:3px;border-radius:11px;background:rgba(128,128,128,.13)}
+.ustk-seg button{flex:1;padding:7px 4px;border:0;border-radius:9px;background:transparent;color:inherit;font:500 13px Roboto,sans-serif;cursor:pointer}
+.ustk-seg button.on{background:#3390ec;color:#fff}
+.ustk-colors{display:flex;gap:8px}
+.ustk-colors button{width:24px;height:24px;border-radius:50%;border:2px solid rgba(128,128,128,.4);cursor:pointer;padding:0}
+.ustk-colors button.on{box-shadow:0 0 0 2px #3390ec}
+.ustk-btns{display:flex;gap:8px;margin-top:14px}
+.ustk-btns button{flex:1;padding:11px;border:0;border-radius:11px;font:500 14px Roboto,sans-serif;cursor:pointer}
+.ustk-main{background:#3390ec;color:#fff}
+.ustk-main:disabled{opacity:.45;cursor:default}
+.ustk-alt{background:rgba(51,144,236,.12);color:#3390ec}
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/lottie-web/5.12.2/lottie.min.js"></script>
 </head>
@@ -5469,6 +5517,9 @@ function handleWS(msg) {
     case 'casino_rocket_start': case 'casino_rocket_end':
       if (window.czHandle) window.czHandle(msg); break;
 
+    case 'stickers_mine': case 'sticker_created': case 'sticker_added': case 'sticker_error':
+      ustkHandle(msg); break;
+
     case 'market_state': case 'market_error': case 'market_bought': case 'market_sold':
       if (window.mkHandle) window.mkHandle(msg); break;
 
@@ -5736,7 +5787,7 @@ function handleWS(msg) {
       if (!alreadyExists) {
         c.messages.push(msg.message);
         const _msgText = msg.message.text || '';
-        c.lastMsg = (typeof isPhotoMessage === 'function' && isPhotoMessage(_msgText)) ? '📷 Фото' : previewCut(_msgText);
+        c.lastMsg = previewCut(chatPreviewText(_msgText));
         c.time = msg.message.time;
         c.updatedAt = Date.now();
         if (activeId !== msg.channelId) c.unread = (c.unread||0) + 1;
@@ -6450,6 +6501,8 @@ function doSend(c) {
 
   const time = timeNow();
   const localMsg = { id: genId(), from: myUser.id, text, time, ts: Date.now() };
+  const _rp = rpTake(c);
+  if (_rp) localMsg.replyTo = _rp;
 
   if (c.type === 'bot' || c.type === 'devbot') {
     c.messages.push(localMsg);
@@ -6459,10 +6512,10 @@ function doSend(c) {
     const area = document.getElementById('msgsArea');
     if (area) { appendMsg(area, localMsg, c, c.messages.length - 1); area.scrollTop = area.scrollHeight; }
     renderChats();
-    wsSend({ type: 'send_message', toId: c.id, text, msgId: localMsg.id });
+    wsSend({ type: 'send_message', toId: c.id, text, msgId: localMsg.id, replyTo: localMsg.replyTo });
   } else {
     // Pass our local msgId so server uses same ID — avoids duplicates on history reload
-    wsSend({ type: 'send_message', toId: c.id, text, msgId: localMsg.id });
+    wsSend({ type: 'send_message', toId: c.id, text, msgId: localMsg.id, replyTo: localMsg.replyTo });
     // optimistic add
     c.messages.push(localMsg);
     c.lastMsg = previewCut(text);
@@ -6996,6 +7049,8 @@ function sendChannelMessage(c) {
   // Optimistic add
   const msg = { id: msgId, from: myUser.id, text, time: timeNow(), ts: Date.now(), channelId: c.id,
     fromName: myUser.name, fromInitials: myUser.initials, fromColor: myUser.color };
+  const _rp = rpTake(c);
+  if (_rp) msg.replyTo = _rp;
   if (!c.messages) c.messages = [];
   c.messages.push(msg);
   c.lastMsg = previewCut(text);
@@ -7004,7 +7059,7 @@ function sendChannelMessage(c) {
   const area = document.getElementById('msgsArea');
   if (area && area.isConnected) { appendChannelMsg(area, msg, c); area.scrollTop = area.scrollHeight; }
   ta.value = ''; ta.style.height = 'auto';
-  wsSend({ type: 'send_channel_message', channelId: c.id, text, msgId });
+  wsSend({ type: 'send_channel_message', channelId: c.id, text, msgId, replyTo: msg.replyTo });
   renderChats();
 }
 
@@ -7036,6 +7091,17 @@ function appendChannelMsg(area, msg, c) {
   const nameHtml = (!isOut && isGroup && senderDisplayName)
     ? `<div class="bname" style="color:${msg.fromColor||'var(--accent)'}">${senderDisplayName}</div>`
     : '';
+
+  // Стикеры
+  if (typeof isStickerMessage === 'function' && isStickerMessage(msg.text)) {
+    const out = msg.from === myUser?.id && !c.isChannel;
+    const sc = contacts.get(msg.from);
+    const url = normalizeAvatarUrl(sc?.avatarUrl || msg.fromAvatarUrl || null);
+    const who = c.isChannel ? c : { color: url ? 'none' : (msg.fromColor || '#888'),
+      initials: url ? '<img src="' + url + '" style="width:100%;height:100%;object-fit:cover;border-radius:50%">' : mxEsc(msg.fromInitials || (msg.fromName || '?')[0]) };
+    const srow = renderStickerBubble(msg, out, who);
+    if (srow) { area.appendChild(srow); return; }
+  }
 
   // Handle photo messages
   if (typeof isPhotoMessage === 'function' && isPhotoMessage(msg.text)) {
@@ -8259,7 +8325,7 @@ let giftViewAnim = null;
 
 // ── NFT SYSTEM ──
 // Which gifts can be upgraded to NFT
-const NFT_UPGRADEABLE = new Set(['scared_cat', 'wine', 'plush_pepe', 'astral_shard', 'candy_cane', 'spy_agaric', 'rolex_watch', 'cigarette', 'duck', 'cake', 'peach', 'santa_hat']);
+const NFT_UPGRADEABLE = new Set(['scared_cat', 'wine', 'plush_pepe', 'astral_shard', 'candy_cane', 'spy_agaric', 'rolex_watch', 'cigarette', 'duck', 'cake', 'peach', 'santa_hat', 'light_sword']);
 
 let giftViewCurrentGift = null; // the gift entry currently shown in view modal
 
@@ -10369,7 +10435,7 @@ function switchPickerMode(mode) {
   document.getElementById('stickerPane').style.display = mode === 'sticker' ? '' : 'none';
   document.getElementById('tabEmoji').classList.toggle('active', mode === 'emoji');
   document.getElementById('tabSticker').classList.toggle('active', mode === 'sticker');
-  if (mode === 'sticker') renderStickerGrid();
+  if (mode === 'sticker') { renderStickerGrid(); renderMyStickers(); if (!USTK.loaded) wsSend({ type:'stickers_get' }); }
 }
 
 // ═══════════════════════════════════════════
@@ -10412,20 +10478,28 @@ function sendSticker(sticker) {
   const contact = contacts.get(activeId);
   if (!contact) return;
 
-  const stickerObj = { isSticker: true, stickerId: sticker.id, stickerFile: sticker.file, stickerName: sticker.name };
+  const stickerObj = sticker.ustk
+    ? { isSticker: true, ustk: sticker.ustk, stickerName: sticker.emoji || 'Стикер' }
+    : { isSticker: true, stickerId: sticker.id, stickerFile: sticker.file, stickerName: sticker.name };
   const time = timeNow();
   const localMsg = { id: genId(), from: myUser.id, text: JSON.stringify(stickerObj), time, ts: Date.now() };
+  const _rp = rpTake(contact);
+  if (_rp) localMsg.replyTo = _rp;
+  const isGroup = contact.type === 'created';
+  if (isGroup) Object.assign(localMsg, { channelId: contact.id, fromName: myUser.name, fromInitials: myUser.initials, fromColor: myUser.color });
 
+  if (!contact.messages) contact.messages = [];
   contact.messages.push(localMsg);
-  contact.lastMsg = `🎭 ${sticker.name}`;
+  contact.lastMsg = '🎭 ' + (sticker.ustk ? (sticker.emoji || 'Стикер') : sticker.name);
   contact.time = time;
   contact.updatedAt = Date.now();
 
   const area = document.getElementById('msgsArea');
-  if (area) { window.appendMsg(area, localMsg, contact, contact.messages.length - 1); area.scrollTop = area.scrollHeight; }
+  if (area) { if (isGroup) appendChannelMsg(area, localMsg, contact); else window.appendMsg(area, localMsg, contact, contact.messages.length - 1); area.scrollTop = area.scrollHeight; }
   renderChats();
 
-  wsSend({ type: 'send_message', toId: activeId, text: JSON.stringify(stickerObj), isSticker: true, msgId: localMsg.id });
+  if (isGroup) wsSend({ type: 'send_channel_message', channelId: contact.id, text: JSON.stringify(stickerObj), msgId: localMsg.id, replyTo: localMsg.replyTo });
+  else wsSend({ type: 'send_message', toId: activeId, text: JSON.stringify(stickerObj), isSticker: true, msgId: localMsg.id, replyTo: localMsg.replyTo });
 
   // Close picker
   document.getElementById('emojiPicker')?.classList.remove('open');
@@ -10451,12 +10525,13 @@ function renderStickerBubble(msg, isOut, c) {
     row.innerHTML = `
       ${avaHtml}
       <div class="sticker-bubble">
-        <div class="sticker-lottie-slot" style="width:140px;height:140px"></div>
+        <div class="sticker-lottie-slot" style="width:140px;height:140px">${/^u[0-9a-f]{12}$/.test(s.ustk || '') ? '<img class="ustk-img" src="/ustickers/' + s.ustk + '.webp" alt="" draggable="false" loading="lazy">' : ''}</div>
         <div style="font-size:11px;color:#aaa;text-align:${isOut?'right':'left'};margin-top:2px;padding:0 2px">${msg.time}</div>
       </div>
     `;
 
     setTimeout(() => {
+      if (s.ustk) return;
       const L = getLottie();
       const slot = row.querySelector('.sticker-lottie-slot');
       if (!L || !slot || !slot.isConnected) return;
@@ -11261,6 +11336,9 @@ function closeContactProfile() {
     <div class="ep-grid" id="epGrid"></div>
   </div>
   <div id="stickerPane" style="display:none">
+    <div class="ustk-head"><span>Мои стикеры</span><button type="button" onclick="ustkOpenCreator()">+ Создать</button></div>
+    <div class="sticker-grid ustk-grid" id="myStickerGrid"></div>
+    <div class="ustk-head"><span>Набор Nethgram</span></div>
     <div class="sticker-grid" id="stickerGrid"></div>
   </div>
 </div>
@@ -12953,6 +13031,14 @@ function mxDecorate(row, msg, c) {
     if (isText) { const nm = bubble.querySelector('.bname'); if (nm) nm.after(h); else bubble.prepend(h); }
     else bubble.before(h);
   }
+  if (msg.replyTo && msg.replyTo.id) {
+    const q = document.createElement('div');
+    q.className = 'rp-quote';
+    q.innerHTML = '<b>' + mxEsc(msg.replyTo.name || 'Сообщение') + '</b><span>' + emojiPrev(msg.replyTo.text || '') + '</span>';
+    q.onclick = ev => { ev.stopPropagation(); rpJump(msg.replyTo.id); };
+    if (isText) { const anchor = bubble.querySelector('.fwd-hdr') || bubble.querySelector('.bname'); if (anchor) anchor.after(q); else bubble.prepend(q); }
+    else bubble.prepend(q);
+  }
   if (msg.edited && meta && !meta.querySelector('.bedited')) {
     const e = document.createElement('span');
     e.className = 'bedited'; e.textContent = 'изменено';
@@ -13024,11 +13110,18 @@ function mxOpenMenu(x, y, c, m) {
   const isBot = c.type === 'bot' || c.type === 'devbot';
   const canEdit = mine && isText && !isBot;
   const canDelete = c.type !== 'created' || mine || mxCanManage(c);
+  const canReply = !m.giveaway && !isBot && !(c.isChannel && !mxCanManage(c));
+  const ustk = ustkOf(m.text);
+  const canSaveStk = ustk && !USTK.list.some(x => x.id === ustk);
+  const photo = !ustk && typeof isPhotoMessage === 'function' && isPhotoMessage(m.text) ? (() => { try { return JSON.parse(m.text).dataUrl || ''; } catch (e) { return ''; } })() : '';
   const el = document.createElement('div');
   el.className = 'mx-menu';
   el.innerHTML =
     '<div class="mx-rbar">' + MX_REACTIONS.map(e => '<button type="button" data-r="' + e + '" title="' + e + '">' + e + '</button>').join('') + '</div>' +
     '<div class="mx-items">' +
+      (canReply ? '<button type="button" data-a="reply">' + svgIc('reply', 20) + 'Ответить</button>' : '') +
+      (canSaveStk ? '<button type="button" data-a="stksave">' + svgIc('sticker', 20) + 'В мои стикеры</button>' : '') +
+      (photo ? '<button type="button" data-a="stkphoto">' + svgIc('sticker', 20) + 'Сделать стикер</button>' : '') +
       (canEdit ? '<button type="button" data-a="edit">' + svgIc('pencil', 20) + 'Изменить</button>' : '') +
       (isText ? '<button type="button" data-a="copy">' + svgIc('copy', 20) + 'Копировать текст</button>' : '') +
       (!isGiftLike ? '<button type="button" data-a="fwd">' + svgIc('forward', 20) + 'Переслать</button>' : '') +
@@ -13043,8 +13136,217 @@ function mxOpenMenu(x, y, c, m) {
     const r = ev.target.closest('[data-r]');
     const a = ev.target.closest('[data-a]');
     if (r) { mxCloseMenu(); mxReact(c, m, r.dataset.r); }
-    else if (a) { mxCloseMenu(); ({ edit: mxStartEdit, copy: mxCopy, fwd: mxOpenForward, del: mxAskDelete })[a.dataset.a](c, m); }
+    else if (a) { mxCloseMenu(); ({ edit: mxStartEdit, copy: mxCopy, fwd: mxOpenForward, del: mxAskDelete, reply: rpStart,
+         stksave: () => wsSend({ type:'sticker_add', id: ustk }), stkphoto: () => ustkOpenCreator(photo) })[a.dataset.a](c, m); }
   });
+}
+
+/* ── Ответы ── */
+SVG_IC_PATHS.reply = '<path d="M10 5.5 3.5 12l6.5 6.5"/><path d="M3.5 12H14a6.5 6.5 0 0 1 6.5 6.5"/>';
+SVG_IC_PATHS.sticker = '<path d="M20.5 12.5V6A2.5 2.5 0 0 0 18 3.5H6A2.5 2.5 0 0 0 3.5 6v12A2.5 2.5 0 0 0 6 20.5h6.5z"/><path d="M12.5 20.5v-4a4 4 0 0 1 4-4h4"/><path d="M8.5 9.5h.01M14.5 9.5h.01" stroke-width="2.6"/>';
+let rpReply = null;   // { chatId, id, name, text }
+function rpSnippet(m) {
+  if (m.giveaway) return '🎉 Розыгрыш';
+  return String(chatPreviewText(m.text) || '').replace(/\s+/g, ' ').trim().slice(0, 140);
+}
+function rpStart(c, m) {
+  const ta = richInput(document.getElementById('msgTa'));
+  const inp = document.getElementById('inpArea') || document.getElementById('chInpArea');
+  if (!ta || !inp) return;
+  if (mxEdit) mxCancelEdit();
+  const name = m.from === myUser?.id ? (myUser.name || 'Вы')
+    : (contacts.get(m.from)?.name || m.fromName || (c.type === 'created' && c.isChannel ? c.name : (c.type !== 'created' ? c.name : 'Участник')));
+  rpReply = { chatId: c.id, id: m.id, name, text: rpSnippet(m) };
+  let bar = document.getElementById('rpBar');
+  if (!bar) { bar = document.createElement('div'); bar.id = 'rpBar'; bar.className = 'mx-editbar rp-bar'; inp.prepend(bar); }
+  bar.innerHTML = '<span class="mx-eb-ic">' + svgIc('reply', 22) + '</span>' +
+    '<div class="mx-eb-txt"><b>В ответ ' + mxEsc(name) + '</b><span>' + emojiPrev(previewCut(rpReply.text, 80)) + '</span></div>' +
+    '<button type="button" class="mx-eb-x" aria-label="Отменить ответ">' + svgIc('close', 20) + '</button>';
+  bar.querySelector('.mx-eb-x').onclick = rpCancel;
+  bar.querySelector('.mx-eb-txt').onclick = () => rpJump(m.id);
+  inp.classList.add('editing');
+  ta.focus();
+}
+function rpCancel() {
+  rpReply = null;
+  const bar = document.getElementById('rpBar');
+  if (bar) { const inp = bar.parentElement; bar.remove(); if (inp && !document.getElementById('mxEditBar')) inp.classList.remove('editing'); }
+}
+/** Забрать ответ для отправляемого сообщения (и убрать плашку) */
+function rpTake(c) {
+  const r = rpReply && c && rpReply.chatId === c.id && document.getElementById('rpBar') ? rpReply : null;
+  rpCancel();
+  return r ? { id: r.id, name: r.name, text: r.text } : undefined;
+}
+/** Прокрутить к исходному сообщению и подсветить его */
+function rpJump(id) {
+  const area = document.getElementById('msgsArea');
+  const row = area && area.querySelector('.msg-row[data-mid="' + CSS.escape(id) + '"]');
+  if (!row) { showToast('Nethgram', 'Исходное сообщение не найдено', 'logo'); return; }
+  row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  row.classList.remove('rp-flash'); void row.offsetWidth; row.classList.add('rp-flash');
+  setTimeout(() => row.classList.remove('rp-flash'), 1600);
+}
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && rpReply && document.getElementById('rpBar')) rpCancel(); });
+
+/* ── Свои стикеры ── */
+const USTK = { list: [], loaded: false };
+function ustkOf(text) {
+  try { const d = JSON.parse(text); return d && d.isSticker && /^u[0-9a-f]{12}$/.test(d.ustk || '') ? d.ustk : ''; } catch (e) { return ''; }
+}
+function renderMyStickers() {
+  const g = document.getElementById('myStickerGrid');
+  if (!g) return;
+  g.innerHTML = '<div class="sticker-item ustk-add" title="Создать стикер" onclick="ustkOpenCreator()">+</div>' +
+    USTK.list.map(x => '<div class="sticker-item ustk-item" data-id="' + x.id + '" title="' + mxEsc(x.emoji || 'Стикер') + '">' +
+      '<img src="/ustickers/' + x.id + '.webp" alt="" draggable="false" loading="lazy"></div>').join('');
+  g.querySelectorAll('.ustk-item').forEach(el => {
+    const x = USTK.list.find(y => y.id === el.dataset.id);
+    el.onclick = () => sendSticker({ ustk: x.id, emoji: x.emoji });
+    el.oncontextmenu = ev => { ev.preventDefault(); if (confirm('Убрать стикер из «Моих стикеров»?')) wsSend({ type:'sticker_remove', id: x.id }); };
+  });
+}
+function ustkHandle(msg) {
+  if (msg.type === 'stickers_mine') { USTK.list = msg.stickers || []; USTK.loaded = true; renderMyStickers(); }
+  else if (msg.type === 'sticker_created') { showToast('Стикеры', 'Стикер создан и добавлен в «Мои стикеры»', 'logo'); ustkCloseCreator(); }
+  else if (msg.type === 'sticker_added') showToast('Стикеры', msg.already ? 'Этот стикер уже у вас' : 'Добавлено в «Мои стикеры»', 'logo');
+  else if (msg.type === 'sticker_error') { showToast('Стикеры', msg.text || 'Ошибка', 'logo', '#ff5c5c'); const b = document.getElementById('ustkDone'); if (b) b.disabled = false; }
+}
+
+/* Редактор стикера: картинка → 512×512, масштаб, сдвиг, форма, подписи */
+const UC = { img: null, x: 0, y: 0, zoom: 1, shape: 'none', top: '', bottom: '', emoji: '', color: '#ffffff' };
+function ustkOpenCreator(src) {
+  let ov = document.getElementById('ustkOverlay');
+  if (!ov) {
+    ov = document.createElement('div');
+    ov.id = 'ustkOverlay';
+    ov.className = 'ustk-ov';
+    ov.innerHTML =
+      '<div class="ustk-card">' +
+        '<div class="ustk-title">Новый стикер<button type="button" class="ustk-x" aria-label="Закрыть">' + svgIc('close', 22) + '</button></div>' +
+        '<div class="ustk-stage"><canvas id="ustkCanvas" width="512" height="512"></canvas>' +
+          '<label class="ustk-pick" id="ustkPick">' + svgIc('image', 34) + '<span>Выберите картинку</span><small>PNG, JPG, WEBP, GIF — можно вставить Ctrl+V или перетащить</small>' +
+          '<input type="file" accept="image/*" id="ustkFile" hidden></label></div>' +
+        '<div class="ustk-ctl">' +
+          '<label class="ustk-row"><span>Размер</span><input type="range" id="ustkZoom" min="0.2" max="4" step="0.01" value="1"></label>' +
+          '<div class="ustk-seg" id="ustkShape"><button type="button" data-v="none" class="on">Как есть</button><button type="button" data-v="round">Скруглить</button><button type="button" data-v="circle">Круг</button></div>' +
+          '<input type="text" id="ustkTop" maxlength="40" placeholder="Текст сверху">' +
+          '<input type="text" id="ustkBottom" maxlength="40" placeholder="Текст снизу">' +
+          '<div class="ustk-row"><span>Цвет текста</span><div class="ustk-colors" id="ustkColors">' +
+            ['#ffffff', '#000000', '#ffd400', '#ff4d4d', '#3390ec', '#2ecc71'].map((c, i) => '<button type="button" data-c="' + c + '" style="background:' + c + '"' + (i ? '' : ' class="on"') + '></button>').join('') +
+          '</div></div>' +
+          '<input type="text" id="ustkEmoji" maxlength="8" placeholder="Эмодзи стикера, например 😂">' +
+        '</div>' +
+        '<div class="ustk-btns"><button type="button" class="ustk-alt" id="ustkChange">Другая картинка</button><button type="button" class="ustk-main" id="ustkDone" disabled>Создать стикер</button></div>' +
+      '</div>';
+    document.body.appendChild(ov);
+    const $ = id => document.getElementById(id);
+    ov.addEventListener('click', e => { if (e.target === ov) ustkCloseCreator(); });
+    ov.querySelector('.ustk-x').onclick = ustkCloseCreator;
+    $('ustkFile').onchange = e => { const f = e.target.files && e.target.files[0]; if (f) ustkLoadFile(f); e.target.value = ''; };
+    $('ustkChange').onclick = () => $('ustkFile').click();
+    $('ustkZoom').oninput = e => { UC.zoom = +e.target.value; ustkDraw(); };
+    $('ustkShape').onclick = e => { const b = e.target.closest('[data-v]'); if (!b) return; UC.shape = b.dataset.v; $('ustkShape').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); ustkDraw(); };
+    $('ustkColors').onclick = e => { const b = e.target.closest('[data-c]'); if (!b) return; UC.color = b.dataset.c; $('ustkColors').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); ustkDraw(); };
+    $('ustkTop').oninput = e => { UC.top = e.target.value; ustkDraw(); };
+    $('ustkBottom').oninput = e => { UC.bottom = e.target.value; ustkDraw(); };
+    $('ustkEmoji').oninput = e => { UC.emoji = e.target.value; };
+    $('ustkDone').onclick = ustkSubmit;
+    // перетаскивание картинки внутри холста
+    const cv = $('ustkCanvas');
+    let drag = null;
+    cv.addEventListener('pointerdown', e => { if (!UC.img) return; cv.setPointerCapture(e.pointerId); drag = { x: e.clientX, y: e.clientY, ox: UC.x, oy: UC.y }; });
+    cv.addEventListener('pointermove', e => { if (!drag) return; const k = 512 / cv.getBoundingClientRect().width; UC.x = drag.ox + (e.clientX - drag.x) * k; UC.y = drag.oy + (e.clientY - drag.y) * k; ustkDraw(); });
+    cv.addEventListener('pointerup', () => { drag = null; });
+    cv.addEventListener('wheel', e => { if (!UC.img) return; e.preventDefault(); UC.zoom = Math.max(.2, Math.min(4, UC.zoom * (e.deltaY < 0 ? 1.08 : 1 / 1.08))); $('ustkZoom').value = UC.zoom; ustkDraw(); }, { passive: false });
+    const stage = ov.querySelector('.ustk-stage');
+    stage.addEventListener('dragover', e => e.preventDefault());
+    stage.addEventListener('drop', e => { e.preventDefault(); const f = e.dataTransfer.files && e.dataTransfer.files[0]; if (f) ustkLoadFile(f); });
+    document.addEventListener('paste', e => {
+      if (!ov.classList.contains('open')) return;
+      const it = [...(e.clipboardData?.items || [])].find(i => i.type.startsWith('image/'));
+      if (it) { e.preventDefault(); ustkLoadFile(it.getAsFile()); }
+    });
+  }
+  Object.assign(UC, { img: null, x: 0, y: 0, zoom: 1, shape: 'none', top: '', bottom: '', emoji: '', color: '#ffffff' });
+  ['ustkTop', 'ustkBottom', 'ustkEmoji'].forEach(id => { document.getElementById(id).value = ''; });
+  document.getElementById('ustkZoom').value = 1;
+  document.querySelectorAll('#ustkShape button').forEach(b => b.classList.toggle('on', b.dataset.v === 'none'));
+  document.querySelectorAll('#ustkColors button').forEach((b, i) => b.classList.toggle('on', !i));
+  document.getElementById('emojiPicker')?.classList.remove('open');
+  ustkDraw();
+  ov.classList.add('open');
+  if (src) ustkLoadSrc(src);
+}
+function ustkCloseCreator() { document.getElementById('ustkOverlay')?.classList.remove('open'); }
+function ustkLoadFile(f) {
+  if (!f || !/^image\//.test(f.type)) { showToast('Стикеры', 'Это не картинка', 'logo', '#ff5c5c'); return; }
+  const r = new FileReader();
+  r.onload = () => ustkLoadSrc(r.result);
+  r.readAsDataURL(f);
+}
+function ustkLoadSrc(src) {
+  const img = new Image();
+  img.onload = () => {
+    UC.img = img; UC.x = 0; UC.y = 0;
+    UC.zoom = Math.min(1, 1);   // вписать целиком
+    document.getElementById('ustkZoom').value = UC.zoom;
+    ustkDraw();
+  };
+  img.onerror = () => showToast('Стикеры', 'Не удалось открыть картинку', 'logo', '#ff5c5c');
+  img.src = src;
+}
+function ustkDraw() {
+  const cv = document.getElementById('ustkCanvas');
+  if (!cv) return;
+  const g = cv.getContext('2d'), S = 512;
+  g.clearRect(0, 0, S, S);
+  const has = !!UC.img;
+  document.getElementById('ustkPick').style.display = has ? 'none' : '';
+  document.getElementById('ustkDone').disabled = !has;
+  document.getElementById('ustkChange').style.display = has ? '' : 'none';
+  if (!has) return;
+  g.save();
+  if (UC.shape !== 'none') {
+    g.beginPath();
+    if (UC.shape === 'circle') g.arc(S / 2, S / 2, S / 2, 0, Math.PI * 2);
+    else if (g.roundRect) g.roundRect(0, 0, S, S, 90); else g.rect(0, 0, S, S);
+    g.clip();
+  }
+  const im = UC.img, fit = Math.min(S / im.naturalWidth, S / im.naturalHeight) * UC.zoom;
+  const w = im.naturalWidth * fit, h = im.naturalHeight * fit;
+  g.imageSmoothingQuality = 'high';
+  g.drawImage(im, (S - w) / 2 + UC.x, (S - h) / 2 + UC.y, w, h);
+  g.restore();
+  const cap = (t, y, base) => {
+    t = String(t || '').trim(); if (!t) return;
+    let fs = 64;
+    g.font = '900 ' + fs + 'px Impact, "Arial Black", Roboto, sans-serif';
+    while (fs > 22 && g.measureText(t).width > S - 30) { fs -= 2; g.font = '900 ' + fs + 'px Impact, "Arial Black", Roboto, sans-serif'; }
+    g.textAlign = 'center'; g.textBaseline = base; g.lineJoin = 'round';
+    g.lineWidth = Math.max(4, fs / 7);
+    g.strokeStyle = UC.color === '#000000' ? '#fff' : '#000';
+    g.fillStyle = UC.color;
+    g.strokeText(t, S / 2, y); g.fillText(t, S / 2, y);
+  };
+  cap(UC.top, 14, 'top');
+  cap(UC.bottom, S - 14, 'bottom');
+}
+function ustkSubmit() {
+  const cv = document.getElementById('ustkCanvas'), btn = document.getElementById('ustkDone');
+  if (!UC.img || !cv) return;
+  // 512 → при необходимости уменьшаем качество/размер, чтобы влезть в лимит
+  let data = '', size = 512, q = .92;
+  for (let i = 0; i < 8; i++) {
+    const out = size === 512 ? cv : (() => { const c2 = document.createElement('canvas'); c2.width = c2.height = size; c2.getContext('2d').drawImage(cv, 0, 0, size, size); return c2; })();
+    data = out.toDataURL('image/webp', q);
+    if (!/^data:image\/webp/.test(data)) data = out.toDataURL('image/png');
+    if (data.length * .75 < 150 * 1024) break;
+    if (q > .6) q -= .12; else size = Math.round(size * .8);
+  }
+  if (data.length * .75 >= 160 * 1024) { showToast('Стикеры', 'Картинка слишком сложная — уменьшите её', 'logo', '#ff5c5c'); return; }
+  btn.disabled = true;
+  wsSend({ type: 'sticker_create', data, emoji: UC.emoji || '' });
 }
 
 /* ── Реакции ── */
@@ -13072,6 +13374,7 @@ function mxStartEdit(c, m) {
   const ta = richInput(document.getElementById('msgTa'));
   const inp = document.getElementById('inpArea') || document.getElementById('chInpArea');
   if (!ta || !inp) return;
+  rpCancel();
   mxEdit = { chatId: c.id, msgId: m.id };
   ta.value = m.text;
   ta.focus();
