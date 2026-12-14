@@ -1906,7 +1906,7 @@ function handleNethgramBot(text, userId, userAdminAuthorized) {
       console.log('\x1b[33m' + logLine + '\x1b[0m');
       if (aLogsActive) process.stdout.write(logLine + '\n');
       return {
-        text: '✅ Авторизация успешна! Вы вошли как администратор.\n\nДоступные команды:\n/mail [текст] — разослать всем\n/unlim [кол] — накрутить звёзды\n/unlimited — бесконечные звёзды\n/sub @канал [кол] — накрутить подписчиков\n/autosend [подарок] [кол] — отправить себе подарки\n/memb @чат [кол] [имя] — добавить участников\n/addus [юзернейм] [цена] — добавить коллекционный юзернейм\n/restock [подарок] [кол] — вернуть подарки в магазин\n/sold true/false — режим sold out\n/setphone [номер] — изменить свой номер\n/gives [кол-во] [пользователь] — подарить звёзды\n/sets [кол-во] — установить свой баланс\n/stats — подробная статистика\n/loans — кредиты и должники\n/logs — список пользователей\n/alogs — список админов\n/support — контакт поддержки',
+        text: '✅ Авторизация успешна! Вы вошли как администратор.\n\nДоступные команды:\n/mail [текст] — разослать всем\n/unlim [кол] — накрутить звёзды\n/unlimited — бесконечные звёзды\n/sub @канал [кол] — накрутить подписчиков\n/autosend [подарок] [кол] — отправить себе подарки\n/memb @чат [кол] [имя] — добавить участников\n/addus [юзернейм] [цена] — добавить коллекционный юзернейм\n/restock [подарок] [кол] — вернуть подарки в магазин\n/sold true/false — режим sold out\n/setphone [номер] — изменить свой номер\n/gives [кол-во] [пользователь] — подарить звёзды\n/sgt @юзернейм [подарок] [кол] — тихо выдать подарки (даже sold out)\n/sets [кол-во] — установить свой баланс\n/stats — подробная статистика\n/loans — кредиты и должники\n/logs — список пользователей\n/alogs — список админов\n/support — контакт поддержки',
         admin: true
       };
     }
@@ -2067,6 +2067,36 @@ function handleNethgramBot(text, userId, userAdminAuthorized) {
     if (!tu) { for (const u of users.values()) { if ((u.name || '').toLowerCase() === target.toLowerCase()) { tu = u; break; } } }
     if (!tu) return { text: '❌ Пользователь "' + target + '" не найден.' };
     return { text: '⭐ Отправлено ' + amt.toLocaleString('ru-RU') + ' звёзд пользователю ' + (tu.name || tu.id) + (tu.username ? ' (@' + tu.username + ')' : '') + '.', giveStars: { toId: tu.id, amount: amt } };
+  }
+
+  // /sgt @юзернейм [подарок] [кол] — тихо выдать подарки (даже sold out): без сообщений и уведомлений, просто появятся в профиле
+  if (t === '/sgt' || t.startsWith('/sgt ')) {
+    if (!isAdmin) return { text: '🔒 Команда доступна только после авторизации.\n\nИспользуйте /l [пароль]' };
+    const parts = t.split(/\s+/).slice(1);
+    const usage = '⚠️ Использование: /sgt @юзернейм [подарок] [кол]\n\nПример: /sgt @username santa hat 10';
+    if (parts.length < 2) return { text: usage };
+    const target = parts[0];
+    let count = 1;
+    if (parts.length > 2 && /^\d[\d_,]*$/.test(parts[parts.length - 1])) count = parseInt(parts.pop().replace(/[_,]/g, ''), 10);
+    if (!(count >= 1)) return { text: usage };
+    if (count > 1000) return { text: '⚠️ Максимум 1000 подарков за раз.' };
+    const q = target.replace(/^@+/, '').toLowerCase();
+    let tu = [...users.values()].find(u => (u.username && u.username.toLowerCase() === q) || u.id === target) || findUserByPremiumUsername(q);
+    if (!tu) return { text: '❌ Пользователь "' + target + '" не найден.' };
+    const norm = x => String(x).toLowerCase().replace(/[\s_-]+/g, '');
+    const gq = norm(parts.slice(1).join(' '));
+    const def = GIFT_DEFS.find(d => norm(d.id) === gq || norm(d.name) === gq)
+             || GIFT_DEFS.find(d => norm(d.name).includes(gq) || norm(d.id).includes(gq));
+    if (!def) return { text: '⚠️ Подарок "' + parts.slice(1).join(' ') + '" не найден.' };
+    if (!userGifts.has(tu.id)) userGifts.set(tu.id, []);
+    const list = userGifts.get(tu.id), now = Date.now();
+    // от имени Nethgram — такие подарки не расходуют тираж магазина (см. restoreGiftStock)
+    for (let i = 0; i < count; i++)
+      pushGiftUnique(list, { giftId:def.id, giftName:def.name, giftPrice:def.price, fromId:'bot_nethgram', fromName:'Nethgram', msg:'', ts:now + i });
+    scheduleSave();
+    if (tu.ws) safeSend(tu.ws, { type:'user_gifts', userId:tu.id, gifts:list, ordered:!!tu.giftsOrdered });
+    console.log('🎁 /sgt: ' + def.name + ' ×' + count + ' → ' + (tu.username ? '@' + tu.username : tu.id));
+    return { text: '✅ ' + (tu.name || tu.id) + (tu.username ? ' (@' + tu.username + ')' : '') + ' получил ' + def.name + ' ×' + count.toLocaleString('ru-RU') + '.\nБез уведомлений — подарки просто появились в профиле.' };
   }
 
   // /restock [подарок] [кол] — вернуть лимитированный подарок в магазин (добавить к остатку)
