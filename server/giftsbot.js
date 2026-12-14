@@ -13,6 +13,11 @@ module.exports = function createGiftsBot(d) {
   const { users, GIFT_DEFS, giftStock, userGifts, store } = d;
   if (!store.muted) store.muted = [];
   if (!store.daily) store.daily = {};
+  if (!store.sig) store.sig = {};          // подпись пользователя к подаркам из бота
+  if (!store.awaitSig) store.awaitSig = []; // кто сейчас вводит подпись
+  const SIG_MAX = 255;
+  const sigOf = uid => store.sig[uid] || '';
+  const botGiftsOf = uid => (userGifts.get(uid) || []).filter(g => g.fromId === BOT_ID);
   const fmt = n => Math.round(n).toLocaleString('ru-RU');
   const defOf = id => GIFT_DEFS.find(g => g.id === id);
   const sellable = () => GIFT_DEFS.filter(g => !g.hidden && !g.adminOnly);
@@ -38,6 +43,8 @@ module.exports = function createGiftsBot(d) {
     const kb = [];
     for (let i = 0; i < list.length; i += 2)
       kb.push(list.slice(i, i + 2).map(g => ({ text:g.name + ' · ' + fmt(g.price) + ' ⭐', data:'g:' + g.id })));
+    const sg = sigOf(uid);
+    kb.push([{ text:sg ? '✍️ Подпись: «' + (sg.length > 18 ? sg.slice(0, 18) + '…' : sg) + '»' : '✍️ Добавить подпись к подаркам', data:'sig' }]);
     kb.push([{ text:muted ? '🔕 Уведомления выключены' : '🔔 Уведомления о новинках', data:'mute' }]);
     say(uid, list.length
       ? 'Официальный бот подарков Nethgram.\n\nЗдесь можно купить подарки из магазина оптом — до 30% тиража за раз. Выберите подарок:'
@@ -80,20 +87,58 @@ module.exports = function createGiftsBot(d) {
     if (!userGifts.has(uid)) userGifts.set(uid, []);
     const list = userGifts.get(uid), u = users.get(uid), now = Date.now();
     for (let i = 0; i < n; i++) {
-      const g = { giftId:def.id, giftName:def.name, giftPrice:def.price, fromId:BOT_ID, fromName:BOT_NAME, msg:'', ts:now + i };
+      const g = { giftId:def.id, giftName:def.name, giftPrice:def.price, fromId:BOT_ID, fromName:BOT_NAME, msg:sigOf(uid), ts:now + i };
       d.pushGiftUnique(list, g);
       d.safeSend(u && u.ws, { type:'gift_delivered', toId:uid, gift:g });
     }
     d.safeSend(u && u.ws, d.starsSyncMsg(uid));
     d.scheduleSave();
-    say(uid, '✅ Куплено ' + n + ' × ' + def.name + ' за ' + fmt(total) + ' ⭐\nПодарки уже в вашем профиле.',
+    say(uid, '✅ Куплено ' + n + ' × ' + def.name + ' за ' + fmt(total) + ' ⭐\nПодарки уже в вашем профиле.' + (sigOf(uid) ? '\nПодпись: «' + sigOf(uid) + '»' : ''),
       { kb:[[{ text:'Купить ещё', data:'g:' + def.id }, { text:'‹ Все подарки', data:'menu' }]], gbGift:def.id });
+  }
+
+  /** Экран подписи */
+  function sigScreen(uid) {
+    if (!store.awaitSig.includes(uid)) store.awaitSig.push(uid);
+    const cur = sigOf(uid), owned = botGiftsOf(uid).length;
+    const kb = [];
+    if (cur && owned) kb.push([{ text:'Подписать все купленные (' + owned + ')', data:'sigall', confirm:'Поставить подпись «' + cur + '» на все ' + owned + ' подарков из бота?' }]);
+    if (cur) kb.push([{ text:'Убрать подпись', data:'sigdel' }]);
+    kb.push([{ text:'‹ Все подарки', data:'menu' }]);
+    say(uid, (cur ? 'Текущая подпись: «' + cur + '»\n\n' : '') +
+      'Отправьте текст подписи одним сообщением (до ' + SIG_MAX + ' символов).\n' +
+      'Она будет у всех подарков, которые вы купите через бота, — сразу у всей партии.', { kb });
+  }
+  function setSig(uid, text) {
+    store.awaitSig = store.awaitSig.filter(x => x !== uid);
+    text = String(text || '').replace(/\s+/g, ' ').trim().slice(0, SIG_MAX);
+    if (!text) return sigScreen(uid);
+    store.sig[uid] = text;
+    d.scheduleSave();
+    const owned = botGiftsOf(uid).length;
+    const kb = [];
+    if (owned) kb.push([{ text:'Подписать и купленные раньше (' + owned + ')', data:'sigall' }]);
+    kb.push([{ text:'‹ Все подарки', data:'menu' }]);
+    say(uid, '✍️ Подпись сохранена: «' + text + '»\nОна будет у всех подарков, которые вы купите через бота.', { kb });
+  }
+  function signAll(uid) {
+    const sig = sigOf(uid), list = botGiftsOf(uid);
+    if (!sig) return sigScreen(uid);
+    list.forEach(g => { g.msg = sig; });
+    d.scheduleSave();
+    const u = users.get(uid);
+    d.safeSend(u && u.ws, { type:'user_gifts', userId:uid, gifts:userGifts.get(uid) || [], ordered:!!(u && u.giftsOrdered) });
+    say(uid, '✅ Подпись «' + sig + '» поставлена на ' + list.length + ' подарков.', { kb:[[{ text:'‹ Все подарки', data:'menu' }]] });
   }
 
   /** Нажатие кнопки под сообщением бота */
   function callback(uid, data) {
     data = String(data || '');
+    if (data !== 'sig') store.awaitSig = store.awaitSig.filter(x => x !== uid);
     if (data === 'menu') return menu(uid);
+    if (data === 'sig') return sigScreen(uid);
+    if (data === 'sigall') return signAll(uid);
+    if (data === 'sigdel') { delete store.sig[uid]; d.scheduleSave(); return say(uid, 'Подпись убрана. Новые подарки будут без подписи.', { kb:[[{ text:'‹ Все подарки', data:'menu' }]] }); }
     if (data === 'mute') {
       const i = store.muted.indexOf(uid);
       if (i === -1) store.muted.push(uid); else store.muted.splice(i, 1);
@@ -129,8 +174,17 @@ module.exports = function createGiftsBot(d) {
 
   return {
     BOT_ID,
-    /** Сообщение пользователя боту: любое — показать меню */
-    onMessage(uid, text) { setTimeout(() => menu(uid), 400); },
+    /** Сообщение боту: /sign текст или ответ на «отправьте подпись» — сохранить подпись, иначе меню */
+    onMessage(uid, text) {
+      const s = String(text || '').trim();
+      setTimeout(() => {
+        const m = /^\/sign(?:@\w+)?(?:\s+([\s\S]*))?$/i.exec(s);
+        if (m) return m[1] && m[1].trim() ? setSig(uid, m[1]) : sigScreen(uid);
+        if (store.awaitSig.includes(uid) && s && !s.startsWith('/') && !s.startsWith('{')) return setSig(uid, s);
+        store.awaitSig = store.awaitSig.filter(x => x !== uid);
+        menu(uid);
+      }, 400);
+    },
     handle(uid, msg) {
       if (!msg || msg.type !== 'gb_cb') return false;
       if (uid) callback(uid, msg.data);

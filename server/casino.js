@@ -19,7 +19,10 @@ const UP_EDGE       = 0.92;   // апгрейд: шанс = 92% от честн�
 const UP_MAX_CHANCE = 0.80;
 const UP_MIN_CHANCE = 0.01;
 const UP_MIN_STARS  = 10, MAX_STAKE = 5000000;
-const BANNED        = new Set(['durov_cap']); // нельзя ставить, выиграть и получить в казино
+// нельзя ставить, выиграть и получить в казино
+const BANNED        = new Set(['durov_cap',
+  // подарки 14.12.2026 — только магазин и бот Gifts
+  'calendar', 'evil_eye', 'electric_skull', 'toy_bear', 'bonded_ring', 'nail_bracelet', 'heart_locket', 'perfume_bottle']);
 const MAX_OPEN      = 10;     // сколько кейсов можно открыть за раз
 const SOLD_MULT     = 300;    // подарок распродан в магазине — в казино он стоит в 300 раз дороже
 const FEED_SIZE     = 15;
@@ -84,7 +87,7 @@ module.exports = function createCasino(d) {
   const { users, userGifts, GIFT_DEFS, NFT_MODELS_BY_GIFT, NFT_GRADIENTS, loans, giftStock, giftMarket } = d;
   const defOf = id => GIFT_DEFS.find(x => x.id === id);
   const playable = def => def && !def.hidden && !def.adminOnly && !BANNED.has(def.id);   // можно выиграть
-  const stakeable = def => def && !BANNED.has(def.id) && def.price > 0;                    // можно поставить (любой, кроме Durov Cap)
+  const stakeable = def => def && !BANNED.has(def.id) && def.price > 0;                    // можно поставить (любой, кроме BANNED)
   // распродан = лимитированный подарок, которого больше нет в магазине
   const soldOut = def => !!(def && def.limited && giftStock && !(giftStock.get(def.id) > 0));
   // Цена подарка — как на бирже VELO$IPE (текущий курс); распроданный в магазине — цена ×300;
