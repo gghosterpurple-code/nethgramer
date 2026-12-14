@@ -42,6 +42,9 @@ const CASE_DEFS = [
     { kind:'stars', amount:15 }, { kind:'stars', amount:40 }, { kind:'stars', amount:100 }, { kind:'stars', amount:250 },
     { kind:'gift', giftId:'wine' }, { kind:'gift', giftId:'cigarette' },
     { kind:'nft', giftId:'wine' }, { kind:'nft', giftId:'cigarette' } ] },
+  { id:'newyear', name:'Новый год', price:120, color:'#e0313b', items:[
+    { kind:'stars', amount:20 }, { kind:'stars', amount:50 }, { kind:'stars', amount:150 }, { kind:'stars', amount:400 },
+    { kind:'gift', giftId:'mittens' }, { kind:'gift', giftId:'candy_cane' }, { kind:'gift', giftId:'new_year_sock' }, { kind:'gift', giftId:'santa_hat' } ] },
   { id:'cats', name:'Котики', price:150, color:'#ff9f0a', items:[
     { kind:'stars', amount:30 }, { kind:'stars', amount:80 }, { kind:'stars', amount:200 }, { kind:'stars', amount:500 },
     { kind:'gift', giftId:'scared_cat' }, { kind:'gift', giftId:'heart' }, { kind:'gift', giftId:'spy_agaric' }, { kind:'gift', giftId:'cake' },
@@ -78,13 +81,16 @@ const CASE_DEFS = [
 const rnd = () => crypto.randomBytes(6).readUIntBE(0, 6) / 2 ** 48;
 
 module.exports = function createCasino(d) {
-  const { users, userGifts, GIFT_DEFS, NFT_MODELS_BY_GIFT, NFT_GRADIENTS, loans, giftStock } = d;
+  const { users, userGifts, GIFT_DEFS, NFT_MODELS_BY_GIFT, NFT_GRADIENTS, loans, giftStock, giftMarket } = d;
   const defOf = id => GIFT_DEFS.find(x => x.id === id);
   const playable = def => def && !def.hidden && !def.adminOnly && !BANNED.has(def.id);   // можно выиграть
   const stakeable = def => def && !BANNED.has(def.id) && def.price > 0;                    // можно поставить (любой, кроме Durov Cap)
   // распродан = лимитированный подарок, которого больше нет в магазине
   const soldOut = def => !!(def && def.limited && giftStock && !(giftStock.get(def.id) > 0));
-  const baseValue = def => def.price * (soldOut(def) ? SOLD_MULT : 1);
+  // Цена подарка — как на бирже VELO$IPE (текущий курс); распроданный в магазине — цена ×300;
+  // подарки, которых нет на бирже (скрытые), — по цене магазина
+  const rateOf = def => { const g = giftMarket && giftMarket.get(def.id); return g && g.rate > 0 ? g.rate : 0; };
+  const baseValue = def => soldOut(def) ? Math.max(def.price * SOLD_MULT, rateOf(def)) : (rateOf(def) || def.price);
   const giftValue = (giftId, nft) => { const def = defOf(giftId); return def ? Math.round(baseValue(def) * (nft ? NFT_MULT : 1)) : 0; };
   const prizeValue = p => p.kind === 'stars' ? p.amount : giftValue(p.giftId, p.kind === 'nft');
   const itemValue = g => {
@@ -114,7 +120,7 @@ module.exports = function createCasino(d) {
   }
   let caseCache = { sig:null, list:[] };
   function cases() {
-    const sig = GIFT_DEFS.filter(soldOut).map(x => x.id).join(',');
+    const sig = GIFT_DEFS.map(x => x.id + (soldOut(x) ? '!' : '') + Math.round(baseValue(x))).join(',');
     if (sig !== caseCache.sig) caseCache = { sig, list:CASE_DEFS.map(buildCase) };
     return caseCache.list;
   }

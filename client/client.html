@@ -3774,6 +3774,25 @@ html.dark .cz-res-card{background:#1f2c3a}
 .mk-buy:active{transform:scale(.93)}
 .mk-buy:disabled{opacity:.5}
 .mk-buy.ghost{background:rgba(127,127,127,.14);color:var(--text)}
+
+/* бот Gifts */
+.bubble.gb-bub{min-width:min(280px,70vw)}
+.gb-card{position:relative;margin:-2px -4px 8px;height:150px;border-radius:14px;overflow:hidden;
+  background:radial-gradient(90% 80% at 50% 35%,rgba(255,255,255,.35),transparent 70%),linear-gradient(135deg,#7b5cff,#e84393)}
+.gb-still{position:absolute;left:50%;top:10px;width:104px;height:104px;margin-left:-52px}
+.gb-still img,.gb-still canvas{width:100%!important;height:100%!important;object-fit:contain}
+.gb-cap{position:absolute;left:10px;right:10px;bottom:8px;display:flex;align-items:center;justify-content:space-between;color:#fff;font-size:14px}
+.gb-cap b{font-weight:600;text-shadow:0 1px 4px rgba(0,0,0,.25)}
+.gb-cap span{display:flex;align-items:center;gap:3px;padding:3px 9px;border-radius:10px;background:rgba(0,0,0,.25);font-weight:600;font-size:13px}
+.gb-cap img{width:14px;height:14px}
+.gb-kb{display:flex;flex-direction:column;gap:5px;margin:10px -4px 2px}
+.gb-kr{display:flex;gap:5px}
+.gb-b{flex:1;min-width:0;padding:9px 8px;border:0;border-radius:11px;background:rgba(123,92,255,.12);color:#7b5cff;font:500 13.5px "Roboto",sans-serif;
+  cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:transform .25s var(--spring,ease),background .2s}
+html.dark .gb-b{background:rgba(160,140,255,.16);color:#b3a4ff}
+.gb-b:hover{background:rgba(123,92,255,.2)}
+.gb-b:active{transform:scale(.95)}
+.gb-b.busy{opacity:.55}
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/lottie-web/5.12.2/lottie.min.js"></script>
 </head>
@@ -4311,6 +4330,23 @@ const BOTS = [
     lastMsg: 'Добро пожаловать!',
     time: '',
     unread: 1,
+    messages: [],
+  },
+  {
+    id: 'bot_gifts',
+    name: 'Gifts',
+    username: '@GiftsBot',
+    verifiedOrg: 'Nethgram',
+    desc: 'Официальный бот подарков: покупка оптом до 30% тиража и новинки магазина',
+    type: 'bot',
+    initials: 'G',
+    color: 'linear-gradient(135deg,#7b5cff,#e84393)',
+    avatarUrl: '/assets/giftsbot.jpg',
+    online: true,
+    status: 'бот',
+    lastMsg: 'Напишите /start, чтобы купить подарки оптом',
+    time: '',
+    unread: 0,
     messages: [],
   },
 ];
@@ -6253,13 +6289,41 @@ function appendMsg(area, msg, c, i) {
 
   row.innerHTML = `
     ${avaHtml}
-    <div class="bubble${(!nextMsg || nextMsg.from !== msg.from) ? ' tail' : ''}">
-      ${linkifyText(msg.text).replace(/\n/g,'<br>')}${loanCaseButtons(msg)}
+    <div class="bubble${(!nextMsg || nextMsg.from !== msg.from) ? ' tail' : ''}${msg.from === 'bot_gifts' && msg.gbGift ? ' gb-bub' : ''}">
+      ${gbCard(msg)}${linkifyText(msg.text).replace(/\n/g,'<br>')}${loanCaseButtons(msg)}${gbButtons(msg)}
       <span class="bmeta"><span class="btime">${msg.time}</span>${isOut ? ((msg.read || msg.seen || msg.readAt) ? TICK2 : TICK1) : ''}</span>
     </div>
   `;
   groupWithPrev(area, row, msg.from);
   area.appendChild(row);
+  if (msg.from === 'bot_gifts') gbMount(row);
+}
+
+// ── Бот Gifts: карточка подарка и кнопки под сообщением ──
+function gbCard(msg) {
+  if (msg.from !== 'bot_gifts' || !msg.gbGift) return '';
+  const g = GIFTS.find(x => x.id === msg.gbGift);
+  return '<div class="gb-card"><div class="gb-still" data-gb="' + mxEsc(msg.gbGift) + '"></div>' +
+    (g ? '<div class="gb-cap"><b>' + mxEsc(g.name) + '</b><span><img src="' + STAR_IMG + '" alt="">' + g.price.toLocaleString('ru-RU') + '</span></div>' : '') + '</div>';
+}
+function gbButtons(msg) {
+  if (msg.from !== 'bot_gifts' || !Array.isArray(msg.kb) || !msg.kb.length) return '';
+  return '<div class="gb-kb">' + msg.kb.map(row => '<div class="gb-kr">' + (Array.isArray(row) ? row : []).map(b =>
+    '<button type="button" class="gb-b" data-d="' + mxEsc(b.data || '') + '"' + (b.confirm ? ' data-c="' + mxEsc(b.confirm) + '"' : '') +
+    ' onclick="event.stopPropagation();gbPress(this)">' + mxEsc(b.text || '') + '</button>').join('') + '</div>').join('') + '</div>';
+}
+function gbMount(row) {
+  row.querySelectorAll('.gb-still[data-gb]').forEach(el => {
+    const id = el.dataset.gb; el.removeAttribute('data-gb');
+    try { renderGiftFallback(el, id); } catch (e) {}
+    try { mountGiftStill(el, id); } catch (e) {}
+  });
+}
+function gbPress(btn) {
+  if (btn.dataset.c && !confirm(btn.dataset.c)) return;
+  btn.classList.add('busy');
+  setTimeout(() => btn.classList.remove('busy'), 900);
+  if (!wsSend({ type:'gb_cb', data:btn.dataset.d })) showToast('Нет соединения', 'Попробуйте ещё раз', '⚠️', '#e74c3c');
 }
 
 // Кнопки решений по просроченному кредиту (видит только админ в чате с ботом)
@@ -7570,6 +7634,9 @@ const GIFTS = [
   { id:'light_sword',  name:'Light Sword',  price:1000,    stock:50,  limited:true  },
   { id:'frog',         name:'Frog',         price:750,     stock:30,  limited:true  },
   { id:'hat',          name:'Hat',          price:5000,    stock:75,  limited:true  },
+  { id:'mittens',       name:'Mittens',       price:25,  stock:30, limited:true },
+  { id:'new_year_sock', name:'New Year Sock', price:200, stock:30, limited:true },
+  { id:'santa_hat',     name:'Santa Hat',     price:500, stock:30, limited:true },
   { id:'test_nft',     name:'Test NFT',     price:1500,  stock:50,   limited:true,  adminOnly:true },
   { id:'test_nft_1',   name:'Test NFT 1',   price:7777,  stock:5,    limited:true,  adminOnly:true },
   { id:'Shard_test',   name:'Shard test',   price:999,   stock:25,   limited:true,  adminOnly:true },
@@ -7637,7 +7704,7 @@ const GIFT_FALLBACK_EMOJI = {
   candy_cane:'🍬', wine:'🍷', lollipop:'🍭', scared_cat:'🐈', heart:'❤', spy_agaric:'🍄',
   cake:'🍰', astral_shard:'🔮', plush_pepe:'🐸', duck:'🦆', durov_cap:'🧢', lime:'🍋',
   zombie:'🧟', facepalm:'🤦', medal:'🏅', peach:'🍑', rolex_watch:'⌚', signet_ring:'💍', cigarette:'🚬', light_sword:'⚔️', frog:'🐸', hat:'🎩', test_gift_1:'🎁', test_gift_2:'🎁', test_nft:'✨',
-  test_nft_1:'✨', Shard_test:'💎', Test_flower:'🌸'
+  test_nft_1:'✨', Shard_test:'💎', Test_flower:'🌸', mittens:'🧤', new_year_sock:'🧦', santa_hat:'🎅'
 };
 
 function getLottie() {

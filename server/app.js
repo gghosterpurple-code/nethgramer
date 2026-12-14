@@ -123,6 +123,9 @@ const GIFT_DEFS = [
   { id:'light_sword', name:'Light Sword', price:1000,    stock:50,  limited:true  },
   { id:'frog',        name:'Frog',        price:750,     stock:30,  limited:true  },
   { id:'hat',         name:'Hat',         price:5000,    stock:75,  limited:true  },
+  { id:'mittens',       name:'Mittens',        price:25,  stock:30, limited:true },
+  { id:'new_year_sock', name:'New Year Sock',  price:200, stock:30, limited:true },
+  { id:'santa_hat',     name:'Santa Hat',      price:500, stock:30, limited:true },
   { id:'test_gift_1', name:'Test Gift 1', price:10,    stock:5,     limited:true,  adminOnly:true },
   { id:'test_gift_2', name:'Test Gift 2', price:15,    stock:10,    limited:true,  adminOnly:true },
   { id:'test_nft',    name:'Test NFT',    price:1500,  stock:50,    limited:true,  adminOnly:true },
@@ -193,6 +196,18 @@ const NFT_MODELS_BY_GIFT = {
     {id:'bleached',name:'Bleached'},{id:'emerald',name:'Emerald'},{id:'pepe',name:'Pepe'},
     {id:'prime_night',name:'Prime Night'},{id:'rafa',name:'Rafa'},{id:'ruby',name:'Ruby'},
     {id:'shrek',name:'Shrek'},
+  ],
+  peach: [
+    {id:'new_year_peach',name:'New Year Peach'},{id:'black_peach',name:'Black Peach'},{id:'caramel_red',name:'Caramel Red'},
+    {id:'clear_sky',name:'Clear Sky'},{id:'cutout',name:'Cutout'},{id:'impeached',name:'Impeached'},
+    {id:'morning_star',name:'Morning Star'},{id:'pink_cupid',name:'Pink Cupid'},{id:'ruby_red',name:'Ruby Red'},
+    {id:'spoiled',name:'Spoiled'},
+  ],
+  santa_hat: [
+    {id:'durov_hat',name:'Durov Hat'},{id:'santa_grinch',name:'Grinch'},{id:'jingle_bells',name:'Jingle Bells'},
+    {id:'kfc',name:'KFC'},{id:'night_cap',name:'Night Cap'},{id:'nighttime',name:'Nighttime'},
+    {id:'panda_puff',name:'Panda Puff'},{id:'sunrise',name:'Sunrise'},{id:'sweet_cane',name:'Sweet Cane'},
+    {id:'yule_hat',name:'Yule Hat'},
   ],
 };
 
@@ -318,6 +333,7 @@ const MAX_POS_STARS = 500000;      // максимум вложений в од�
 const MAX_POS_VLP   = 100;         // максимум вложений в один актив, в $VLP
 const LIQ_LEVEL = 0.1;             // ликвидация, когда от вложенного осталось 10%            // каждая сделка двигает курс на 1%
 const giftMarket  = new Map();     // giftId -> {rate, prevRate, series, stock, ev, trend}
+const gbStore = {};   // бот Gifts: known — известные подарки, muted, daily (server/giftsbot.js)
 const marketStore = { listings:[], sold:[] }; // маркетплейс номеров и юзернеймов (server/market.js)
 const nftListings = [];            // [{id, sellerId, sellerName, price, ts, nft}]
 // hidden — подарок скрыт: не продаётся в магазине, не торгуется на бирже, не возвращается; у владельцев остаётся
@@ -1248,7 +1264,7 @@ function serializeVelosipe() {
   const mapObj = m => { const o = {}; for (const [k, v] of m) o[k] = v; return o; };
   const assets = {}; for (const [id, a] of assetsMarket) assets[id] = a;
   return { market:velosipe, users:mapObj(userVelosipe), trades:mapObj(velosipeTrades), positions:mapObj(userPositions), assets, news:marketNews,
-           giftMarket:mapObj(giftMarket), gmDropAt, econ, loans:mapObj(loans), loanHistory:mapObj(loanHistory), loanAdmins:mapObj(loanAdmins), nftListings, market2:marketStore, assetScaleVer, nsc:mapObj(userNsc), walletTx:mapObj(walletTx), nscDeposits:mapObj(nscDeposits) };
+           giftMarket:mapObj(giftMarket), gmDropAt, econ, loans:mapObj(loans), loanHistory:mapObj(loanHistory), loanAdmins:mapObj(loanAdmins), nftListings, market2:marketStore, giftsBot:gbStore, assetScaleVer, nsc:mapObj(userNsc), walletTx:mapObj(walletTx), nscDeposits:mapObj(nscDeposits) };
 }
 function loadVelosipe(d) {
   if (!d) return;
@@ -1265,6 +1281,7 @@ function loadVelosipe(d) {
   for (const [k, v] of Object.entries(d.loanAdmins || {})) loanAdmins.set(k, v);
   if (d.econ && typeof d.econ === 'object') for (const k of Object.keys(econ)) if (typeof d.econ[k] === typeof econ[k] && d.econ[k]) econ[k] = d.econ[k];
   if (Array.isArray(d.nftListings)) { nftListings.length = 0; nftListings.push(...d.nftListings); }
+  if (d.giftsBot && typeof d.giftsBot === 'object') Object.assign(gbStore, d.giftsBot);
   if (d.market2) { marketStore.listings = Array.isArray(d.market2.listings) ? d.market2.listings : []; marketStore.sold = Array.isArray(d.market2.sold) ? d.market2.sold : []; }
   for (const [k, v] of Object.entries(d.nsc || {})) { const n = Number(v); if (Number.isFinite(n) && n > 0) userNsc.set(k, Math.floor(n)); }
   for (const [k, v] of Object.entries(d.walletTx || {})) if (Array.isArray(v)) walletTx.set(k, v);
@@ -1743,7 +1760,7 @@ function unwearIfWorn(uid, ts) {
 }
 // ── Казино: кейсы, ракета, апгрейд (server/casino.js) ──
 const casino = require('./casino')({
-  users, userGifts, giftStock, GIFT_DEFS, NFT_MODELS_BY_GIFT, NFT_GRADIENTS, loans,
+  users, userGifts, giftStock, giftMarket, GIFT_DEFS, NFT_MODELS_BY_GIFT, NFT_GRADIENTS, loans,
   starsOf, trySpendStars, addStarsTo, nextFreeNftNumber, pushGiftUnique, unwearIfWorn,
   scheduleSave: () => scheduleSave(), starsSyncMsg, econFor, safeSend: (ws, o) => safeSend(ws, o),
 });
@@ -1813,8 +1830,17 @@ const BOTS = {
     initials:'N', color:'linear-gradient(135deg,#2aabee,#1565c0)',
     avatarType:'logo', online:true, status:'Всегда в сети',
   },
+  gifts: {
+    id:'bot_gifts', name:'Gifts', username:'@GiftsBot', verifiedOrg:'Nethgram',
+    desc:'Официальный бот подарков: покупка оптом и новинки', type:'bot',
+    initials:'G', color:'linear-gradient(135deg,#7b5cff,#e84393)', avatarUrl:'/assets/giftsbot.jpg',
+    avatarType:'img', online:true, status:'бот',
+  }
 };
 
+const giftsBot = require('./giftsbot')({ users, GIFT_DEFS, giftStock, userGifts, store:gbStore,
+  globalSoldOut: () => globalSoldOut, trySpendStars, starsSyncMsg, pushGiftUnique, botReply, pushBotMsg, chatKey, pushNotify,
+  scheduleSave: () => scheduleSave(), safeSend: (ws, o) => safeSend(ws, o), broadcastAll: (ex, o) => broadcastAll(ex, o) });
 const market = require('./market')({ users, channels, premiumUsernames, BOTS, store:marketStore,
   trySpendStars, addStarsTo, econFor, starsSyncMsg, scheduleSave: () => scheduleSave(),
   safeSend: (ws, o) => safeSend(ws, o), broadcastAll: (ex, o) => broadcastAll(ex, o) });
@@ -2760,6 +2786,7 @@ server.on('upgrade', (req, socket) => {
     if (pushOwner) return;
     if (casino.handle(userId, msg, send)) return;
     if (market.handle(userId, msg, send)) return;
+    if (giftsBot.handle(userId, msg)) return;
     if (!userId && ['create_channel','update_name','set_username','check_username'].includes(msg.type)) {
       send({ type:'session_lost' });
       return;
@@ -3485,6 +3512,7 @@ server.on('upgrade', (req, socket) => {
           if (!taken) taken = isPremiumUsernameTaken(lower, userId);
           // Редкие юзернеймы с маркетплейса — только покупкой
           if (!taken && market.isReservedUsername(lower)) taken = true;
+          if (!taken && Object.values(BOTS).some(b => String(b.username).replace(/^@/, '').toLowerCase() === lower)) taken = true;
           if (taken) { send({ type:'username_taken', username: newUname }); break; }
         }
         u.username = newUname;
@@ -3543,6 +3571,12 @@ server.on('upgrade', (req, socket) => {
             pushBotMsg(key, reply);
             send({ type:'message', chatWith:'bot_random', message:reply });
           }
+          break;
+        }
+
+        if (toId === 'bot_gifts') {
+          pushBotMsg(chatKey(userId, 'bot_gifts'), newMsg);
+          giftsBot.onMessage(userId, msg.text);
           break;
         }
 
@@ -4655,6 +4689,7 @@ server.on('upgrade', (req, socket) => {
 });
 
 server.listen(PORT, () => {
+  try { giftsBot.checkNewGifts(); } catch (e) { console.error('Gifts bot:', e.message); }
   console.log('\n🚀 Nethgram сервер запущен!');
   console.log('📱 Открой в браузере: http://localhost:' + PORT);
   console.log('💻 Консольные команды: /setDev @юзернейм | /alogs | /help\n');
