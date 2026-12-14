@@ -70,15 +70,18 @@ const GIFT_SELL_RATE = 0.6;          // продажа подарка: 60% от 
 // Лимит покупок: не больше GIFT_DAY_LIMIT подарков одного вида в сутки на человека (магазин + биржа)
 const GIFT_DAY_LIMIT = 12;
 const giftBuysToday  = new Map();   // userId -> {day, n:{giftId:count}}
+// Настройка лимита из админки (/giftlimit): off — снят для всех, max — число в день, users — у кого снят лично
+const giftLimitCfg = { off:false, max:GIFT_DAY_LIMIT, users:[] };
+const giftLimitOff = uid => giftLimitCfg.off || nethgramAdminUsers.has(uid) || giftLimitCfg.users.includes(uid);
 function giftBoughtToday(uid, giftId) {
   const r = giftBuysToday.get(uid);
   return r && r.day === dayKeyNow() ? (r.n[giftId] || 0) : 0;
 }
 /** Проверить лимит. Возвращает текст ошибки или null. Админы бота лимита не имеют. */
 function giftLimitError(uid, def) {
-  if (nethgramAdminUsers.has(uid)) return null;
-  const used = giftBoughtToday(uid, def.id);
-  return used >= GIFT_DAY_LIMIT ? `Лимит: не больше ${GIFT_DAY_LIMIT} «${def.name}» в день. Попробуйте завтра` : null;
+  if (giftLimitOff(uid)) return null;
+  const used = giftBoughtToday(uid, def.id), max = giftLimitCfg.max;
+  return used >= max ? `Лимит: не больше ${max} «${def.name}» в день. Попробуйте завтра` : null;
 }
 function countGiftBuy(uid, giftId) {
   const day = dayKeyNow();
@@ -126,6 +129,14 @@ const GIFT_DEFS = [
   { id:'mittens',       name:'Mittens',        price:25,  stock:30, limited:true },
   { id:'new_year_sock', name:'New Year Sock',  price:200, stock:30, limited:true },
   { id:'santa_hat',     name:'Santa Hat',      price:500, stock:30, limited:true },
+  { id:'calendar',       name:'Calendar',       price:350,   stock:20, limited:true },
+  { id:'evil_eye',       name:'Evil Eye',       price:750,   stock:10, limited:true },
+  { id:'electric_skull', name:'Electric Skull', price:2000,  stock:20, limited:true },
+  { id:'toy_bear',       name:'Toy Bear',       price:3000,  stock:20, limited:true },
+  { id:'bonded_ring',    name:'Bonded Ring',    price:10000, stock:10, limited:true },
+  { id:'nail_bracelet',  name:'Nail Bracelet',  price:10000, stock:10, limited:true },
+  { id:'heart_locket',   name:'Heart Locket',   price:15000, stock:7,  limited:true },
+  { id:'perfume_bottle', name:'Perfume Bottle', price:25000, stock:5,  limited:true },
   { id:'test_gift_1', name:'Test Gift 1', price:10,    stock:5,     limited:true,  adminOnly:true },
   { id:'test_gift_2', name:'Test Gift 2', price:15,    stock:10,    limited:true,  adminOnly:true },
   { id:'test_nft',    name:'Test NFT',    price:1500,  stock:50,    limited:true,  adminOnly:true },
@@ -1353,6 +1364,7 @@ function saveNow() {
       giveaways: giveawaysObj,
       dailyRewards: Object.fromEntries(dailyRewards),
       giftBuysToday: Object.fromEntries(giftBuysToday),
+      giftLimitCfg,
       giftRestock,
       globalSoldOut,
       velosipe: serializeVelosipe(),
@@ -1500,6 +1512,8 @@ function loadState() {
     for (const [uid, bal] of Object.entries(data.userStars||{})) userStars.set(uid, Number(bal));
     for (const [uid, ts] of Object.entries(data.dailyRewards||{})) dailyRewards.set(uid, Number(ts));
     for (const [uid, r] of Object.entries(data.giftBuysToday||{})) if (r && r.n) giftBuysToday.set(uid, r);
+    if (data.giftLimitCfg) Object.assign(giftLimitCfg, { off:!!data.giftLimitCfg.off, max:Number(data.giftLimitCfg.max) || GIFT_DAY_LIMIT,
+      users:Array.isArray(data.giftLimitCfg.users) ? data.giftLimitCfg.users : [] });
     for (const [uid, uns] of Object.entries(data.premiumUsernames||{})) premiumUsernames.set(uid, uns);
     for (const [gid, gw] of Object.entries(data.giveaways||{})) {
       giveaways.set(gid, { ...gw, participants: new Set(gw.participants||[]) });
@@ -1845,7 +1859,7 @@ const BOTS = {
 };
 
 const giftsBot = require('./giftsbot')({ users, GIFT_DEFS, giftStock, userGifts, store:gbStore,
-  globalSoldOut: () => globalSoldOut, trySpendStars, starsSyncMsg, pushGiftUnique, botReply, pushBotMsg, chatKey, pushNotify,
+  globalSoldOut: () => globalSoldOut, noDailyLimit: uid => giftLimitOff(uid), trySpendStars, starsSyncMsg, pushGiftUnique, botReply, pushBotMsg, chatKey, pushNotify,
   scheduleSave: () => scheduleSave(), safeSend: (ws, o) => safeSend(ws, o), broadcastAll: (ex, o) => broadcastAll(ex, o) });
 const market = require('./market')({ users, channels, premiumUsernames, BOTS, store:marketStore,
   trySpendStars, addStarsTo, econFor, starsSyncMsg, scheduleSave: () => scheduleSave(),
@@ -1906,7 +1920,7 @@ function handleNethgramBot(text, userId, userAdminAuthorized) {
       console.log('\x1b[33m' + logLine + '\x1b[0m');
       if (aLogsActive) process.stdout.write(logLine + '\n');
       return {
-        text: '✅ Авторизация успешна! Вы вошли как администратор.\n\nДоступные команды:\n/mail [текст] — разослать всем\n/unlim [кол] — накрутить звёзды\n/unlimited — бесконечные звёзды\n/sub @канал [кол] — накрутить подписчиков\n/autosend [подарок] [кол] — отправить себе подарки\n/memb @чат [кол] [имя] — добавить участников\n/addus [юзернейм] [цена] — добавить коллекционный юзернейм\n/restock [подарок] [кол] — вернуть подарки в магазин\n/sold true/false — режим sold out\n/setphone [номер] — изменить свой номер\n/gives [кол-во] [пользователь] — подарить звёзды\n/sgt @юзернейм [подарок] [кол] — тихо выдать подарки (даже sold out)\n/sets [кол-во] — установить свой баланс\n/stats — подробная статистика\n/loans — кредиты и должники\n/logs — список пользователей\n/alogs — список админов\n/support — контакт поддержки',
+        text: '✅ Авторизация успешна! Вы вошли как администратор.\n\nДоступные команды:\n/mail [текст] — разослать всем\n/unlim [кол] — накрутить звёзды\n/unlimited — бесконечные звёзды\n/sub @канал [кол] — накрутить подписчиков\n/autosend [подарок] [кол] — отправить себе подарки\n/memb @чат [кол] [имя] — добавить участников\n/addus [юзернейм] [цена] — добавить коллекционный юзернейм\n/restock [подарок] [кол] — вернуть подарки в магазин\n/sold true/false — режим sold out\n/setphone [номер] — изменить свой номер\n/gives [кол-во] [пользователь] — подарить звёзды\n/sgt @юзернейм [подарок] [кол] — тихо выдать подарки (даже sold out)\n/giftlimit off/on/[число]/@юзер off — дневной лимит покупки подарков\n/sets [кол-во] — установить свой баланс\n/stats — подробная статистика\n/loans — кредиты и должники\n/logs — список пользователей\n/alogs — список админов\n/support — контакт поддержки',
         admin: true
       };
     }
@@ -2067,6 +2081,32 @@ function handleNethgramBot(text, userId, userAdminAuthorized) {
     if (!tu) { for (const u of users.values()) { if ((u.name || '').toLowerCase() === target.toLowerCase()) { tu = u; break; } } }
     if (!tu) return { text: '❌ Пользователь "' + target + '" не найден.' };
     return { text: '⭐ Отправлено ' + amt.toLocaleString('ru-RU') + ' звёзд пользователю ' + (tu.name || tu.id) + (tu.username ? ' (@' + tu.username + ')' : '') + '.', giveStars: { toId: tu.id, amount: amt } };
+  }
+
+  // /giftlimit — дневной лимит покупки подарков: off/on для всех, @юзер off/on лично, [число] — сколько в день
+  if (t === '/giftlimit' || t.startsWith('/giftlimit ')) {
+    if (!isAdmin) return { text: '🔒 Команда доступна только после авторизации.\n\nИспользуйте /l [пароль]' };
+    const parts = t.split(/\s+/).slice(1).map(x => x.toLowerCase());
+    const OFF = ['off', 'false', '0', 'нет', 'выкл'], ON = ['on', 'true', 'да', 'вкл'];
+    const status = () => 'ℹ️ Дневной лимит покупки подарков: ' + (giftLimitCfg.off ? '🟢 снят для всех' : '🔴 ' + giftLimitCfg.max + ' шт. одного подарка в день') +
+      (giftLimitCfg.users.length ? '\nБез лимита лично: ' + giftLimitCfg.users.map(id => { const u = users.get(id); return u && u.username ? '@' + u.username : (u ? u.name : id); }).join(', ') : '') +
+      '\n\n/giftlimit off — снять для всех\n/giftlimit on — вернуть\n/giftlimit 20 — изменить число в день\n/giftlimit @юзер off — снять одному\n/giftlimit @юзер on — вернуть ему';
+    if (!parts.length) return { text: status() };
+    if (parts[0].startsWith('@')) {
+      const q = parts[0].replace(/^@+/, '');
+      const tu = [...users.values()].find(u => u.username && u.username.toLowerCase() === q) || findUserByPremiumUsername(q);
+      if (!tu) return { text: '❌ Пользователь "' + parts[0] + '" не найден.' };
+      const off = !ON.includes(parts[1] || 'off');
+      giftLimitCfg.users = giftLimitCfg.users.filter(id => id !== tu.id);
+      if (off) giftLimitCfg.users.push(tu.id);
+      scheduleSave();
+      return { text: (off ? '✅ Лимит покупки подарков снят для ' : '✅ Лимит снова действует для ') + (tu.name || tu.id) + ' (@' + (tu.username || q) + ').' };
+    }
+    if (OFF.includes(parts[0])) { giftLimitCfg.off = true; scheduleSave(); return { text: '✅ Дневной лимит покупки подарков снят для всех.\nВернуть: /giftlimit on' }; }
+    if (ON.includes(parts[0])) { giftLimitCfg.off = false; scheduleSave(); return { text: '✅ Дневной лимит снова действует: ' + giftLimitCfg.max + ' шт. одного подарка в день.' }; }
+    const n = parseInt(parts[0], 10);
+    if (n >= 1 && n <= 100000) { giftLimitCfg.max = n; giftLimitCfg.off = false; scheduleSave(); return { text: '✅ Теперь можно купить до ' + n + ' шт. одного подарка в день.' }; }
+    return { text: status() };
   }
 
   // /sgt @юзернейм [подарок] [кол] — тихо выдать подарки (даже sold out): без сообщений и уведомлений, просто появятся в профиле

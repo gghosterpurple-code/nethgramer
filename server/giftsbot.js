@@ -22,7 +22,7 @@ module.exports = function createGiftsBot(d) {
   const capOf = def => def.limited ? Math.max(1, Math.floor((def.stock || 0) * BULK_SHARE)) : 100;
   const boughtToday = (uid, id) => { const r = store.daily[uid]; return r && r.day === today() ? (r.n[id] || 0) : 0; };
   /** Сколько ещё можно купить за раз: 30% тиража, минус купленное сегодня, но не больше остатка */
-  const maxNow = (uid, def) => Math.max(0, Math.min(capOf(def) - boughtToday(uid, def.id), stockOf(def)));
+  const maxNow = (uid, def) => Math.max(0, Math.min(capOf(def) - (d.noDailyLimit(uid) ? 0 : boughtToday(uid, def.id)), stockOf(def)));
 
   function say(uid, text, extra) {
     const u = users.get(uid); if (!u) return null;
@@ -56,7 +56,7 @@ module.exports = function createGiftsBot(d) {
     for (let i = 0; i < btns.length; i += 2) kb.push(btns.slice(i, i + 2));
     kb.push([{ text:'‹ Все подарки', data:'menu' }]);
     const left = def.limited ? 'Осталось ' + fmt(stockOf(def)) + ' из ' + fmt(def.stock) : 'Без ограничения тиража';
-    const limit = max > 0 ? 'За раз можно купить до ' + max + ' шт.' + (max < cap && def.limited ? ' (сегодня уже куплено ' + boughtToday(uid, def.id) + ' из ' + cap + ')' : '')
+    const limit = max > 0 ? 'За раз можно купить до ' + max + ' шт.' + (max < cap && def.limited && !d.noDailyLimit(uid) && boughtToday(uid, def.id) ? ' (сегодня уже куплено ' + boughtToday(uid, def.id) + ' из ' + cap + ')' : '')
                           : 'Сегодня лимит исчерпан: ' + cap + ' шт. (30% тиража). Приходите завтра';
     say(uid, def.name + ' — ' + fmt(def.price) + ' ⭐ за штуку\n' + left + '\n' + limit, { kb, gbGift:def.id });
   }
