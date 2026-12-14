@@ -228,7 +228,7 @@ const NFT_GRADIENTS = [
   {name:'Toxic',      css:'linear-gradient(135deg,#56ab2f,#a8e063)'},
 ];
 
-const NFT_UPGRADEABLE = new Set(['scared_cat','wine','plush_pepe','astral_shard','candy_cane','spy_agaric','rolex_watch','cigarette','duck','cake']);
+const NFT_UPGRADEABLE = new Set(['scared_cat','wine','plush_pepe','astral_shard','candy_cane','spy_agaric','rolex_watch','cigarette','duck','cake','peach','santa_hat']);
 
 // ── VELO$IPE ECONOMY ──────────────────────────────────────────────
 // Игровая валюта внутри Nethgram. Не настоящая криптовалюта.
