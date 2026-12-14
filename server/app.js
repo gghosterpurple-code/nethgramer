@@ -226,6 +226,12 @@ const NFT_GRADIENTS = [
   {name:'Neon City',  css:'linear-gradient(135deg,#12c2e9,#f64f59,#c471ed)'},
   {name:'Sakura',     css:'linear-gradient(135deg,#f8b4d9,#ff6fa8)'},
   {name:'Toxic',      css:'linear-gradient(135deg,#56ab2f,#a8e063)'},
+  {name:'Amethyst',   css:'linear-gradient(135deg,#9d50bb,#6e48aa)'},
+  {name:'Ocean',      css:'linear-gradient(135deg,#2193b0,#6dd5ed)'},
+  {name:'Cyberpunk',  css:'linear-gradient(135deg,#fc00ff,#00dbde)'},
+  {name:'Peach Fuzz', css:'linear-gradient(135deg,#ffb88c,#de6262)'},
+  {name:'Frost',      css:'linear-gradient(135deg,#e0eafc,#8e9eab)'},
+  {name:'Royal',      css:'linear-gradient(135deg,#2f0743,#41295a,#c9a227)'},
 ];
 
 const NFT_UPGRADEABLE = new Set(['scared_cat','wine','plush_pepe','astral_shard','candy_cane','spy_agaric','rolex_watch','cigarette','duck','cake','peach','santa_hat']);

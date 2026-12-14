@@ -3793,6 +3793,11 @@ html.dark .gb-b{background:rgba(160,140,255,.16);color:#b3a4ff}
 .gb-b:hover{background:rgba(123,92,255,.2)}
 .gb-b:active{transform:scale(.95)}
 .gb-b.busy{opacity:.55}
+
+/* Apple-эмодзи */
+img.ae-emoji{display:inline-block;width:1.25em;height:1.25em;margin:0 .05em;vertical-align:-.27em;object-fit:contain;-webkit-user-drag:none}
+.msg-ta img.ae-emoji{width:1.3em;height:1.3em}
+.ep-item img.ae-emoji,.ep-grid img.ae-emoji{width:28px;height:28px;margin:0;vertical-align:middle}
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/lottie-web/5.12.2/lottie.min.js"></script>
 </head>
@@ -9424,7 +9429,7 @@ function richInput(el) {
     let out = '';
     const walk = node => node.childNodes.forEach(n => {
       if (n.nodeType === 3) out += n.nodeValue;
-      else if (n.nodeName === 'IMG') out += n.dataset.e ? '[[e:' + n.dataset.e + ']]' : '';
+      else if (n.nodeName === 'IMG') out += n.dataset.e ? '[[e:' + n.dataset.e + ']]' : (n.dataset.u || '');
       else if (n.nodeName === 'BR') out += '\n';
       else if (n.nodeType === 1) { if ((n.nodeName === 'DIV' || n.nodeName === 'P') && out && !out.endsWith('\n')) out += '\n'; walk(n); }
     });
@@ -9469,8 +9474,103 @@ function richInput(el) {
   el.addEventListener('drop', e => e.preventDefault());
   el.addEventListener('keydown', e => { if (e.key === 'Enter' && e.shiftKey) { e.preventDefault(); document.execCommand('insertLineBreak'); } });
   el.addEventListener('input', () => { if (el.innerHTML && !el.querySelector('img') && !el.textContent.trim()) el.innerHTML = ''; });
+  el.addEventListener('input', () => { try { appleEmojiInput(el); } catch (e) {} });
   return el;
 }
+
+// ===== Apple-эмодзи как в Telegram: символы эмодзи показываются картинками набора Apple =====
+const APPLE_EMOJI_CDN = 'https://cdn.jsdelivr.net/npm/emoji-datasource-apple@15.1.2/img/apple/64/';
+const APPLE_EMOJI_RE = /(?:\p{RI}\p{RI}|[#*0-9]\uFE0F?\u20E3|\p{Extended_Pictographic}(?:\uFE0F|\p{EMod})?(?:\u200D\p{Extended_Pictographic}(?:\uFE0F|\p{EMod})?)*)/gu;
+const APPLE_EMOJI_TEXT = new Set(['©', '®', '™']);   // без FE0F это обычные символы
+function appleEmojiFile(e, variant) {
+  let cps = [...e].map(c => c.codePointAt(0).toString(16));
+  if (variant === 1) cps = cps.filter(c => c !== 'fe0f');
+  if (variant === 2) { cps = cps.filter(c => c !== 'fe0f'); cps.splice(1, 0, 'fe0f'); }
+  return APPLE_EMOJI_CDN + cps.join('-') + '.png';
+}
+function appleEmojiFail(img) {
+  // набор называет часть файлов с FE0F, часть без — пробуем варианты, иначе оставляем системный символ
+  const v = (+img.dataset.v || 0) + 1;
+  if (v <= 2) { img.dataset.v = v; img.src = appleEmojiFile(img.dataset.u, v); return; }
+  const t = document.createTextNode(img.dataset.u); t._ae = true;
+  img.replaceWith(t);
+}
+function appleEmojiImg(e) {
+  const i = document.createElement('img');
+  i.className = 'ae-emoji'; i.alt = e; i.draggable = false; i.dataset.u = e;
+  i.onerror = () => appleEmojiFail(i);
+  i.src = appleEmojiFile(e, 0);
+  return i;
+}
+function appleEmojiSplit(text) {
+  const parts = []; let last = 0, m;
+  APPLE_EMOJI_RE.lastIndex = 0;
+  while ((m = APPLE_EMOJI_RE.exec(text))) {
+    if (APPLE_EMOJI_TEXT.has(m[0]) || /^[0-9#*]$/.test(m[0])) continue;
+    if (m.index > last) parts.push(text.slice(last, m.index));
+    parts.push({ e:m[0] }); last = m.index + m[0].length;
+  }
+  if (!parts.length) return null;
+  if (last < text.length) parts.push(text.slice(last));
+  return parts;
+}
+const AE_SKIP = 'textarea,input,select,script,style,svg,canvas,code,pre,[contenteditable],.no-ae,.lottie,.gift-lottie';
+function appleEmojiNode(t) {
+  if (t._ae || !t.nodeValue || !/[\u00a9\u00ae\u203c-\u3299\ud83c-\ud83e]/.test(t.nodeValue)) return;
+  const p = t.parentElement;
+  if (!p || p.closest(AE_SKIP)) return;
+  const parts = appleEmojiSplit(t.nodeValue);
+  if (!parts) return;
+  const f = document.createDocumentFragment();
+  parts.forEach(x => f.appendChild(typeof x === 'string' ? document.createTextNode(x) : appleEmojiImg(x.e)));
+  t.replaceWith(f);
+}
+function appleEmojiScan(root) {
+  if (!root) return;
+  if (root.nodeType === 3) return appleEmojiNode(root);
+  if (root.nodeType !== 1 || (root.closest && root.closest(AE_SKIP))) return;
+  const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), list = [];
+  while (w.nextNode()) list.push(w.currentNode);
+  list.forEach(appleEmojiNode);
+}
+/** В поле ввода: меняем символы на картинки, не сбивая курсор */
+function appleEmojiInput(el) {
+  const sel = getSelection();
+  const caret = sel.rangeCount && sel.isCollapsed ? { n:sel.anchorNode, o:sel.anchorOffset } : null;
+  const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT), list = [];
+  while (w.nextNode()) list.push(w.currentNode);
+  for (const t of list) {
+    const parts = appleEmojiSplit(t.nodeValue);
+    if (!parts) continue;
+    const f = document.createDocumentFragment(); let pos = 0, place = null;
+    for (const x of parts) {
+      const len = typeof x === 'string' ? x.length : x.e.length;
+      const node = typeof x === 'string' ? document.createTextNode(x) : appleEmojiImg(x.e);
+      f.appendChild(node);
+      if (caret && caret.n === t && !place && caret.o <= pos + len && caret.o >= pos)
+        place = typeof x === 'string' ? { n:node, o:caret.o - pos } : (caret.o === pos ? { before:node } : { after:node });
+      pos += len;
+    }
+    t.replaceWith(f);
+    if (place) {
+      const r = document.createRange();
+      if (place.n) r.setStart(place.n, place.o); else if (place.before) r.setStartBefore(place.before); else r.setStartAfter(place.after);
+      r.collapse(true); sel.removeAllRanges(); sel.addRange(r); el._range = r.cloneRange();
+    }
+  }
+}
+(function appleEmojiInit() {
+  const pending = new Set(); let raf = 0;
+  const flush = () => { raf = 0; const l = [...pending]; pending.clear(); l.forEach(n => { if (n.isConnected) appleEmojiScan(n); }); };
+  new MutationObserver(ms => {
+    for (const m of ms) {
+      if (m.type === 'characterData') pending.add(m.target);
+      else m.addedNodes.forEach(n => { if (n.nodeType === 1 || n.nodeType === 3) pending.add(n); });
+    }
+    if (pending.size && !raf) raf = requestAnimationFrame(flush);
+  }).observe(document.body, { childList:true, subtree:true, characterData:true });
+  appleEmojiScan(document.body);
+})();
 
 // ===== previews: never cut an emoji token in half, show emoji as images =====
 function previewCut(t, n) {
