@@ -226,6 +226,11 @@ const NFT_MODELS_BY_GIFT = {
     {id:'enforcer',name:'Enforcer'},{id:'lava_forge',name:'Lava Forge'},{id:'love_samurai',name:'Love Samurai'},
     {id:'master_yoda',name:'Master Yoda'},
   ],
+  heart_locket: [
+    {id:'angelic_pink',name:'Angelic Pink'},{id:'azure_gem',name:'Azure Gem'},{id:'comic_book',name:'Comic Book'},
+    {id:'heartwood',name:'Heartwood'},{id:'lunar_grail',name:'Lunar Grail'},{id:'night_club',name:'Night Club'},
+    {id:'trapped_heart',name:'Trapped Heart'},
+  ],
 };
 
 const NFT_GRADIENTS = [
@@ -251,7 +256,7 @@ const NFT_GRADIENTS = [
   {name:'Royal',      css:'linear-gradient(135deg,#2f0743,#41295a,#c9a227)'},
 ];
 
-const NFT_UPGRADEABLE = new Set(['scared_cat','wine','plush_pepe','astral_shard','candy_cane','spy_agaric','rolex_watch','cigarette','duck','cake','peach','santa_hat','light_sword']);
+const NFT_UPGRADEABLE = new Set(['scared_cat','wine','plush_pepe','astral_shard','candy_cane','spy_agaric','rolex_watch','cigarette','duck','cake','peach','santa_hat','light_sword','heart_locket']);
 
 // ── VELO$IPE ECONOMY ──────────────────────────────────────────────
 // Игровая валюта внутри Nethgram. Не настоящая криптовалюта.
