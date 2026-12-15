@@ -4087,6 +4087,8 @@ html.lite .msg-row,html.lite .chat-item,html.lite .st-row{animation:none!importa
 #sTgWait .tgw-spin{width:18px;height:18px;border-radius:50%;border:2px solid rgba(42,171,238,.25);border-top-color:#2AABEE;animation:tgwSpin .8s linear infinite}
 @keyframes tgwSpin{to{transform:rotate(360deg)}}
 #sTgWait .tgw-open{display:flex;align-items:center;justify-content:center;padding-top:0;padding-bottom:0;text-align:center;text-decoration:none;background:#2AABEE;box-sizing:border-box;width:100%}
+
+#profileOverlay .pg-ribbon.pg-lim span,#contactProfileOverlay .pg-ribbon.pg-lim span{background:linear-gradient(90deg,#3d9ef0,#2a7fe0);box-shadow:0 1px 3px rgba(0,60,140,.3)}
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/lottie-web/5.12.2/lottie.min.js"></script>
 </head>
@@ -5596,6 +5598,20 @@ function handleWS(msg) {
       });
       receivedGifts[msg.userId] = merged;
       giftsOrdered[msg.userId] = !!msg.ordered;
+      if ('sort' in msg) {
+        giftSortByUser[msg.userId] = msg.sort || null;
+        // своя сортировка: сервер — источник правды; старую настройку с телефона переносим на сервер один раз
+        if (myUser && msg.userId === myUser.id) {
+          const local = giftSortCfg();
+          if (!msg.sort && local.mode !== 'none' && !giftSortMigrated) {
+            giftSortMigrated = true;
+            wsSend(Object.assign({ type: 'set_gift_sort' }, local));
+            giftSortByUser[msg.userId] = local;
+          } else {
+            try { localStorage.setItem(GSORT_KEY, JSON.stringify(msg.sort || { mode: 'none', model: '', bg: '' })); } catch (e) {}
+          }
+        }
+      }
       rQJkdWSseE2mBwikUnnQ1gw5QpfGY2pyBh(msg.userId);
       break;
     }
@@ -9503,6 +9519,13 @@ function attachLazyLottie(item, lottieEl, giftId) {
   else mountGiftFrame(lottieEl);
 }
 
+// Лимитированный подарок: голубая лента «1 из N» в правом углу, как в Telegram
+function pgLimitRibbon(giftId) {
+  const def = (typeof GIFTS !== 'undefined' ? GIFTS : []).find(x => x.id === giftId);
+  if (!def || !def.limited || !(def.stock > 0)) return '';
+  const n = def.stock, txt = n >= 1000 ? (Math.round(n / 100) / 10).toString().replace('.', ',') + 'K' : String(n);
+  return '<div class="pg-ribbon pg-lim"><span>1 из ' + txt + '</span></div>';
+}
 function renderProfileGifts(userId, container) {
   const gifts = receivedGifts[userId] || [];
   if (!gifts.length) {
@@ -9525,7 +9548,7 @@ function renderProfileGifts(userId, container) {
 
   // Пока владелец не расставил подарки сам: сначала обычные, потом NFT
   let shown = giftsOrdered[userId] ? gifts.slice() : gifts.filter(g => !g.isNft).concat(gifts.filter(g => g.isNft));
-  if (!editing) shown = applyGiftSort(shown);
+  if (!editing) shown = applyGiftSort(shown, giftSortByUser[userId]);
 
   let idx = 0;
 
@@ -9535,9 +9558,9 @@ function renderProfileGifts(userId, container) {
     item.className = 'profile-gift-item' + (g.hidden ? ' is-hidden-gift' : '');
     const lId = 'pgift_' + g.giftId + '_' + (idx++);
     item.innerHTML =
+      pgLimitRibbon(g.giftId) +
       '<div class="profile-gift-lottie" id="' + lId + '"></div>' +
       '<div class="profile-gift-name">' + (g.giftName || g.giftId) + '</div>';
-    if (mine) item.style.setProperty('--pg-bg', pfTint(g.giftId));
     item.addEventListener('click', () => {
       const msgId = 'profile_' + g.giftId + '_' + g.ts;
       giftMsgMap[msgId] = {
@@ -11183,12 +11206,15 @@ function toggleAssetAlerts() {
 }
 // ── Сортировка подарков в профилях: по модели или фону NFT, выбранные модель и фон — первыми ──
 const GSORT_KEY = 'ng_gift_sort';
+// Сортировка задаётся владельцем профиля и хранится на сервере: userId -> { mode, model, bg }
+const giftSortByUser = {};
+let giftSortMigrated = false;
 function giftSortCfg() {
   const d = { mode:'none', model:'', bg:'' };
   try { return Object.assign(d, JSON.parse(localStorage.getItem(GSORT_KEY) || '{}')); } catch (e) { return d; }
 }
-function applyGiftSort(list) {
-  const c = giftSortCfg();
+function applyGiftSort(list, cfg) {
+  const c = Object.assign({ mode: 'none', model: '', bg: '' }, cfg || {});
   if (c.mode !== 'model' && c.mode !== 'bg') return list;
   const pos = new Map(list.map((g, i) => [g, i]));
   const mKey = g => String(g.nftModelName || g.nftModel || ''), bKey = g => String(g.nftGradientName || '');
@@ -11202,10 +11228,10 @@ function applyGiftSort(list) {
     score(b) - score(a) || cmp(k1(a), k1(b)) || cmp(k2(a), k2(b)) || pos.get(a) - pos.get(b));
   return nfts.concat(list.filter(g => !g.isNft));
 }
-/** Модели и фоны из всех загруженных подарков (свои и из открытых профилей) */
+/** Модели и фоны из своих подарков — сортировка относится к своему профилю */
 function giftSortOptions() {
   const models = new Map(), bgs = new Map();
-  Object.values(receivedGifts || {}).forEach(arr => (arr || []).forEach(g => {
+  [(myUser && receivedGifts[myUser.id]) || []].forEach(arr => (arr || []).forEach(g => {
     if (!g || !g.isNft) return;
     if (g.nftModel) models.set(g.nftModel, (g.nftModelName || g.nftModel) + (g.giftName ? ' · ' + g.giftName : ''));
     if (g.nftGradientName) bgs.set(g.nftGradientName, g.nftGradient || '');
@@ -11230,14 +11256,17 @@ function renderGiftSort() {
   document.getElementById('gsortBgs').innerHTML = off ? '' : o.bgs.filter(b => b[1]).map(([name, css]) =>
     '<button type="button" class="gsort-sw' + (name === c.bg ? ' on' : '') + '" title="' + esc(name) + '" style="background:' + esc(css) + '" onclick="setGiftSort({bg:' + esc(JSON.stringify(name === c.bg ? '' : name)) + '})"></button>').join('');
   document.getElementById('gsortHint').textContent = off
-    ? 'Подарки показываются в том порядке, как их расставил владелец профиля.'
+    ? 'Подарки в вашем профиле показываются в том порядке, как вы их расставили. Этот порядок видят все.'
     : (o.models.length || o.bgs.length
-        ? 'NFT группируются ' + (c.mode === 'model' ? 'по модели' : 'по фону') + ', выбранные модель и фон — в самом начале, обычные подарки — после NFT. Работает во всех профилях.'
+        ? 'NFT группируются ' + (c.mode === 'model' ? 'по модели' : 'по фону') + ', выбранные модель и фон — в самом начале, обычные подарки — после NFT. Так ваш профиль видят все.'
         : 'Пока нет NFT: улучшите подарок, и здесь появятся его модель и фон.');
 }
 function setGiftSort(patch) {
   const c = Object.assign(giftSortCfg(), patch);
   try { localStorage.setItem(GSORT_KEY, JSON.stringify(c)); } catch (e) {}
+  // порядок хранится на сервере — его увидят все, кто откроет ваш профиль
+  if (myUser) giftSortByUser[myUser.id] = c;
+  wsSend({ type: 'set_gift_sort', mode: c.mode, model: c.model, bg: c.bg });
   renderGiftSort();
   // перерисовать открытый профиль
   if (myUser && document.getElementById('profileOverlay')?.classList.contains('open')) rQJkdWSseE2mBwikUnnQ1gw5QpfGY2pyBh(myUser.id);

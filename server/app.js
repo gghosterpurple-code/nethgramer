@@ -1357,7 +1357,7 @@ function saveNow() {
       id:u.id, name:u.name, phone:u.phone, extraPhones:u.extraPhones||[], initials:u.initials, color:u.color,
       avatarUrl:u.avatarUrl||null, username:u.username||null, wornNft:u.wornNft||null, nameBadge:u.nameBadge||null,
       profileBg:u.profileBg||null, bio:u.bio||'', cloudPwd:u.cloudPwd||null, tokens:u.tokens||[],
-      verifiedOrg:u.verifiedOrg||null, pushDevices:u.pushDevices||null, createdAt:u.createdAt||null, assetAlerts:!!u.assetAlerts, giftsOrdered:!!u.giftsOrdered,
+      verifiedOrg:u.verifiedOrg||null, pushDevices:u.pushDevices||null, createdAt:u.createdAt||null, assetAlerts:!!u.assetAlerts, giftsOrdered:!!u.giftsOrdered, giftSort:u.giftSort||null,
       tgChatId:u.tgChatId||null, tgName:u.tgName||null,
     }));
     const messagesObj = {};
@@ -2180,7 +2180,7 @@ function handleNethgramBot(text, userId, userAdminAuthorized) {
     for (let i = 0; i < count; i++)
       pushGiftUnique(list, { giftId:def.id, giftName:def.name, giftPrice:def.price, fromId:'bot_nethgram', fromName:'Nethgram', msg:'', ts:now + i });
     scheduleSave();
-    if (tu.ws) safeSend(tu.ws, { type:'user_gifts', userId:tu.id, gifts:list, ordered:!!tu.giftsOrdered });
+    if (tu.ws) safeSend(tu.ws, { type:'user_gifts', userId:tu.id, gifts:list, ordered:!!tu.giftsOrdered, sort: tu.giftSort || null });
     console.log('🎁 /sgt: ' + def.name + ' ×' + count + ' → ' + (tu.username ? '@' + tu.username : tu.id));
     return { text: '✅ ' + (tu.name || tu.id) + (tu.username ? ' (@' + tu.username + ')' : '') + ' получил ' + def.name + ' ×' + count.toLocaleString('ru-RU') + '.\nБез уведомлений — подарки просто появились в профиле.' };
   }
@@ -3195,7 +3195,7 @@ server.on('upgrade', (req, socket) => {
 
         // Own gifts
         const myGifts = userGifts.get(userId) || [];
-        send({ type:'user_gifts', userId, gifts: myGifts, ordered: !!users.get(userId)?.giftsOrdered });
+        send({ type:'user_gifts', userId, gifts: myGifts, ordered: !!users.get(userId)?.giftsOrdered, sort: users.get(userId)?.giftSort || null });
         // Stars
         send(starsSyncMsg(userId));
         send(premiumStateMsg(userId));
@@ -4226,7 +4226,7 @@ server.on('upgrade', (req, socket) => {
         const targetUid = msg.userId;
         const allG = userGifts.get(targetUid) || [];
         send({ type:'user_gifts', userId:targetUid, gifts: targetUid === userId ? allG : allG.filter(g => !g.hidden),
-               ordered: !!users.get(targetUid)?.giftsOrdered });
+               ordered: !!users.get(targetUid)?.giftsOrdered, sort: users.get(targetUid)?.giftSort || null });
         // Always send premium usernames unconditionally
         send({ type:'user_premium_usernames', userId:targetUid, usernames: premiumUsernames.get(targetUid) || [] });
         break;
@@ -4261,6 +4261,16 @@ server.on('upgrade', (req, socket) => {
         // имя отправителя видно только владельцу
         const nft = owner.id === userId ? found : { ...pub, msg: caption || '' };
         send({ type:'nft_lookup_result', tag: msg.tag, ok:true, nft, owner });
+        break;
+      }
+
+      case 'set_gift_sort': { // сортировка подарков в своём профиле — её видят все, кто открывает профиль
+        const u = userId && users.get(userId);
+        if (!u) break;
+        const mode = ['none', 'model', 'bg'].includes(msg.mode) ? msg.mode : 'none';
+        const str = v => typeof v === 'string' ? v.slice(0, 80) : '';
+        u.giftSort = mode === 'none' ? null : { mode, model: str(msg.model), bg: str(msg.bg) };
+        scheduleSave();
         break;
       }
 
