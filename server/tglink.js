@@ -19,6 +19,7 @@ module.exports = function createTgLink(d) {
   const api = String(process.env.TELEGRAM_API || 'https://api.telegram.org').replace(/\/+$/, '');
   const linkTokens = new Map();   // token -> { uid, exp }
   const lastCode = new Map();     // uid -> ts
+  const approvals = new Map();    // id -> { uid, exp, cb, chatId, msgId } — запросы «это вы входите?»
   let botName = '';
   let offset = 0;
   let stopped = false;
@@ -49,7 +50,27 @@ module.exports = function createTgLink(d) {
     return { type: 'tg_link', enabled: enabled(), bot: botName, linked: !!(u && u.tgChatId), tgName: (u && u.tgName) || '' };
   }
 
+  async function onCallback(q) {
+    const m = /^(ok|no):([0-9a-f]{16})$/.exec(q.data || '');
+    const rec = m && approvals.get(m[2]);
+    const u = rec && users.get(rec.uid);
+    // нажать может только владелец привязанного Telegram и только пока запрос живой
+    if (!rec || !u || rec.exp < Date.now() || !q.from || q.from.id !== u.tgChatId) {
+      await call('answerCallbackQuery', { callback_query_id: q.id, text: 'Запрос устарел' });
+      if (q.message) call('editMessageReplyMarkup', { chat_id: q.message.chat.id, message_id: q.message.message_id, reply_markup: { inline_keyboard: [] } });
+      return;
+    }
+    approvals.delete(m[2]);
+    const ok = m[1] === 'ok';
+    try { rec.cb(ok); } catch (e) { /* сокет уже закрыт */ }
+    await call('answerCallbackQuery', { callback_query_id: q.id, text: ok ? 'Вход подтверждён' : 'Вход отклонён' });
+    await call('editMessageText', { chat_id: rec.chatId, message_id: rec.msgId, parse_mode: 'HTML',
+      text: ok ? '✅ Вход в Nethgram <b>' + accLabel(u) + '</b> подтверждён.'
+               : '❌ Вход в Nethgram <b>' + accLabel(u) + '</b> отклонён.\n\nЕсли это были не вы — никому не сообщайте коды из этого чата.' });
+  }
+
   async function onUpdate(upd) {
+    if (upd.callback_query) return onCallback(upd.callback_query);
     const m = upd.message;
     if (!m || !m.chat || m.chat.type !== 'private' || typeof m.text !== 'string') return;
     const chatId = m.chat.id;
@@ -89,7 +110,7 @@ module.exports = function createTgLink(d) {
 
   async function poll() {
     while (!stopped) {
-      const res = await call('getUpdates', { offset, timeout: 50, allowed_updates: ['message'] }, 60000);
+      const res = await call('getUpdates', { offset, timeout: 50, allowed_updates: ['message', 'callback_query'] }, 60000);
       if (!res) { await new Promise(r => setTimeout(r, 5000)); continue; }
       for (const upd of res) {
         offset = Math.max(offset, upd.update_id + 1);
@@ -108,12 +129,24 @@ module.exports = function createTgLink(d) {
     if (!botName) { console.error('[tglink] не удалось подключиться к боту — проверьте TELEGRAM_BOT_TOKEN'); return; }
     // вебхук мешает getUpdates — снимаем, если остался
     await call('deleteWebhook', { drop_pending_updates: false });
+    call('setMyCommands', { commands: [
+      { command: 'start', description: 'Какой аккаунт привязан' },
+      { command: 'unlink', description: 'Отвязать аккаунт Nethgram' },
+    ] });
+    call('setMyDescription', { description: 'Бот кодов входа Nethgram. Привязка: Nethgram → Настройки → Telegram → «Привязать».' });
     console.log('[tglink] бот @' + botName + ' подключён');
     poll();
   }
 
   // чистим просроченные ссылки
-  setInterval(() => { const now = Date.now(); for (const [k, v] of linkTokens) if (v.exp < now) linkTokens.delete(k); }, 60000).unref();
+  setInterval(() => {
+    const now = Date.now();
+    for (const [k, v] of linkTokens) if (v.exp < now) linkTokens.delete(k);
+    for (const [k, v] of approvals) if (v.exp < now) {
+      approvals.delete(k);
+      call('editMessageText', { chat_id: v.chatId, message_id: v.msgId, text: 'Запрос на вход истёк.' });
+    }
+  }, 60000).unref();
 
   return {
     start,
@@ -122,16 +155,35 @@ module.exports = function createTgLink(d) {
     /** У аккаунта привязан Telegram и бот работает */
     linked: u => enabled() && !!(u && u.tgChatId),
     /** Отправить код входа. true — ушёл в Telegram */
-    async sendCode(u, code) {
+    async sendCode(u, code, force) {
       if (!enabled() || !u || !u.tgChatId) return false;
       const now = Date.now();
-      if (now - (lastCode.get(u.id) || 0) < CODE_COOLDOWN) return 'cooldown';
+      if (!force && now - (lastCode.get(u.id) || 0) < CODE_COOLDOWN) return 'cooldown';
       lastCode.set(u.id, now);
-      const ok = await say(u.tgChatId, 'Код входа в Nethgram: <b>' + esc(code) + '</b>\n\nНикому не сообщайте этот код, даже если человек представляется сотрудником Nethgram.\n\nЕсли вы не входили — просто проигнорируйте это сообщение: без облачного пароля в аккаунт не войти.');
+      const ok = await say(u.tgChatId, 'Код входа в Nethgram: <b>' + esc(code) + '</b>\n\nНикому не сообщайте этот код, даже если человек представляется сотрудником Nethgram.\n\nПосле ввода кода здесь появится запрос на вход — подтвердите его. Если вы не входили, нажмите «Нет».');
       if (!ok) lastCode.delete(u.id);
       return !!ok;
     },
     botName: () => botName,
+    /**
+     * Спросить в Telegram «это вы входите?» с кнопками. cb(true|false) — когда человек нажал.
+     * Возвращает true, если запрос дошёл до Telegram.
+     */
+    async askLogin(u, cb) {
+      if (!enabled() || !u || !u.tgChatId) return false;
+      for (const [k, v] of approvals) if (v.uid === u.id) {
+        approvals.delete(k);
+        call('editMessageText', { chat_id: v.chatId, message_id: v.msgId, text: 'Этот запрос заменён новым.' });
+      }
+      const id = crypto.randomBytes(8).toString('hex');
+      const when = new Date().toLocaleString('ru-RU', { timeZone: 'Europe/Moscow', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+      const res = await call('sendMessage', { chat_id: u.tgChatId, parse_mode: 'HTML',
+        text: '🔐 <b>Вход в Nethgram</b>\n\nКто-то вводит код для аккаунта <b>' + accLabel(u) + '</b> (' + when + ' МСК).\n\nЭто вы?',
+        reply_markup: { inline_keyboard: [[{ text: '✅ Да, это я', callback_data: 'ok:' + id }, { text: '❌ Нет', callback_data: 'no:' + id }]] } });
+      if (!res || !res.message_id) return false;
+      approvals.set(id, { uid: u.id, exp: Date.now() + 5 * 60 * 1000, cb, chatId: u.tgChatId, msgId: res.message_id });
+      return true;
+    },
     handle(uid, msg, send) {
       const t = msg && msg.type;
       if (t !== 'tg_link_status' && t !== 'tg_link_start' && t !== 'tg_unlink') return false;

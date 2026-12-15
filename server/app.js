@@ -28,6 +28,7 @@ const messages       = new Map();
 const channels       = new Map();
 const pendingCodes   = new Map();
 // ── ОБЛАЧНЫЙ ПАРОЛЬ ──
+const tgApproved = new Map();       // цифры номера -> до какого времени действует подтверждение входа в Telegram
 const verifiedPhones = new Map();   // цифры номера -> до какого времени действует подтверждённый код
 const pwdAttempts    = new Map();   // цифры номера -> { n, lockUntil }
 const CLOUD_PWD_MIN = 4, CLOUD_PWD_MAX = 128;
@@ -3008,7 +3009,8 @@ server.on('upgrade', (req, socket) => {
         const codeOwner = findUserByPhone(msg.phone);
         if (codeOwner && tgLink.linked(codeOwner)) {
           // Аккаунт привязан к Telegram: код видит только владелец, на экран входа он не приходит
-          tgLink.sendCode(codeOwner, code).then(r => {
+          // кулдаун только пока действует прежний неиспользованный код, иначе человек остался бы без кода
+          tgLink.sendCode(codeOwner, code, !prevCode).then(r => {
             if (r === true) send({ type:'code_sent', via:'telegram', bot: tgLink.botName() });
             else if (r === 'cooldown') {
               if (prevCode) pendingCodes.set(msg.phone, prevCode);   // действует код, уже отправленный в Telegram
@@ -3047,6 +3049,20 @@ server.on('upgrade', (req, socket) => {
         // Код верный — открываем окно для ввода облачного пароля (без пароля войти/зарегистрироваться нельзя)
         verifiedPhones.set(phoneDigits(msg.phone), Date.now() + CODE_VALID_MS);
         const exUser = findUserByPhone(msg.phone);
+        if (exUser && tgLink.linked(exUser)) {
+          // Аккаунт привязан к Telegram: вместо облачного пароля — кнопка «Да, это я» в боте
+          const vpd = phoneDigits(msg.phone);
+          tgApproved.delete(vpd);
+          tgLink.askLogin(exUser, ok => {
+            if (ok) tgApproved.set(vpd, Date.now() + 2 * 60 * 1000);
+            else verifiedPhones.delete(vpd);
+            send({ type: ok ? 'tg_login_ok' : 'tg_login_denied' });
+          }).then(asked => {
+            if (asked) send({ type:'code_ok', existing:true, tgApprove:true, bot: tgLink.botName() });
+            else send({ type:'code_ok', existing:true, hasPassword: !!exUser.cloudPwd });   // Telegram недоступен — по паролю
+          });
+          break;
+        }
         send({ type:'code_ok', existing: !!exUser, hasPassword: !!(exUser && exUser.cloudPwd) });
         break;
       }
@@ -3069,7 +3085,9 @@ server.on('upgrade', (req, socket) => {
           // Вход: либо валидный токен сессии (автовход/переподключение), либо код + облачный пароль
           if (!checkToken(existing, msg.token)) {
             if (!codeOk) { send({ type:'login_required' }); return; }
-            if (!existing.cloudPwd) {
+            if ((tgApproved.get(pd) || 0) > Date.now()) {
+              tgApproved.delete(pd);   // вход подтверждён кнопкой в Telegram — пароль не нужен
+            } else if (!existing.cloudPwd) {
               // Старый аккаунт без пароля: обязан задать его сейчас
               if (!validCloudPwd(msg.password)) {
                 send({ type:'password_required', mode:'set', text:'Придумайте облачный пароль (минимум ' + CLOUD_PWD_MIN + ' символа).' });

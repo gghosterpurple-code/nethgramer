@@ -4080,6 +4080,13 @@ html.lite .msg-row,html.lite .chat-item,html.lite .st-row{animation:none!importa
 .tgl .tgl-danger{background:#e53935!important}
 #tgLinkVal{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:45%}
 #tgLinkRow .st-label{flex-shrink:0}
+
+#sTgWait .tgw-ico{width:96px;height:96px;margin:0 auto 18px;border-radius:50%;background:linear-gradient(135deg,#37AEE2,#1E96C8);display:flex;align-items:center;justify-content:center;box-shadow:0 8px 24px rgba(42,171,238,.35)}
+#sTgWait .auth-subtitle{text-align:center;line-height:1.45}
+#sTgWait .tgw-wait{display:flex;align-items:center;justify-content:center;gap:10px;margin:18px 0;color:#8A8A8E;font-size:14px}
+#sTgWait .tgw-spin{width:18px;height:18px;border-radius:50%;border:2px solid rgba(42,171,238,.25);border-top-color:#2AABEE;animation:tgwSpin .8s linear infinite}
+@keyframes tgwSpin{to{transform:rotate(360deg)}}
+#sTgWait .tgw-open{display:flex;align-items:center;justify-content:center;padding-top:0;padding-bottom:0;text-align:center;text-decoration:none;background:#2AABEE;box-sizing:border-box;width:100%}
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/lottie-web/5.12.2/lottie.min.js"></script>
 </head>
@@ -4166,6 +4173,18 @@ html.lite .msg-row,html.lite .chat-item,html.lite .st-row{animation:none!importa
     <input class="auth-input" type="password" id="pwdInput" placeholder="Облачный пароль" autocomplete="off" maxlength="128" onkeydown="if(event.key==='Enter')stepPwd()" style="width:100%;margin-bottom:10px">
     <input class="auth-input" type="password" id="pwdInput2" placeholder="Повторите пароль" autocomplete="off" maxlength="128" onkeydown="if(event.key==='Enter')stepPwd()" style="width:100%;margin-bottom:10px;display:none">
     <button class="auth-btn" onclick="stepPwd()">Продолжить</button>
+  </div>
+</div>
+
+<div class="screen auth-screen" id="sTgWait">
+  <div class="auth-bg" style="position:absolute;inset:0;pointer-events:none"><span></span><span></span><span></span></div>
+  <div class="auth-card">
+    <div class="tgw-ico"><svg viewBox="0 0 24 24" width="56" height="56" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M21.5 4.5 2.8 11.7c-.9.4-.9 1.1 0 1.4l4.7 1.5 1.8 5.6c.2.6.4.8.9.8.4 0 .6-.2.9-.5l2.3-2.2 4.8 3.5c.9.5 1.5.2 1.7-.8l3.1-14.6c.3-1.3-.5-1.8-1.5-1.4z"/><path d="m7.5 14.6 10.6-6.7"/></svg></div>
+    <div class="auth-back" onclick="showScreen('sPhone')">← Назад</div>
+    <div class="auth-title">Подтвердите вход</div>
+    <div class="auth-subtitle" id="tgWaitSub"></div>
+    <div class="tgw-wait"><span class="tgw-spin"></span>Ждём подтверждения…</div>
+    <a class="auth-btn tgw-open" id="tgWaitOpen" href="#" target="_blank" rel="noopener">Открыть Telegram</a>
   </div>
 </div>
 
@@ -4806,6 +4825,16 @@ function handleWS(msg) {
     }
 
     case 'tg_link': { tgLinkApply(msg); break; }
+    case 'tg_login_ok': {
+      const ph = fullPhone || document.getElementById('phoneDisplay')?.textContent || '';
+      wsSend({ type: 'register', phone: ph, name: '', initials: '', avatarUrl: null });
+      break;
+    }
+    case 'tg_login_denied': {
+      showToast('Nethgram', 'Вход отклонён в Telegram', '⚠️', '#e74c3c');
+      showScreen('sPhone');
+      break;
+    }
     case 'tg_link_url': { tgLinkShowUrl(msg.url, msg.bot); break; }
     case 'tg_link_error': { showToast('Telegram', msg.text || 'Не получилось', '⚠️', '#e74c3c'); break; }
 
@@ -4830,6 +4859,17 @@ function handleWS(msg) {
     }
 
     case 'code_ok': {
+      if (msg.existing && msg.tgApprove) {
+        // аккаунт привязан к Telegram — вместо облачного пароля подтверждение в боте
+        const bot = String(msg.bot || '').replace(/[^\w]/g, '');
+        document.getElementById('tgWaitSub').innerHTML = 'Мы отправили запрос в Telegram' + (bot ? ' — бот <b>@' + bot + '</b>' : '') +
+          '.<br>Нажмите там <b>«Да, это я»</b>, и вход завершится сам.';
+        const a = document.getElementById('tgWaitOpen');
+        a.href = 'https://t.me/' + (bot || '');
+        a.style.display = bot ? '' : 'none';
+        showScreen('sTgWait');
+        break;
+      }
       if (msg.existing) {
         // Номер уже зарегистрирован — для входа нужен облачный пароль (или его создание для старого аккаунта)
         openPwdScreen(msg.hasPassword ? 'enter' : 'set');
@@ -11379,7 +11419,7 @@ function tgLinkClick() {
   if (!TGL.enabled) { showToast('Telegram', 'Привязка Telegram пока не настроена на сервере', 'logo'); return; }
   if (TGL.linked) {
     const ov = tgLinkSheet('<div class="pf-edit-h">Telegram привязан</div>' +
-      '<p class="tgl-p">Коды входа приходят в Telegram' + (TGL.tgName ? ' — <b>' + mxEsc(TGL.tgName) + '</b>' : '') + (TGL.bot ? ', бот @' + mxEsc(TGL.bot) : '') + '. На экран входа код больше не выводится.</p>' +
+      '<p class="tgl-p">Коды входа приходят в Telegram' + (TGL.tgName ? ' — <b>' + mxEsc(TGL.tgName) + '</b>' : '') + (TGL.bot ? ', бот @' + mxEsc(TGL.bot) : '') + '. Вместо облачного пароля вход подтверждается кнопкой «Да, это я» в боте.</p>' +
       '<div class="pf-edit-btns"><button type="button" class="pf-eb-cancel">Закрыть</button><button type="button" class="pf-eb-save tgl-danger">Отвязать</button></div>');
     ov.querySelector('.pf-eb-cancel').onclick = () => ov.classList.remove('open');
     ov.querySelector('.tgl-danger').onclick = () => wsSend({ type: 'tg_unlink' });
@@ -11392,7 +11432,7 @@ function tgLinkShowUrl(url, bot) {
   if (!/^https:\/\/t\.me\/\w+\?start=[\w-]+$/.test(String(url || ''))) return;
   const ov = tgLinkSheet('<div class="pf-edit-h">Привязать Telegram</div>' +
     '<p class="tgl-p">1. Нажмите «Открыть Telegram».<br>2. В боте <b>@' + mxEsc(bot || '') + '</b> нажмите <b>«Start»</b>.<br>3. Вернитесь сюда — привязка появится сама.</p>' +
-    '<p class="tgl-p tgl-small">После этого коды входа будут приходить только в Telegram. Ссылка действует 10 минут.</p>' +
+    '<p class="tgl-p tgl-small">После этого коды входа будут приходить только в Telegram, а вместо облачного пароля вход нужно будет подтвердить кнопкой в боте. Ссылка действует 10 минут.</p>' +
     '<a class="tgl-open" href="' + url + '" target="_blank" rel="noopener">Открыть Telegram</a>' +
     '<div class="pf-edit-btns"><button type="button" class="pf-eb-cancel">Отмена</button><button type="button" class="pf-eb-save">Скопировать ссылку</button></div>');
   ov.querySelector('.pf-eb-cancel').onclick = () => ov.classList.remove('open');
