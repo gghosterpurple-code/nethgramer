@@ -405,6 +405,7 @@ const LIQ_LEVEL = 0.1;             // ликвидация, когда от вл
 const giftMarket  = new Map();     // giftId -> {rate, prevRate, series, stock, ev, trend}
 const stickerStore = new Map();   // пользовательские стикеры: id -> {id, owner, mime, data, emoji, ts} (server/stickers.js)
 const stickerPacks = new Map();   // uid -> [id] — «Мои стикеры»
+const wordStore = {}; // бот «Угадай слово» (@word): игры, статистика (server/wordbot.js)
 const gbStore = {};   // бот Gifts: known — известные подарки, muted, daily (server/giftsbot.js)
 const marketStore = { listings:[], sold:[] }; // маркетплейс номеров и юзернеймов (server/market.js)
 const nftListings = [];            // [{id, sellerId, sellerName, price, ts, nft}]
@@ -545,7 +546,7 @@ function buildStats() {
     shopsale:'продажа подарков', gmsale:'продажа подарков бирже', nscsell:'обмен NSC', vlpsell:'продажа $VLP', divest:'продажа активов',
     daily:'ежедневные награды', admin:'выдано админами', feevlp:'комиссия $VLP', feetrade:'комиссия активов', feegm:'комиссия биржи подарков',
     liq:'ликвидации', resale:'потери при продаже подарков', reset:'обнуление (/rs)', transfer:'переводы между игроками', nft:'NFT-маркет',
-    deposit:'проценты по вкладам (в ⭐)', casino:'казино', market:'маркет', loan:'кредиты', loanfee:'проценты и пени по кредитам', other:'прочее',
+    deposit:'проценты по вкладам (в ⭐)', casino:'казино', game:'игра «Угадай слово»', market:'маркет', loan:'кредиты', loanfee:'проценты и пени по кредитам', other:'прочее',
   };
   const split = o => { const e = Object.entries(o).sort((a, b) => b[1] - a[1]); return e.length ? e.map(([k, v]) => '   • ' + (NAMES[k] || k) + ': ' + fmt(v)).join('\n') : '   • пока ничего'; };
   // проценты по вкладам приходят в NSC, поэтому в балансе звёзд не участвуют
@@ -1336,7 +1337,7 @@ function serializeVelosipe() {
   const mapObj = m => { const o = {}; for (const [k, v] of m) o[k] = v; return o; };
   const assets = {}; for (const [id, a] of assetsMarket) assets[id] = a;
   return { market:velosipe, users:mapObj(userVelosipe), trades:mapObj(velosipeTrades), positions:mapObj(userPositions), assets, news:marketNews,
-           giftMarket:mapObj(giftMarket), gmDropAt, econ, loans:mapObj(loans), loanHistory:mapObj(loanHistory), loanAdmins:mapObj(loanAdmins), nftListings, market2:marketStore, giftsBot:gbStore, assetScaleVer, nsc:mapObj(userNsc), walletTx:mapObj(walletTx), nscDeposits:mapObj(nscDeposits) };
+           giftMarket:mapObj(giftMarket), gmDropAt, econ, loans:mapObj(loans), loanHistory:mapObj(loanHistory), loanAdmins:mapObj(loanAdmins), nftListings, market2:marketStore, giftsBot:gbStore, wordBot:wordStore, assetScaleVer, nsc:mapObj(userNsc), walletTx:mapObj(walletTx), nscDeposits:mapObj(nscDeposits) };
 }
 function loadVelosipe(d) {
   if (!d) return;
@@ -1354,6 +1355,7 @@ function loadVelosipe(d) {
   if (d.econ && typeof d.econ === 'object') for (const k of Object.keys(econ)) if (typeof d.econ[k] === typeof econ[k] && d.econ[k]) econ[k] = d.econ[k];
   if (Array.isArray(d.nftListings)) { nftListings.length = 0; nftListings.push(...d.nftListings); }
   if (d.giftsBot && typeof d.giftsBot === 'object') Object.assign(gbStore, d.giftsBot);
+  if (d.wordBot && typeof d.wordBot === 'object') Object.assign(wordStore, d.wordBot);
   if (d.market2) { marketStore.listings = Array.isArray(d.market2.listings) ? d.market2.listings : []; marketStore.sold = Array.isArray(d.market2.sold) ? d.market2.sold : []; }
   for (const [k, v] of Object.entries(d.nsc || {})) { const n = Number(v); if (Number.isFinite(n) && n > 0) userNsc.set(k, Math.floor(n)); }
   for (const [k, v] of Object.entries(d.walletTx || {})) if (Array.isArray(v)) walletTx.set(k, v);
@@ -1933,6 +1935,9 @@ tgLink.start();
 const giftsBot = require('./giftsbot')({ users, GIFT_DEFS, giftStock, userGifts, store:gbStore,
   globalSoldOut: () => globalSoldOut, noDailyLimit: uid => giftLimitOff(uid), trySpendStars, starsSyncMsg, pushGiftUnique, botReply, pushBotMsg, chatKey, pushNotify,
   scheduleSave: () => scheduleSave(), safeSend: (ws, o) => safeSend(ws, o), broadcastAll: (ex, o) => broadcastAll(ex, o) });
+// Скрытый бот «Угадай слово»: +1111 / @word — только через поиск
+const wordBot = require('./wordbot')({ users, store:wordStore, botReply, pushBotMsg, chatKey, addStarsTo, econFor, starsSyncMsg,
+  scheduleSave: () => scheduleSave(), safeSend: (ws, o) => safeSend(ws, o) });
 const market = require('./market')({ users, channels, premiumUsernames, BOTS, store:marketStore,
   trySpendStars, addStarsTo, econFor, starsSyncMsg, scheduleSave: () => scheduleSave(),
   safeSend: (ws, o) => safeSend(ws, o), broadcastAll: (ex, o) => broadcastAll(ex, o) });
@@ -3032,6 +3037,7 @@ server.on('upgrade', (req, socket) => {
     if (pushOwner) return;
     if (casino.handle(userId, msg, send)) return;
     if (market.handle(userId, msg, send)) return;
+    if (wordBot.handle(userId, msg)) return;
     if (giftsBot.handle(userId, msg)) return;
     if (stickers.handle(userId, msg, send)) return;
     if (tgLink.handle(userId, msg, send)) return;
@@ -3268,7 +3274,8 @@ server.on('upgrade', (req, socket) => {
           const last = list[list.length - 1];
           chatPeers.push({ id: peer, last: { text: last.text || '', time: last.time || '', ts: last.ts || 0, from: last.from, type: last.type || null } });
         }
-        send({ type:'my_chats', channels: myChannels, users: allUsers, chatPeers, giftStock: stockObj, giftRestock: restockView() });
+        send({ type:'my_chats', channels: myChannels, users: allUsers, chatPeers, giftStock: stockObj, giftRestock: restockView(),
+          hiddenBots: wordBot.hasChat(userId, messages) ? [{ ...wordBot.BOT }] : [] });
 
         // Legacy-compatible payload with channel messages
         const channelsWithMessages = myChannels.map(ch => ({
@@ -3329,6 +3336,7 @@ server.on('upgrade', (req, socket) => {
             }
           }
         }
+        if (wordBot.matches(qRaw)) results.unshift({ ...wordBot.BOT });
         // Каналы
         const chResults = [...channels.values()]
           .filter(ch => !ch.isPrivate && (ch.name.toLowerCase().includes(q) || normUn(ch.username).includes(q)))
@@ -3854,6 +3862,12 @@ server.on('upgrade', (req, socket) => {
             pushBotMsg(key, reply);
             send({ type:'message', chatWith:'bot_random', message:reply });
           }
+          break;
+        }
+
+        if (toId === wordBot.BOT_ID) {
+          pushBotMsg(chatKey(userId, wordBot.BOT_ID), newMsg);
+          wordBot.onMessage(userId, msg.text);
           break;
         }
 

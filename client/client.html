@@ -4147,6 +4147,24 @@ html.lite .msg-row,html.lite .chat-item,html.lite .st-row{animation:none!importa
 @keyframes craftHit{0%,100%{transform:scale(1) rotate(0)}30%{transform:scale(1.06) rotate(-3deg)}60%{transform:scale(.97) rotate(2deg)}}
 @keyframes craftPull{to{transform:scale(.55);opacity:.25}}
 .gvm-craft-btn{background:linear-gradient(90deg,#2f80ed,#9b51e0)!important;color:#fff!important}
+
+.wb-board{display:flex;flex-direction:column;align-items:center;gap:5px;margin:4px 0 10px}
+.wb-row{display:flex;gap:5px}
+.wb-t{width:38px;height:38px;border-radius:8px;display:flex;align-items:center;justify-content:center;font:700 19px "Roboto",sans-serif;text-transform:uppercase;color:#fff;box-sizing:border-box}
+.wb-t.wb-g{background:#4caf50}.wb-t.wb-y{background:#e8b923}.wb-t.wb-b{background:#8a939c}
+.wb-t.wb-e{border:2px solid rgba(127,127,127,.35);color:inherit}
+.wb-t.wb-o{border-color:#4caf50;color:#4caf50}
+.wb-row .wb-t:not(.wb-e){animation:wbFlip .45s ease both}
+.wb-row .wb-t:nth-child(2){animation-delay:.08s}.wb-row .wb-t:nth-child(3){animation-delay:.16s}.wb-row .wb-t:nth-child(4){animation-delay:.24s}.wb-row .wb-t:nth-child(5){animation-delay:.32s}
+@keyframes wbFlip{0%{transform:rotateX(90deg)}100%{transform:rotateX(0)}}
+.wb-keys{display:flex;flex-direction:column;align-items:center;gap:3px;margin-top:6px}
+.wb-keys>div{display:flex;gap:3px}
+.wb-k{min-width:19px;height:24px;padding:0 2px;border-radius:5px;background:rgba(127,127,127,.16);display:flex;align-items:center;justify-content:center;font:600 11.5px "Roboto",sans-serif;text-transform:uppercase}
+.wb-k.wb-g{background:#4caf50;color:#fff}.wb-k.wb-y{background:#e8b923;color:#fff}.wb-k.wb-b{background:#6f7880;color:#fff;opacity:.55}
+.wb-ans{margin-top:6px;padding:5px 14px;border-radius:10px;background:#8a939c;color:#fff;font:700 16px "Roboto",sans-serif;letter-spacing:3px}
+.wb-ans.won{background:#4caf50}
+.gb-b.wb-b{background:rgba(76,175,80,.14);color:#2e7d32}
+html.dark .gb-b.wb-b{background:rgba(76,175,80,.2);color:#81c784}
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/lottie-web/5.12.2/lottie.min.js"></script>
 </head>
@@ -5058,6 +5076,11 @@ function handleWS(msg) {
 
       // Upsert users list
       (msg.users || []).forEach(u => addOrUpdateContact(u));
+      // Скрытые боты (например, @word) — только если с ними уже есть переписка
+      (msg.hiddenBots || []).forEach(b => {
+        if (!contacts.has(b.id)) contacts.set(b.id, { ...b, messages: [], lastMsg: '', time: '', unread: 0, hasChat: true });
+        wsSend({ type: 'get_history', withId: b.id });
+      });
       // С кем уже есть переписка — только эти люди видны в списке чатов
       (msg.chatPeers || []).forEach(p => {
         const c = contacts.get(p.id); if (!c) return;
@@ -5392,6 +5415,7 @@ function handleWS(msg) {
     }
 
     case 'search_results': {
+      lastFoundUsers = {}; (msg.users || []).forEach(u => { lastFoundUsers[u.id] = u; });
       (msg.channels || []).forEach(ch => foundChannels.set(ch.id, ch));
       showSearchResults(msg.users || [], msg.channels || []);
       break;
@@ -6315,7 +6339,8 @@ function receiveMessage(chatWithId, message) {
     const initials = message.fromInitials || name[0].toUpperCase();
     const color = message.fromColor || 'linear-gradient(135deg,#6b7fd7,#9b59b6)';
     const avatarUrl = message.fromAvatarUrl || null;
-    c = { id: chatWithId, name, initials, color, avatarUrl, online: true, messages: [], lastMsg: '', time: '', unread: 0, type: 'user', status: 'В сети' };
+    const isBotId = String(chatWithId).startsWith('bot_');
+    c = { id: chatWithId, name, initials, color, avatarUrl, online: true, messages: [], lastMsg: '', time: '', unread: 0, type: isBotId ? 'bot' : 'user', status: isBotId ? 'бот' : 'В сети' };
     contacts.set(chatWithId, c);
     // Request full history with this new contact
     wsSend({ type: 'get_history', withId: chatWithId });
@@ -6717,7 +6742,7 @@ function appendMsg(area, msg, c, i) {
   row.innerHTML = `
     ${avaHtml}
     <div class="bubble${(!nextMsg || nextMsg.from !== msg.from) ? ' tail' : ''}${msg.from === 'bot_gifts' && msg.gbGift ? ' gb-bub' : ''}">
-      ${gbCard(msg)}${linkifyText(msg.text).replace(/\n/g,'<br>')}${loanCaseButtons(msg)}${gbButtons(msg)}
+      ${gbCard(msg)}${wbBoard(msg)}${linkifyText(msg.text).replace(/\n/g,'<br>')}${loanCaseButtons(msg)}${gbButtons(msg)}
       <span class="bmeta"><span class="btime">${msg.time}</span>${isOut ? ((msg.read || msg.seen || msg.readAt) ? TICK2 : TICK1) : ''}</span>
     </div>
   `;
@@ -6727,6 +6752,31 @@ function appendMsg(area, msg, c, i) {
 }
 
 // ── Бот Gifts: карточка подарка и кнопки под сообщением ──
+// «Угадай слово» (@word): плитки попыток как в «5 букв» и раскладка букв
+const WB_ROWS = ['йцукенгшщзх', 'фывапролджэ', 'ячсмитьбю'];
+function wbBoard(msg) {
+  const b = msg && msg.from === 'bot_word' && msg.wb;
+  if (!b || !Array.isArray(b.rows)) return '';
+  const L = b.len || 5, max = b.max || 6, rows = b.rows.slice(0, max), open = b.open || {};
+  let h = '<div class="wb-board">';
+  for (let r = 0; r < max; r++) {
+    const row = rows[r];
+    h += '<div class="wb-row">';
+    for (let i = 0; i < L; i++) {
+      if (row) h += '<span class="wb-t wb-' + mxEsc((row.r || '')[i] || 'b') + '">' + mxEsc((row.w || '')[i] || '') + '</span>';
+      else if (r === rows.length && !b.done) h += '<span class="wb-t wb-e' + (open[i] ? ' wb-o' : '') + '">' + mxEsc(open[i] || '') + '</span>';
+      else h += '<span class="wb-t wb-e"></span>';
+    }
+    h += '</div>';
+    if (!row && b.done) break;
+  }
+  if (b.answer) h += '<div class="wb-ans' + (b.won ? ' won' : '') + '">' + mxEsc(String(b.answer).toUpperCase()) + '</div>';
+  else {
+    const k = b.keys || {};
+    h += '<div class="wb-keys">' + WB_ROWS.map(line => '<div>' + [...line].map(ch => '<span class="wb-k' + (k[ch] ? ' wb-' + mxEsc(k[ch]) : '') + '">' + ch + '</span>').join('') + '</div>').join('') + '</div>';
+  }
+  return h + '</div>';
+}
 function gbCard(msg) {
   if (msg.from !== 'bot_gifts' || !msg.gbGift) return '';
   const g = GIFTS.find(x => x.id === msg.gbGift);
@@ -6734,9 +6784,9 @@ function gbCard(msg) {
     (g ? '<div class="gb-cap"><b>' + mxEsc(g.name) + '</b><span><img src="' + STAR_IMG + '" alt="">' + g.price.toLocaleString('ru-RU') + '</span></div>' : '') + '</div>';
 }
 function gbButtons(msg) {
-  if (msg.from !== 'bot_gifts' || !Array.isArray(msg.kb) || !msg.kb.length) return '';
+  if ((msg.from !== 'bot_gifts' && msg.from !== 'bot_word') || !Array.isArray(msg.kb) || !msg.kb.length) return '';
   return '<div class="gb-kb">' + msg.kb.map(row => '<div class="gb-kr">' + (Array.isArray(row) ? row : []).map(b =>
-    '<button type="button" class="gb-b" data-d="' + mxEsc(b.data || '') + '"' + (b.confirm ? ' data-c="' + mxEsc(b.confirm) + '"' : '') +
+    '<button type="button" class="gb-b' + (msg.from === 'bot_word' ? ' wb-b' : '') + '" data-b="' + mxEsc(msg.from) + '" data-d="' + mxEsc(b.data || '') + '"' + (b.confirm ? ' data-c="' + mxEsc(b.confirm) + '"' : '') +
     ' onclick="event.stopPropagation();gbPress(this)">' + mxEsc(b.text || '') + '</button>').join('') + '</div>').join('') + '</div>';
 }
 function gbMount(row) {
@@ -6750,7 +6800,7 @@ function gbPress(btn) {
   if (btn.dataset.c && !confirm(btn.dataset.c)) return;
   btn.classList.add('busy');
   setTimeout(() => btn.classList.remove('busy'), 900);
-  if (!wsSend({ type:'gb_cb', data:btn.dataset.d })) showToast('Нет соединения', 'Попробуйте ещё раз', '⚠️', '#e74c3c');
+  if (!wsSend({ type:'gb_cb', data:btn.dataset.d, bot:btn.dataset.b || 'bot_gifts' })) showToast('Нет соединения', 'Попробуйте ещё раз', '⚠️', '#e74c3c');
 }
 
 // Кнопки решений по просроченному кредиту (видит только админ в чате с ботом)
@@ -7045,7 +7095,13 @@ function hideUsersPanel() {
   if (p) p.classList.remove('vis');
 }
 
+let lastFoundUsers = {};
 function startChatWith(userId) {
+  const fu = lastFoundUsers[userId];
+  if (!contacts.has(userId) && fu && fu.type === 'bot') {
+    contacts.set(userId, { ...fu, messages: [], lastMsg: fu.desc || '', time: '', unread: 0, hasChat: true });
+    renderChats();
+  }
   hideUsersPanel();
   document.getElementById('sSearch').value = '';
   if (!contacts.has(userId)) {
@@ -7058,6 +7114,14 @@ function startChatWith(userId) {
 
 // ===== CMD SUGGESTIONS =====
 const CMD_LIST = Object.keys(SIMPSON_CMDS).map(k => ({ name: k, desc: SIMPSON_CMDS[k].substring(0,40) + '...' }));
+const WORD_CMDS = [
+  { name: '/start', desc: 'Меню игры' },
+  { name: '/new', desc: 'Новое слово с подсказками' },
+  { name: '/new hard', desc: 'Новое слово без подсказок' },
+  { name: '/hint', desc: 'Подсказка' },
+  { name: '/stats', desc: 'Статистика' },
+  { name: '/rules', desc: 'Правила' },
+];
 const NETHGRAM_CMDS = [
   { name: '/l', desc: 'Авторизация: /l [пароль]' },
   { name: '/mail', desc: '🔒 Рассылка всем: /mail [текст]' },
@@ -7073,7 +7137,7 @@ function handleCmdSuggest(val, c) {
   const panel = document.getElementById('cmdPanel');
   if (!panel) return;
   if (!val.startsWith('/')) { hideCmdPanel(); return; }
-  const cmds = c.type === 'bot' ? CMD_LIST : NETHGRAM_CMDS;
+  const cmds = c.id === 'bot_word' ? WORD_CMDS : c.id === 'bot_gifts' ? [] : c.type === 'bot' ? CMD_LIST : NETHGRAM_CMDS;
   const filtered = cmds.filter(cmd => cmd.name.startsWith(val));
   if (!filtered.length) { hideCmdPanel(); return; }
   panel.innerHTML = filtered.map(cmd => `
