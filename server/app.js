@@ -139,6 +139,7 @@ const GIFT_DEFS = [
   { id:'heart_locket',   name:'Heart Locket',   price:15000, stock:7,  limited:true },
   { id:'perfume_bottle', name:'Perfume Bottle', price:25000, stock:5,  limited:true },
   { id:'redo',           name:'Redo',           price:5000,  stock:10, limited:true },
+  { id:'keycap',         name:'Keycap',         price:1500,  stock:20, limited:true },
   { id:'test_gift_1', name:'Test Gift 1', price:10,    stock:5,     limited:true,  adminOnly:true },
   { id:'test_gift_2', name:'Test Gift 2', price:15,    stock:10,    limited:true,  adminOnly:true },
   { id:'test_nft',    name:'Test NFT',    price:1500,  stock:50,    limited:true,  adminOnly:true },
@@ -239,6 +240,13 @@ const NFT_MODELS_BY_GIFT = {
     {id:'redo_satoshi',name:'Satoshi'},{id:'redo_supernova',name:'Supernova'},{id:'redo_tiger',name:'Tiger'},
     {id:'redo_turtle_ninja',name:'Turtle Ninja'},
   ],
+  calendar: [
+    {id:'calendar_anniversary',name:"Anniversary"},{id:'calendar_anno_domini',name:"Anno Domini"},{id:'calendar_april_fools',name:"April Fools"},
+    {id:'calendar_black_suede',name:"Black Suede"},{id:'calendar_deadline',name:"Deadline"},{id:'calendar_fawkes_night',name:"Fawkes Night"},
+    {id:'calendar_groundhog',name:"Groundhog"},{id:'calendar_july',name:"July"},{id:'calendar_lilac_black',name:"Lilac Black"},
+    {id:'calendar_new_year',name:"New Year"},{id:'calendar_sticky_note',name:"Sticky Note"},{id:'calendar_sunday',name:"Sunday"},
+    {id:'calendar_treasure_map',name:"Treasure Map"},{id:'calendar_womens_day',name:"Women's Day"},
+  ],
 };
 
 const NFT_GRADIENTS = [
@@ -264,7 +272,7 @@ const NFT_GRADIENTS = [
   {name:'Royal',      css:'linear-gradient(135deg,#2f0743,#41295a,#c9a227)'},
 ];
 
-const NFT_UPGRADEABLE = new Set(['scared_cat','wine','plush_pepe','astral_shard','candy_cane','spy_agaric','rolex_watch','cigarette','duck','cake','peach','santa_hat','light_sword','heart_locket','redo']);
+const NFT_UPGRADEABLE = new Set(['scared_cat','wine','plush_pepe','astral_shard','candy_cane','spy_agaric','rolex_watch','cigarette','duck','cake','peach','santa_hat','light_sword','heart_locket','redo','calendar']);
 
 // ── VELO$IPE ECONOMY ──────────────────────────────────────────────
 // Игровая валюта внутри Nethgram. Не настоящая криптовалюта.

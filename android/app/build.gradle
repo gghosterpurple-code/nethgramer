@@ -70,4 +70,15 @@ tasks.register('bundleClient', Copy) {
     from(rootProject.file('../client')) { include 'client.html' }
     into(file('src/main/assets/web'))
 }
-tasks.named('preBuild') { dependsOn 'bundleClient' }
+// Все картинки, анимации подарков и стикеры из static/ тоже кладём в APK при каждой сборке:
+// новые подарки попадают в приложение сами, ничего не нужно копировать руками.
+tasks.register('bundleWeb', Sync) {
+    from(rootProject.file('../static')) {
+        include 'assets/**', 'gifts/**', 'stickers/**'
+        exclude 'gifts/test_*', '**/*.bak'
+    }
+    into(file('src/main/assets/web'))
+    preserve { include 'client.html', 'lib/**', '.gitkeep' }
+}
+tasks.named('bundleClient') { mustRunAfter 'bundleWeb' }
+tasks.named('preBuild') { dependsOn 'bundleWeb', 'bundleClient' }

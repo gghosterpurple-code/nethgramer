@@ -4804,6 +4804,7 @@ let pendingLocalCode = '';
 let pendingLocalPhone = '';
 
 function handleWS(msg) {
+  if (NG_CACHE_TYPES.has(msg.type)) ngCacheSaveSoon();
   switch(msg.type) {
 
     case 'code_sent': {
@@ -4908,7 +4909,10 @@ function handleWS(msg) {
     }
 
     case 'registered': {
-      const wasAlreadyLoggedIn = !!myUser;
+      // Чаты уже показаны из сохранённой копии — это первый настоящий вход за запуск
+      const fromCache = !!window.__ngFromCache;
+      window.__ngFromCache = false;
+      const wasAlreadyLoggedIn = !!myUser && !fromCache;
       myUser = msg.user;
       // В Android-приложении получаем токен для фоновых уведомлений
       if (window.__nethgramDevice) wsSend({ type: 'get_push_token', deviceId: window.__nethgramDevice });
@@ -4950,7 +4954,8 @@ function handleWS(msg) {
         localStorage.setItem('ng_session', JSON.stringify({phone: myUser.phone, name: myUser.name, initials: myUser.initials, avatarUrl: myAvatarUrl||null, username: myUsername||null, token: msg.token || keepTok || null}));
       } catch(e){}
       renderChats();
-      showToast('Nethgram', `Добро пожаловать, ${myUser.name}! 👋`, 'logo');
+      if (!fromCache) showToast('Nethgram', `Добро пожаловать, ${myUser.name}! 👋`, 'logo');
+      ngCacheSaveSoon();
       try {
         const savedAva = localStorage.getItem('ng_avatar');
         if (savedAva) { myAvatarUrl = savedAva; setTimeout(applyAvatar, 200); }
@@ -6415,6 +6420,7 @@ function stepPwd() {
 }
 
 function logout() {
+  ngCacheClear();
   if (window.__nethgramDevice) {
     wsSend({ type: 'revoke_push_token', deviceId: window.__nethgramDevice });
     try { if (window.NethgramNative) NethgramNative.postMessage(JSON.stringify({ type: 'push_logout' })); } catch (e) {}
@@ -7781,6 +7787,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (e.key === 'Enter') stepPhone();
   });
 
+  ngCacheRestore();
   connect();
 });
 
@@ -8005,6 +8012,7 @@ const GIFTS = [
   { id:'heart_locket',   name:'Heart Locket',   price:15000, stock:7,  limited:true },
   { id:'perfume_bottle', name:'Perfume Bottle', price:25000, stock:5,  limited:true },
   { id:'redo',           name:'Redo',           price:5000,  stock:10, limited:true },
+  { id:'keycap',         name:'Keycap',         price:1500,  stock:20, limited:true },
   { id:'test_nft',     name:'Test NFT',     price:1500,  stock:50,   limited:true,  adminOnly:true },
   { id:'test_nft_1',   name:'Test NFT 1',   price:7777,  stock:5,    limited:true,  adminOnly:true },
   { id:'Shard_test',   name:'Shard test',   price:999,   stock:25,   limited:true,  adminOnly:true },
@@ -8073,7 +8081,7 @@ const GIFT_FALLBACK_EMOJI = {
   cake:'🍰', astral_shard:'🔮', plush_pepe:'🐸', duck:'🦆', durov_cap:'🧢', lime:'🍋',
   zombie:'🧟', facepalm:'🤦', medal:'🏅', peach:'🍑', rolex_watch:'⌚', signet_ring:'💍', cigarette:'🚬', light_sword:'⚔️', frog:'🐸', hat:'🎩', test_gift_1:'🎁', test_gift_2:'🎁', test_nft:'✨',
   test_nft_1:'✨', Shard_test:'💎', Test_flower:'🌸', mittens:'🧤', new_year_sock:'🧦', santa_hat:'🎅',
-  calendar:'📅', evil_eye:'🧿', electric_skull:'💀', toy_bear:'🧸', bonded_ring:'💍', nail_bracelet:'⛓️', heart_locket:'💝', perfume_bottle:'🧴', redo:'🔁'
+  calendar:'📅', evil_eye:'🧿', electric_skull:'💀', toy_bear:'🧸', bonded_ring:'💍', nail_bracelet:'⛓️', heart_locket:'💝', perfume_bottle:'🧴', redo:'🔁', keycap:'⌨️'
 };
 
 function getLottie() {
@@ -8598,7 +8606,7 @@ let giftViewAnim = null;
 
 // ── NFT SYSTEM ──
 // Which gifts can be upgraded to NFT
-const NFT_UPGRADEABLE = new Set(['scared_cat', 'wine', 'plush_pepe', 'astral_shard', 'candy_cane', 'spy_agaric', 'rolex_watch', 'cigarette', 'duck', 'cake', 'peach', 'santa_hat', 'light_sword', 'heart_locket', 'redo']);
+const NFT_UPGRADEABLE = new Set(['scared_cat', 'wine', 'plush_pepe', 'astral_shard', 'candy_cane', 'spy_agaric', 'rolex_watch', 'cigarette', 'duck', 'cake', 'peach', 'santa_hat', 'light_sword', 'heart_locket', 'redo', 'calendar']);
 
 let giftViewCurrentGift = null; // the gift entry currently shown in view modal
 
@@ -11386,6 +11394,90 @@ function restoreWallpaper() {
   const wp = WALLPAPERS.find(w => w.id === currentWallpaper);
   if (wp) applyWallpaper(wp);
 }
+
+// ── Сохранённая копия чатов: приложение открывается сразу, как Telegram, не дожидаясь сервера ──
+const NG_CACHE_TYPES = new Set(['my_chats', 'history', 'message', 'registered', 'my_channels', 'channel_history', 'message_edited', 'message_deleted']);
+const NG_CACHE_MSGS = 40, NG_CACHE_MSG_MAX = 16000, NG_CACHE_AVA_MAX = 150000, NG_CACHE_TOTAL_MAX = 12e6;
+let ngCacheTimer = null;
+function ngIdb() {
+  return new Promise((res, rej) => {
+    try {
+      const r = indexedDB.open('nethgram', 1);
+      r.onupgradeneeded = () => r.result.createObjectStore('kv');
+      r.onsuccess = () => res(r.result);
+      r.onerror = () => rej(r.error);
+    } catch (e) { rej(e); }
+  });
+}
+async function ngIdbDo(mode, fn) {
+  const db = await ngIdb();
+  try {
+    return await new Promise((res, rej) => {
+      const tx = db.transaction('kv', mode), st = tx.objectStore('kv');
+      const r = fn(st);
+      tx.oncomplete = () => res(r && r.result);
+      tx.onerror = tx.onabort = () => rej(tx.error);
+    });
+  } finally { db.close(); }
+}
+function ngCacheSaveSoon() {
+  if (!myUser) return;
+  clearTimeout(ngCacheTimer);
+  ngCacheTimer = setTimeout(ngCacheSave, 2500);
+}
+function ngCacheContact(c) {
+  // в копию идут только данные (без DOM и таймеров), последние сообщения и не слишком тяжёлые
+  const o = {};
+  for (const k in c) {
+    const v = c[k];
+    if (typeof v === 'function' || (v && typeof v === 'object' && (v instanceof Node || v instanceof Set || v instanceof Map))) continue;
+    o[k] = v;
+  }
+  if (typeof o.avatarUrl === 'string' && o.avatarUrl.length > NG_CACHE_AVA_MAX) o.avatarUrl = null;
+  o.messages = (c.messages || []).slice(-NG_CACHE_MSGS).filter(m => {
+    try { return JSON.stringify(m).length <= NG_CACHE_MSG_MAX; } catch (e) { return false; }
+  });
+  o.unread = c.unread || 0;
+  JSON.stringify(o);   // бросит, если внутри что-то несериализуемое
+  return o;
+}
+async function ngCacheSave() {
+  try {
+    const sess = JSON.parse(localStorage.getItem('ng_session') || 'null');
+    if (!myUser || !sess || !sess.phone || !sess.token) return;
+    const list = [];
+    for (const c of contacts.values()) { try { list.push(ngCacheContact(c)); } catch (e) { /* пропускаем */ } }
+    const snap = { v: 1, phone: sess.phone, savedAt: Date.now(), myUser: JSON.parse(JSON.stringify(myUser)), myUsername: myUsername || '', contacts: list };
+    if (JSON.stringify(snap).length > NG_CACHE_TOTAL_MAX) {
+      snap.contacts.forEach(c => { c.messages = c.messages.slice(-10); });
+    }
+    await ngIdbDo('readwrite', st => st.put(snap, 'snap'));
+  } catch (e) { /* IndexedDB недоступен — работаем как раньше */ }
+}
+function ngCacheClear() {
+  clearTimeout(ngCacheTimer);
+  ngIdbDo('readwrite', st => st.delete('snap')).catch(() => {});
+}
+async function ngCacheRestore() {
+  try {
+    const sess = JSON.parse(localStorage.getItem('ng_session') || 'null');
+    if (!sess || !sess.phone || !sess.token) return;
+    const snap = await ngIdbDo('readonly', st => st.get('snap'));
+    if (!snap || snap.v !== 1 || snap.phone !== sess.phone || !snap.myUser || myUser) return;
+    myUser = snap.myUser;
+    if (snap.myUsername) myUsername = snap.myUsername;
+    window.__ngFromCache = true;
+    for (const c of snap.contacts || []) if (c && c.id && !contacts.has(c.id)) contacts.set(c.id, c);
+    BOTS.forEach(b => { if (!contacts.has(b.id)) contacts.set(b.id, Object.assign({ messages: [] }, b)); });
+    document.getElementById('mAva').textContent = myUser.initials || '';
+    document.getElementById('mName').textContent = myUser.name || '';
+    document.getElementById('mPhone').textContent = myUser.phone || '';
+    showScreen('sApp');
+    renderChats();
+    try { const a = localStorage.getItem('ng_avatar'); if (a) { myAvatarUrl = a; setTimeout(applyAvatar, 50); } } catch (e) {}
+  } catch (e) { /* копии нет или она повреждена — обычный запуск */ }
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && myUser) { clearTimeout(ngCacheTimer); ngCacheSave(); } });
 
 // ── Привязка к Telegram-боту: коды входа приходят в Telegram ──
 let TGL = { enabled: false, linked: false, tgName: '', bot: '' };
