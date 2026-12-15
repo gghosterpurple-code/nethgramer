@@ -137,6 +137,7 @@ const GIFT_DEFS = [
   { id:'nail_bracelet',  name:'Nail Bracelet',  price:10000, stock:10, limited:true },
   { id:'heart_locket',   name:'Heart Locket',   price:15000, stock:7,  limited:true },
   { id:'perfume_bottle', name:'Perfume Bottle', price:25000, stock:5,  limited:true },
+  { id:'redo',           name:'Redo',           price:5000,  stock:10, limited:true },
   { id:'test_gift_1', name:'Test Gift 1', price:10,    stock:5,     limited:true,  adminOnly:true },
   { id:'test_gift_2', name:'Test Gift 2', price:15,    stock:10,    limited:true,  adminOnly:true },
   { id:'test_nft',    name:'Test NFT',    price:1500,  stock:50,    limited:true,  adminOnly:true },
@@ -231,6 +232,12 @@ const NFT_MODELS_BY_GIFT = {
     {id:'heartwood',name:'Heartwood'},{id:'lunar_grail',name:'Lunar Grail'},{id:'night_club',name:'Night Club'},
     {id:'trapped_heart',name:'Trapped Heart'},
   ],
+  redo: [
+    {id:'redo_anonymous',name:'Anonymous'},{id:'redo_creeper',name:'Creeper'},{id:'redo_dracula',name:'Dracula'},
+    {id:'redo_emerald',name:'Emerald'},{id:'redo_plush_pepe',name:'Plush Pepe'},{id:'redo_ruby',name:'Ruby'},
+    {id:'redo_satoshi',name:'Satoshi'},{id:'redo_supernova',name:'Supernova'},{id:'redo_tiger',name:'Tiger'},
+    {id:'redo_turtle_ninja',name:'Turtle Ninja'},
+  ],
 };
 
 const NFT_GRADIENTS = [
@@ -256,7 +263,7 @@ const NFT_GRADIENTS = [
   {name:'Royal',      css:'linear-gradient(135deg,#2f0743,#41295a,#c9a227)'},
 ];
 
-const NFT_UPGRADEABLE = new Set(['scared_cat','wine','plush_pepe','astral_shard','candy_cane','spy_agaric','rolex_watch','cigarette','duck','cake','peach','santa_hat','light_sword','heart_locket']);
+const NFT_UPGRADEABLE = new Set(['scared_cat','wine','plush_pepe','astral_shard','candy_cane','spy_agaric','rolex_watch','cigarette','duck','cake','peach','santa_hat','light_sword','heart_locket','redo']);
 
 // ── VELO$IPE ECONOMY ──────────────────────────────────────────────
 // Игровая валюта внутри Nethgram. Не настоящая криптовалюта.

@@ -22,7 +22,7 @@ const UP_MIN_STARS  = 10, MAX_STAKE = 5000000;
 // нельзя ставить, выиграть и получить в казино
 const BANNED        = new Set(['durov_cap',
   // подарки 14.12.2026 — только магазин и бот Gifts
-  'calendar', 'evil_eye', 'electric_skull', 'toy_bear', 'bonded_ring', 'nail_bracelet', 'heart_locket', 'perfume_bottle']);
+  'calendar', 'evil_eye', 'electric_skull', 'toy_bear', 'bonded_ring', 'nail_bracelet', 'heart_locket', 'perfume_bottle', 'redo']);
 const MAX_OPEN      = 10;     // сколько кейсов можно открыть за раз
 const SOLD_MULT     = 300;    // подарок распродан в магазине — в казино он стоит в 300 раз дороже
 const FEED_SIZE     = 15;
