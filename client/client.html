@@ -4089,6 +4089,64 @@ html.lite .msg-row,html.lite .chat-item,html.lite .st-row{animation:none!importa
 #sTgWait .tgw-open{display:flex;align-items:center;justify-content:center;padding-top:0;padding-bottom:0;text-align:center;text-decoration:none;background:#2AABEE;box-sizing:border-box;width:100%}
 
 #profileOverlay .pg-ribbon.pg-lim span,#contactProfileOverlay .pg-ribbon.pg-lim span{background:linear-gradient(90deg,#3d9ef0,#2a7fe0);box-shadow:0 1px 3px rgba(0,60,140,.3)}
+
+.craft-ov{position:fixed;inset:0;z-index:960;background:rgba(0,0,0,.55);display:none;align-items:flex-end;justify-content:center}
+.craft-ov.open{display:flex}
+.craft-sheet{position:relative;width:100%;max-width:460px;max-height:94vh;overflow:hidden auto;background:#1c2330;color:#fff;border-radius:22px 22px 0 0;padding:14px 18px calc(18px + env(safe-area-inset-bottom));box-sizing:border-box;animation:craftUp .32s cubic-bezier(.2,.9,.3,1)}
+@media (min-width:700px){.craft-ov{align-items:center}.craft-sheet{border-radius:22px}}
+@keyframes craftUp{from{transform:translateY(40px);opacity:0}}
+.craft-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+.craft-title{font:600 17px Roboto,sans-serif}
+.craft-x{width:34px;height:34px;border-radius:50%;border:0;background:rgba(255,255,255,.1);color:#fff;font-size:16px;cursor:pointer}
+.craft-stage{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:4px 0 16px}
+.craft-col{display:flex;flex-direction:column;gap:12px}
+.craft-slot{position:relative;width:78px;height:78px;border-radius:18px;background:rgba(255,255,255,.08);display:flex;align-items:center;justify-content:center;cursor:pointer;overflow:hidden;transition:transform .15s}
+.craft-slot:active{transform:scale(.94)}
+.craft-plus{width:34px;height:34px;border-radius:50%;background:#fff;color:#1c2330;font:500 26px/34px Roboto,sans-serif;text-align:center}
+.craft-slot-gift{width:62px;height:62px}
+.craft-slot-gift img,.craft-pick-gift img,.craft-res-gift img{width:100%;height:100%;object-fit:contain}
+.craft-slot-pct{position:absolute;top:4px;left:4px;font:700 10px Roboto,sans-serif;background:rgba(0,0,0,.45);border-radius:6px;padding:1px 4px}
+.craft-anvil{position:relative;width:132px;height:132px;border-radius:30px;background:rgba(255,255,255,.07);display:flex;flex-direction:column;align-items:center;justify-content:center}
+.craft-ring{position:absolute;inset:8px;width:calc(100% - 16px);height:calc(100% - 16px);transform:rotate(-90deg)}
+.craft-ring-bg{fill:none;stroke:rgba(255,255,255,.12);stroke-width:5}
+.craft-ring-fg{fill:none;stroke:#fff;stroke-width:5;stroke-linecap:round;transition:stroke-dashoffset .4s}
+.craft-anvil-ic{color:#fff;margin-top:-6px}
+.craft-pct{font:700 20px Roboto,sans-serif;margin-top:2px}
+.craft-text{text-align:center;font-size:14px;line-height:1.45;color:rgba(255,255,255,.85)}
+.craft-warn{text-align:center;font-size:12.5px;color:rgba(255,255,255,.55);margin:8px 0 12px}
+.craft-tiers{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin-bottom:10px}
+.craft-tier{display:inline-block;font:700 11px Roboto,sans-serif;padding:3px 8px;border-radius:8px;color:#fff;vertical-align:middle}
+.craft-uncommon{background:#3aa55d}.craft-rare{background:#2f80ed}.craft-epic{background:#9b51e0}.craft-legendary{background:linear-gradient(90deg,#f2994a,#f2c94c);color:#3b2600}
+.nft-badge-mini.craft-uncommon,.nft-badge-mini.craft-rare,.nft-badge-mini.craft-epic,.nft-badge-mini.craft-legendary{color:#fff}
+.nft-badge-mini.craft-legendary{color:#3b2600}
+.craft-variants{display:block;margin:0 auto 12px;border:0;background:none;color:#8fc3ff;font:500 14px Roboto,sans-serif;cursor:pointer}
+.craft-go{display:block;width:100%;border:0;border-radius:14px;padding:14px;background:#2f80ed;color:#fff;font:600 15px Roboto,sans-serif;cursor:pointer}
+.craft-go:disabled{opacity:.45}
+.craft-go.danger{background:#e5484d}
+.craft-pick,.craft-result{position:absolute;inset:0;background:#1c2330;padding:16px 18px;box-sizing:border-box;overflow:auto;display:none;border-radius:inherit}
+.craft-pick.show,.craft-result.show{display:block;animation:craftUp .25s ease}
+.craft-pick-h{display:flex;justify-content:space-between;align-items:center;font:600 16px Roboto,sans-serif;margin-bottom:12px}
+.craft-pick-h button{border:0;background:rgba(255,255,255,.1);color:#fff;border-radius:10px;padding:7px 12px;font:500 13px Roboto,sans-serif;cursor:pointer}
+.craft-pick-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px}
+.craft-pick-item{border:0;border-radius:14px;background:rgba(255,255,255,.08);color:#fff;padding:8px 4px;display:flex;flex-direction:column;align-items:center;gap:4px;font:500 11px/1.25 Roboto,sans-serif;cursor:pointer;text-align:center}
+.craft-pick-item span{text-shadow:0 1px 3px rgba(0,0,0,.5)}
+.craft-pick-gift{width:64px;height:64px}
+.craft-pick-empty{text-align:center;color:rgba(255,255,255,.6);font-size:14px;line-height:1.5;padding:30px 10px}
+.craft-var-tier{margin:4px 0 8px;font-size:12px;color:rgba(255,255,255,.6)}
+.craft-result{text-align:center;padding-top:28px}
+.craft-res-card{width:180px;height:180px;margin:0 auto 14px;border-radius:28px;display:flex;align-items:center;justify-content:center;animation:craftPop .6s cubic-bezier(.2,1.4,.4,1)}
+.craft-res-gift{width:150px;height:150px}
+.craft-res-tier{font-size:12px;padding:4px 10px;margin-bottom:8px}
+.craft-res-h{font:700 22px Roboto,sans-serif;margin-bottom:6px}
+.craft-res-sub{font-size:14px;color:rgba(255,255,255,.7);margin-bottom:22px;line-height:1.4}
+.craft-res-fail{font-size:84px;line-height:1;margin:20px 0 16px;animation:craftPop .5s ease}
+@keyframes craftPop{from{transform:scale(.3);opacity:0}}
+.craft-ov.forging .craft-anvil{animation:craftHit .4s ease-in-out infinite}
+.craft-ov.forging .craft-slot.filled{animation:craftPull 1.6s ease-in forwards}
+.craft-ov.forging .craft-ring-fg{stroke:#ffd166}
+@keyframes craftHit{0%,100%{transform:scale(1) rotate(0)}30%{transform:scale(1.06) rotate(-3deg)}60%{transform:scale(.97) rotate(2deg)}}
+@keyframes craftPull{to{transform:scale(.55);opacity:.25}}
+.gvm-craft-btn{background:linear-gradient(90deg,#2f80ed,#9b51e0)!important;color:#fff!important}
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/lottie-web/5.12.2/lottie.min.js"></script>
 </head>
@@ -4828,6 +4886,9 @@ function handleWS(msg) {
     }
 
     case 'tg_link': { tgLinkApply(msg); break; }
+    case 'craft_info': { craftOnInfo(msg); break; }
+    case 'craft_result': { craftOnResult(msg); break; }
+    case 'craft_error': { craftOnError(msg.text); break; }
     case 'tg_login_ok': {
       const ph = fullPhone || document.getElementById('phoneDisplay')?.textContent || '';
       wsSend({ type: 'register', phone: ph, name: '', initials: '', avatarUrl: null });
@@ -8699,7 +8760,7 @@ function openGiftView(msgId, giftEntry, ctx) {
   }
   document.getElementById('gvmModelRow').style.display = isNft && g.nftModelName ? '' : 'none';
   document.getElementById('gvmBgRow').style.display = isNft && g.nftGradientName ? '' : 'none';
-  document.getElementById('gvmModel').textContent = g.nftModelName || '';
+  document.getElementById('gvmModel').innerHTML = mxEsc(g.nftModelName || '') + (g.nftCraftTier ? ' <span class="craft-tier craft-' + mxEsc(g.nftCraftTier) + '">' + mxEsc(g.nftCraftTierName || g.nftCraftTier) + '</span>' : '');
   const ownerRow = document.getElementById('gvmOwnerRow'), ownerEl = document.getElementById('gvmOwner');
   ownerRow.style.display = giftViewOwner ? '' : 'none';
   ownerEl.innerHTML = '';
@@ -8738,6 +8799,8 @@ function openGiftView(msgId, giftEntry, ctx) {
   const hideBtn = document.getElementById('gvmHideBtn');
   if (hideBtn) hideBtn.style.display = 'none';
   if (wearBtnReset) wearBtnReset.style.display = 'none';
+  const craftBtn = document.getElementById('gvmCraftBtn');
+  if (craftBtn) craftBtn.style.display = 'none';
 
   const isOwnGift = giftEntry && giftEntry.nftOwnerId === myUser?.id ||
                     giftEntry && giftEntry.fromId !== undefined && !giftEntry.isNft;
@@ -8777,6 +8840,7 @@ function openGiftView(msgId, giftEntry, ctx) {
     const isOwnNft = isNft && (g.nftOwnerId === myUser.id || foundInMyGifts);
     if (isOwnNft) {
       transferBtn.style.display = '';
+      if (craftBtn && CRAFTABLE_GIFTS.has(g.giftId) && !g.nftCraftTier) craftBtn.style.display = '';
       // Wear button
       const wearBtn = document.getElementById('gvmWearBtn');
       if (wearBtn) {
@@ -9582,7 +9646,7 @@ function renderProfileGifts(userId, container) {
     const lId = 'pgift_nft_' + (idx++);
     item.innerHTML =
       '<div class="nft-bg" style="background:' + (g.nftGradient || 'linear-gradient(135deg,#4287f5,#edf0f5)') + '"></div>' +
-      '<div class="nft-badge-mini">NFT</div>' +
+      (g.nftCraftTier ? '<div class="nft-badge-mini craft-' + g.nftCraftTier + '">' + (g.nftCraftTierName || 'NFT') + '</div>' : '<div class="nft-badge-mini">NFT</div>') +
       (g.nftNumber ? '<div class="pg-ribbon"><span>#' + Number(g.nftNumber).toLocaleString('ru-RU') + '</span></div>' : '') +
       '<div class="profile-gift-lottie" id="' + lId + '" style="position:relative;z-index:1"></div>' +
       '<div class="profile-gift-name" style="color:#fff;text-shadow:0 1px 4px rgba(0,0,0,.5)">' + (g.giftName||'NFT') + '</div>' +
@@ -11508,6 +11572,175 @@ async function ngCacheRestore() {
 }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && myUser) { clearTimeout(ngCacheTimer); ngCacheSave(); } });
 
+// ── КРАФТ NFT: 1–4 NFT одного подарка → новый NFT редкой модели, при неудаче все сгорают ──
+const CRAFTABLE_GIFTS = new Set(['wine']);
+const CRAFT = { info: {}, slots: [], busy: false, confirm: false };
+function craftEsc(x) { return String(x == null ? '' : x).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c])); }
+function craftEligible(g, baseId) {
+  return g && g.isNft && g.giftId === baseId && !g.nftCraftTier && !(typeof wornNft !== 'undefined' && wornNft && String(wornNft.ts) === String(g.ts));
+}
+function craftOv() {
+  let ov = document.getElementById('craftOv');
+  if (ov) return ov;
+  ov = document.createElement('div');
+  ov.id = 'craftOv'; ov.className = 'craft-ov';
+  ov.innerHTML =
+    '<div class="craft-sheet" role="dialog" aria-label="Крафт подарка">' +
+      '<div class="craft-top"><button type="button" class="craft-x" onclick="closeCraft()" aria-label="Закрыть">✕</button>' +
+        '<div class="craft-title">Крафт подарка</div><button type="button" class="craft-x" onclick="craftHelp()" aria-label="Как это работает">?</button></div>' +
+      '<div class="craft-stage">' +
+        '<div class="craft-col"><div class="craft-slot" data-i="0"></div><div class="craft-slot" data-i="1"></div></div>' +
+        '<div class="craft-anvil" id="craftAnvil"><svg viewBox="0 0 100 100" class="craft-ring"><circle cx="50" cy="50" r="44" class="craft-ring-bg"/><circle cx="50" cy="50" r="44" class="craft-ring-fg" id="craftRing"/></svg>' +
+          '<div class="craft-anvil-ic"><svg viewBox="0 0 24 24" width="38" height="38" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h11l3-3h2v5h-2l-1 1v2H7z"/><path d="M9 14v3M14 14v3M6 20h11l-2-3H8z"/></svg></div>' +
+          '<div class="craft-pct" id="craftPct">0%</div></div>' +
+        '<div class="craft-col"><div class="craft-slot" data-i="2"></div><div class="craft-slot" data-i="3"></div></div>' +
+      '</div>' +
+      '<div class="craft-text" id="craftText"></div>' +
+      '<div class="craft-warn">Если крафт не удастся, все выбранные подарки сгорят.</div>' +
+      '<div class="craft-tiers" id="craftTiers"></div>' +
+      '<button type="button" class="craft-variants" onclick="craftShowVariants()">Все новые варианты ›</button>' +
+      '<button type="button" class="craft-go" id="craftGo" onclick="craftGo()">Скрафтить</button>' +
+      '<div class="craft-pick" id="craftPick"></div>' +
+      '<div class="craft-result" id="craftResult"></div>' +
+    '</div>';
+  ov.addEventListener('click', e => { if (e.target === ov && !CRAFT.busy) closeCraft(); });
+  ov.querySelectorAll('.craft-slot').forEach(el => el.addEventListener('click', () => craftSlotClick(Number(el.dataset.i))));
+  document.body.appendChild(ov);
+  return ov;
+}
+function openCraft() {
+  const g = giftViewCurrentGift;
+  if (!g || !g.isNft || !CRAFTABLE_GIFTS.has(g.giftId)) return;
+  if (!craftEligible(g, g.giftId)) { showToast('Крафт', g.nftCraftTier ? 'Этот NFT уже скрафчен' : 'Сначала снимите этот NFT из профиля', '⚠️', '#e74c3c'); return; }
+  CRAFT.base = g.giftId; CRAFT.slots = [g, null, null, null]; CRAFT.busy = false; CRAFT.confirm = false;
+  const ov = craftOv();
+  ov.querySelector('#craftResult').classList.remove('show');
+  ov.querySelector('#craftPick').classList.remove('show');
+  ov.classList.add('open');
+  if (typeof closeGiftView === 'function') closeGiftView();
+  if (!CRAFT.info[g.giftId]) wsSend({ type: 'craft_info', giftId: g.giftId });
+  craftRender();
+}
+function closeCraft() {
+  if (CRAFT.busy) return;
+  const ov = document.getElementById('craftOv');
+  if (ov) ov.classList.remove('open');
+}
+function craftOnInfo(m) { if (m && m.giftId && !m.none) { CRAFT.info[m.giftId] = m; craftRender(); } }
+function craftChance() {
+  const info = CRAFT.info[CRAFT.base], n = CRAFT.slots.filter(Boolean).length;
+  return Math.min(100, (info ? info.perGift : 22) * n);
+}
+function craftRender() {
+  const ov = document.getElementById('craftOv'); if (!ov) return;
+  const n = CRAFT.slots.filter(Boolean).length, pct = craftChance(), first = CRAFT.slots.find(Boolean);
+  ov.querySelectorAll('.craft-slot').forEach(el => {
+    const g = CRAFT.slots[Number(el.dataset.i)];
+    el.classList.toggle('filled', !!g);
+    if (!g) { el.innerHTML = '<span class="craft-plus">+</span>'; el.style.background = ''; return; }
+    el.style.background = g.nftGradient || '';
+    el.innerHTML = '<div class="craft-slot-gift"></div><span class="craft-slot-pct">' + (CRAFT.info[CRAFT.base] ? CRAFT.info[CRAFT.base].perGift : 22) + '%</span>';
+    mountGiftStill(el.querySelector('.craft-slot-gift'), g.nftModel);
+  });
+  ov.querySelector('#craftPct').textContent = pct + '%';
+  const ring = ov.querySelector('#craftRing'), L = 2 * Math.PI * 44;
+  ring.style.strokeDasharray = L; ring.style.strokeDashoffset = L * (1 - pct / 100);
+  const name = first ? (first.giftName || 'NFT') + ' ' + (first.nftTag ? '#' + String(first.nftTag).replace(/^#?\D*/, '') : '') : '';
+  ov.querySelector('#craftText').innerHTML = 'Добавьте до <b>4 подарков</b>, чтобы создать новый<br><b>' + craftEsc(name.trim()) + '</b>. Каждый подарок повышает шанс.';
+  const info = CRAFT.info[CRAFT.base];
+  ov.querySelector('#craftTiers').innerHTML = info ? info.tiers.map(t => '<span class="craft-tier craft-' + craftEsc(t.id) + '">' + craftEsc(t.name) + ' · ' + String(t.chance).replace('.', ',') + '%</span>').join('') : '';
+  const go = ov.querySelector('#craftGo');
+  go.disabled = !n || CRAFT.busy;
+  go.classList.toggle('danger', CRAFT.confirm);
+  go.textContent = CRAFT.confirm ? 'Точно? ' + n + ' NFT сгорят при неудаче' : 'Скрафтить · ' + pct + '%';
+}
+function craftSlotClick(i) {
+  if (CRAFT.busy) return;
+  CRAFT.confirm = false;
+  if (CRAFT.slots[i]) { CRAFT.slots[i] = null; craftRender(); return; }
+  const mine = (myUser && receivedGifts[myUser.id]) || [];
+  const used = new Set(CRAFT.slots.filter(Boolean).map(g => String(g.ts)));
+  const list = mine.filter(g => craftEligible(g, CRAFT.base) && !used.has(String(g.ts)));
+  const pick = document.getElementById('craftPick');
+  pick.innerHTML = '<div class="craft-pick-h"><span>Выберите NFT</span><button type="button" onclick="this.closest(\'.craft-pick\').classList.remove(\'show\')">Готово</button></div>' +
+    (list.length ? '<div class="craft-pick-grid">' + list.map(g =>
+      '<button type="button" class="craft-pick-item" data-ts="' + craftEsc(g.ts) + '" style="background:' + craftEsc(g.nftGradient || '') + '"><div class="craft-pick-gift"></div><span>' + craftEsc(g.nftModelName || '') + '<br>' + craftEsc(g.nftTag || '') + '</span></button>').join('') + '</div>'
+      : '<div class="craft-pick-empty">Больше нет подходящих NFT этого подарка.<br>Улучшите ещё подарки или купите NFT на маркете.</div>');
+  pick.querySelectorAll('.craft-pick-item').forEach(b => {
+    const g = list.find(x => String(x.ts) === b.dataset.ts);
+    mountGiftStill(b.querySelector('.craft-pick-gift'), g.nftModel);
+    b.onclick = () => {
+      const free = CRAFT.slots[i] ? CRAFT.slots.indexOf(null) : i;
+      if (free < 0) return;
+      CRAFT.slots[free] = g;
+      pick.classList.remove('show');
+      craftRender();
+    };
+  });
+  pick.classList.add('show');
+}
+function craftGo() {
+  const chosen = CRAFT.slots.filter(Boolean);
+  if (!chosen.length || CRAFT.busy) return;
+  if (!CRAFT.confirm) { CRAFT.confirm = true; craftRender(); return; }
+  CRAFT.busy = true; CRAFT.confirm = false;
+  CRAFT.startedAt = Date.now();
+  document.getElementById('craftOv').classList.add('forging');
+  craftRender();
+  wsSend({ type: 'craft_nft', giftTs: chosen.map(g => g.ts) });
+  clearTimeout(CRAFT.timer);
+  CRAFT.timer = setTimeout(() => { if (CRAFT.busy) craftOnError('Сервер не ответил. Проверьте профиль — результат мог сохраниться.'); }, 20000);
+}
+function craftOnError(text) {
+  clearTimeout(CRAFT.timer);
+  CRAFT.busy = false;
+  const ov = document.getElementById('craftOv'); if (ov) ov.classList.remove('forging');
+  craftRender();
+  showToast('Крафт', text || 'Не получилось', '⚠️', '#e74c3c');
+}
+function craftOnResult(m) {
+  clearTimeout(CRAFT.timer);
+  // анимация ковки идёт не меньше 1.6 с, чтобы результат не появлялся мгновенно
+  const wait = Math.max(0, 1600 - (Date.now() - (CRAFT.startedAt || 0)));
+  setTimeout(() => {
+    CRAFT.busy = false;
+    const ov = document.getElementById('craftOv'); if (!ov) return;
+    ov.classList.remove('forging');
+    const box = ov.querySelector('#craftResult');
+    if (m.ok && m.gift) {
+      const g = m.gift;
+      box.innerHTML = '<div class="craft-res-card" style="background:' + craftEsc(g.nftGradient || '') + '"><div class="craft-res-gift" id="craftResGift"></div></div>' +
+        '<div class="craft-res-tier craft-tier craft-' + craftEsc(g.nftCraftTier) + '">' + craftEsc(g.nftCraftTierName || '') + '</div>' +
+        '<div class="craft-res-h">' + craftEsc(g.nftModelName || '') + '</div>' +
+        '<div class="craft-res-sub">' + craftEsc((g.giftName || '') + ' #' + (g.nftNumber || String(g.nftTag || '').replace(/^#?\D*/, ''))) + ' · фон ' + craftEsc(g.nftGradientName || '') + '</div>' +
+        '<button type="button" class="craft-go" onclick="closeCraft()">Отлично</button>';
+      box.className = 'craft-result show ok';
+      ensureLottie(() => { try { lottie.loadAnimation({ container: document.getElementById('craftResGift'), renderer: 'svg', loop: true, autoplay: true, path: '/gifts/' + encodeURIComponent(g.nftModel) + '.json' }); } catch (e) { mountGiftStill(document.getElementById('craftResGift'), g.nftModel); } });
+    } else {
+      const n = (m.burned || []).length;
+      box.innerHTML = '<div class="craft-res-fail">💥</div><div class="craft-res-h">Крафт не удался</div>' +
+        '<div class="craft-res-sub">Шанс был ' + (m.chance || 0) + '%. ' + (n === 1 ? 'Выбранный NFT сгорел.' : 'Выбранные NFT (' + n + ') сгорели.') + '</div>' +
+        '<button type="button" class="craft-go" onclick="closeCraft()">Закрыть</button>';
+      box.className = 'craft-result show fail';
+    }
+  }, wait);
+}
+function craftShowVariants() {
+  const info = CRAFT.info[CRAFT.base];
+  const pick = document.getElementById('craftPick');
+  if (!info) { wsSend({ type: 'craft_info', giftId: CRAFT.base }); return; }
+  pick.innerHTML = '<div class="craft-pick-h"><span>Новые варианты</span><button type="button" onclick="this.closest(\'.craft-pick\').classList.remove(\'show\')">Готово</button></div>' +
+    info.tiers.map(t => '<div class="craft-var-tier"><span class="craft-tier craft-' + craftEsc(t.id) + '">' + craftEsc(t.name) + '</span> <small>' + String(t.chance).replace('.', ',') + '% при успехе</small></div><div class="craft-pick-grid">' +
+      info.models.filter(x => x.tier === t.id).map(x => '<div class="craft-pick-item var" data-m="' + craftEsc(x.id) + '"><div class="craft-pick-gift"></div><span>' + craftEsc(x.name) + '</span></div>').join('') + '</div>').join('');
+  pick.querySelectorAll('[data-m]').forEach(el => mountGiftStill(el.querySelector('.craft-pick-gift'), el.dataset.m));
+  pick.classList.add('show');
+}
+function craftHelp() {
+  const info = CRAFT.info[CRAFT.base];
+  const per = info ? info.perGift : 22;
+  showToast('Крафт', 'Выберите от 1 до 4 NFT одного подарка. Каждый даёт ' + per + '% шанса. При успехе получится NFT новой редкой модели с номером первого подарка, при неудаче все выбранные NFT сгорят.', 'logo');
+}
+
 // ── Привязка к Telegram-боту: коды входа приходят в Telegram ──
 let TGL = { enabled: false, linked: false, tgName: '', bot: '' };
 function tgLinkApply(m) {
@@ -12025,6 +12258,9 @@ function ngShowQr(username, seed) {
       </button>
       <button class="gvm-transfer-btn" id="gvmWearBtn" style="display:none" onclick="toggleWearNft()">
         <svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8l4 4L12 5.5l4.5 6.5 4-4-1.5 10h-14z"/></svg> Носить
+      </button>
+      <button class="gvm-transfer-btn gvm-craft-btn" id="gvmCraftBtn" style="display:none" onclick="openCraft()">
+        <svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9h11l3-3h2v5h-2l-1 1v2H7z"/><path d="M9 14v3M14 14v3M6 20h11l-2-3H8z"/></svg> Крафт
       </button>
       <button class="gvm-transfer-btn" id="gvmTransferBtn" style="display:none" onclick="openNftTransfer()">
         <svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h15l-4-4M20 16H5l4 4"/></svg> Передать NFT

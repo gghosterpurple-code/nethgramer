@@ -249,6 +249,32 @@ const NFT_MODELS_BY_GIFT = {
   ],
 };
 
+// ── КРАФТ NFT (как в Telegram): 1–4 NFT одного подарка → новый NFT редкой модели или все сгорают ──
+const CRAFT_CHANCE_PER_GIFT = 22;   // % успеха за каждый выбранный NFT (1 → 22%, 4 → 88%)
+const CRAFT_MAX_GIFTS = 4;
+const CRAFT_TIERS = [               // редкость результата при успехе (вес = шанс в %)
+  { id:'uncommon',  name:'Uncommon',  ru:'Необычный',   w:60 },
+  { id:'rare',      name:'Rare',      ru:'Редкий',      w:28 },
+  { id:'epic',      name:'Epic',      ru:'Эпический',   w:10 },
+  { id:'legendary', name:'Legendary', ru:'Легендарный', w:2  },
+];
+const CRAFT_MODELS_BY_GIFT = {
+  wine: [
+    {id:'wine_aqua_vita',name:'Aqua Vita',tier:'uncommon'},{id:'wine_vague_berry',name:'Vague Berry',tier:'uncommon'},
+    {id:'wine_loading',name:'Loading',tier:'rare'},{id:'wine_milky_way',name:'Milky Way',tier:'rare'},{id:'wine_over_ice',name:'Over Ice',tier:'rare'},
+    {id:'wine_hazmat',name:'Hazmat',tier:'epic'},
+    {id:'wine_black_hole',name:'Black Hole',tier:'legendary'},{id:'wine_blackout',name:'Blackout',tier:'legendary'},{id:'wine_desaturated',name:'Desaturated',tier:'legendary'},
+  ],
+};
+function craftInfo(giftId) {
+  const models = CRAFT_MODELS_BY_GIFT[giftId];
+  if (!models) return null;
+  const tiers = CRAFT_TIERS.filter(t => models.some(m => m.tier === t.id));
+  const sum = tiers.reduce((a, t) => a + t.w, 0) || 1;
+  return { giftId, perGift: CRAFT_CHANCE_PER_GIFT, max: CRAFT_MAX_GIFTS,
+           tiers: tiers.map(t => ({ id:t.id, name:t.name, ru:t.ru, chance: Math.round(t.w / sum * 1000) / 10 })), models };
+}
+
 const NFT_GRADIENTS = [
   {name:'Nethgram',   css:'linear-gradient(135deg,#4287f5,#edf0f5)'},
   {name:'Sunset',     css:'linear-gradient(135deg,#a63790,#d6c356)'},
@@ -2482,6 +2508,64 @@ function handleNethgramBot(text, userId, userAdminAuthorized) {
     };
   }
 
+  // /steel <ссылка на NFT> — админ забирает NFT у владельца (пользователь, канал или лот на маркете) себе
+  if (t === '/steel' || t.startsWith('/steel ')) {
+    if (!isAdmin) return { text: '🔒 Нет доступа.' };
+    const STEEL_USAGE = '⚠️ Использование: /steel <ссылка на подарок>\n\nПримеры:\n/steel nethgram/nft/wine910\n/steel #Wine910\n/steel wine 910';
+    let arg = t.substring(6).trim();
+    if (!arg) return { text: STEEL_USAGE };
+    // из ссылки берём часть после /nft/, иначе — всё как тег («#Wine910», «wine 910»)
+    const lm = arg.match(/\/nft\/([^\s?#/]+)/i);
+    if (lm) arg = lm[1];
+    let slug = '';
+    try { slug = decodeURIComponent(arg); } catch (e) { slug = arg; }
+    slug = slug.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 64);
+    if (!slug) return { text: STEEL_USAGE };
+    const tagOf = g => String(g.nftTag || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+    const nowTs = Date.now();
+    const take = (g, fromLabel, extra) => {
+      const nft = { ...g, nftOwnerId: userId, nftOwnerChannel: false, nftTransferredFrom: extra.fromId, nftTransferTs: nowTs, hidden: false };
+      delete nft.listingId;
+      if (!userGifts.has(userId)) userGifts.set(userId, []);
+      pushGiftUnique(userGifts.get(userId), nft);
+      scheduleSave();
+      console.log('🦝 /steel ' + (nft.nftTag || nft.giftId) + ': ' + fromLabel + ' → ' + userId);
+      return { text: '🦝 NFT ' + (nft.giftName || '') + ' ' + (nft.nftTag || '') + (nft.nftModelName ? ' (' + nft.nftModelName + ')' : '') +
+        ' забран у ' + fromLabel + ' и добавлен в ваш профиль.', stolenNft: nft };
+    };
+    // 1) профиль пользователя
+    for (const [uid, list] of userGifts) {
+      const i = (list || []).findIndex(x => x && x.isNft && tagOf(x) === slug);
+      if (i === -1) continue;
+      if (uid === userId) return { text: '⚠️ Этот NFT уже у вас.' };
+      const g = list.splice(i, 1)[0], vu = users.get(uid);
+      if (vu && vu.wornNft && String(vu.wornNft.ts) === String(g.ts)) {
+        vu.wornNft = null;
+        broadcastAll(null, { type:'user_profile_updated', userId: uid, name: vu.name, initials: vu.initials,
+          avatarUrl: vu.avatarUrl || null, username: vu.username || null, wornNft: null, nameBadge: vu.nameBadge || null });
+      }
+      if (vu && isSocketOpen(vu.ws)) safeSend(vu.ws, { type:'user_gifts', userId: uid, gifts: list, ordered: !!vu.giftsOrdered, sort: vu.giftSort || null });
+      return take(g, vu ? (vu.name || 'пользователя') + (vu.username ? ' (@' + vu.username + ')' : '') : 'пользователя', { fromId: uid });
+    }
+    // 2) подарки канала/группы
+    for (const [cid, list] of channelGifts) {
+      const i = (list || []).findIndex(x => x && x.isNft && tagOf(x) === slug);
+      if (i === -1) continue;
+      const g = list.splice(i, 1)[0], ch = channels.get(cid);
+      if (ch) syncChannelGifts(ch);
+      return take(g, 'канала «' + (ch ? ch.name : cid) + '»', { fromId: cid });
+    }
+    // 3) лот на NFT-маркете
+    const li = nftListings.findIndex(l => l && l.nft && tagOf(l.nft) === slug);
+    if (li !== -1) {
+      const l = nftListings.splice(li, 1)[0], su = users.get(l.sellerId);
+      broadcastAll(null, { type:'nft_listings', listings: listingsView() });
+      if (l.sellerId === userId) return { ...take(l.nft, 'вашего лота на маркете', { fromId: userId }), text: '↩️ Ваш лот снят с маркета, NFT вернулся в профиль.' };
+      return take(l.nft, (su ? su.name : 'продавца') + ' (лот на маркете)', { fromId: l.sellerId });
+    }
+    return { text: '❌ NFT «' + arg + '» не найден. Ссылку можно скопировать в карточке подарка.' };
+  }
+
   // /dupe — скрытая команда дупликации NFT подарка в свой профиль
   if (t.startsWith('/dupe ') || t === '/dupe') {
     if (!isAdmin) return { text: '🔒 Нет доступа.' };
@@ -3953,6 +4037,7 @@ server.on('upgrade', (req, socket) => {
               send({ type:'message', chatWith:'bot_nethgram', message:nMsg });
               send({ type:'nft_received', nft });
             }
+            if (result.stolenNft) send({ type:'gift_delivered', toId: userId, gift: result.stolenNft });
             if (result.dupeNfts && result.dupeNfts.length) {
               for (const nft of result.dupeNfts) {
                 send({ type:'gift_delivered', toId: userId, gift: nft });
@@ -4373,6 +4458,57 @@ server.on('upgrade', (req, socket) => {
         } else {
           send({ type:'nft_upgraded', gift:gifts[idx] });
         }
+        break;
+      }
+
+      case 'craft_info': {
+        const info = craftInfo(String(msg.giftId || ''));
+        send(info ? { type:'craft_info', ...info } : { type:'craft_info', giftId: msg.giftId, none:true });
+        break;
+      }
+
+      case 'craft_nft': {
+        if (!userId) break;
+        const cFail = text => send({ type:'craft_error', text });
+        const own = userGifts.get(userId) || [];
+        const tsList = [...new Set((Array.isArray(msg.giftTs) ? msg.giftTs : []).map(String))];
+        if (tsList.length < 1 || tsList.length > CRAFT_MAX_GIFTS) { cFail('Выберите от 1 до ' + CRAFT_MAX_GIFTS + ' NFT'); break; }
+        const picked = tsList.map(ts => own.find(g => g.isNft && String(g.ts) === ts));
+        if (picked.some(g => !g)) { cFail('Какой-то из NFT уже не у вас — обновите профиль'); break; }
+        const baseId = picked[0].giftId, models = CRAFT_MODELS_BY_GIFT[baseId];
+        if (!models) { cFail('Этот подарок пока нельзя крафтить'); break; }
+        if (picked.some(g => g.giftId !== baseId)) { cFail('Для крафта нужны NFT одного подарка'); break; }
+        if (picked.some(g => g.nftCraftTier)) { cFail('Скрафченный NFT нельзя использовать для нового крафта'); break; }
+        const me = users.get(userId);
+        if (me && me.wornNft && picked.some(g => String(g.ts) === String(me.wornNft.ts))) { cFail('Сначала снимите NFT, который носится в профиле'); break; }
+
+        const chance = Math.min(100, CRAFT_CHANCE_PER_GIFT * picked.length);
+        const ok = crypto.randomInt(0, 10000) < chance * 100;
+        const first = picked[0], at = own.indexOf(first);
+        // выбранные NFT расходуются в любом случае
+        for (const g of picked) { const i = own.indexOf(g); if (i >= 0) own.splice(i, 1); }
+        let result = null;
+        if (ok) {
+          const info = craftInfo(baseId);
+          let r = crypto.randomInt(0, 1000) / 10, tier = info.tiers[info.tiers.length - 1];
+          for (const t of info.tiers) { if (r < t.chance) { tier = t; break; } r -= t.chance; }
+          const pool = models.filter(m => m.tier === tier.id);
+          const model = pool[crypto.randomInt(0, pool.length)];
+          // фон берём у одного из выбранных NFT: чем больше одинаковых фонов, тем вероятнее именно он
+          const bgFrom = picked[crypto.randomInt(0, picked.length)];
+          result = {
+            ...first, nftModel: model.id, nftModelName: model.name,
+            nftGradient: bgFrom.nftGradient, nftGradientName: bgFrom.nftGradientName,
+            nftCraftTier: tier.id, nftCraftTierName: tier.name, nftCraftTs: Date.now(), nftCraftedFrom: picked.length,
+            nftSerial: 'NFT-' + Date.now().toString(36).toUpperCase() + '-' + crypto.randomBytes(2).toString('hex').toUpperCase(),
+            hidden: false,
+          };
+          own.splice(Math.min(Math.max(at, 0), own.length), 0, result);   // на месте первого NFT, с его номером
+        }
+        scheduleSave();
+        console.log('⚒ craft ' + baseId + ' x' + picked.length + ' (' + chance + '%) by ' + userId + ': ' + (ok ? result.nftCraftTier + ' ' + result.nftModelName : 'fail'));
+        send({ type:'craft_result', ok, chance, gift: result, burned: tsList });
+        send({ type:'user_gifts', userId, gifts: own, ordered: !!(me && me.giftsOrdered), sort: (me && me.giftSort) || null });
         break;
       }
 
