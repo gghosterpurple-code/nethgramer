@@ -38,6 +38,23 @@
     else Object.defineProperty(navigator, 'clipboard', { value: { writeText: write }, configurable: true });
   } catch (e) {}
 
+  /* Новая версия клиента уже скачана: предлагаем перезагрузить (иначе откроется при следующем запуске) */
+  window.__nethgramUpdateReady = function () {
+    if (!document.body || document.getElementById('ngUpdBar')) return;
+    const bar = document.createElement('div');
+    bar.id = 'ngUpdBar';
+    bar.style.cssText = 'position:fixed;z-index:100000;left:50%;top:calc(10px + env(safe-area-inset-top));transform:translateX(-50%);' +
+      'display:flex;align-items:center;gap:10px;max-width:calc(100% - 24px);padding:6px 6px 6px 16px;border-radius:999px;background:#3A8DDE;color:#fff;' +
+      'font:500 14px Roboto,sans-serif;box-shadow:0 6px 20px rgba(0,0,0,.25);white-space:nowrap';
+    bar.innerHTML = '<span style="overflow:hidden;text-overflow:ellipsis">Доступна новая версия</span>' +
+      '<button type="button" style="border:0;border-radius:999px;padding:7px 14px;background:#fff;color:#3A8DDE;font:600 13.5px Roboto,sans-serif">Обновить</button>' +
+      '<button type="button" aria-label="Закрыть" style="border:0;background:none;color:#fff;font-size:20px;line-height:1;padding:4px 8px">×</button>';
+    const [upd, close] = bar.querySelectorAll('button');
+    upd.onclick = () => location.reload();
+    close.onclick = () => bar.remove();
+    document.body.appendChild(bar);
+  };
+
   /* Нажатие на уведомление: открыть нужный чат (список чатов может ещё загружаться) */
   window.__nethgramOpenChat = function (id, tries) {
     tries = tries || 0;
@@ -53,7 +70,7 @@
   window.__nethgramBackToChats = function () {
     // закрываем окна поверх чата, но не выходим из приложения
     for (let i = 0; i < 12; i++) {
-      if (!document.querySelector('.tgv:not([hidden]),.tg-gift-fx,.mx-modal-ov,.mx-menu,.open[id$="Overlay"],#vlpTrade.open,#vlpSheet.open')) break;
+      if (!document.querySelector('.tgv:not([hidden]),.tg-gift-fx,.mx-modal-ov,.mx-menu,.open[id$="Overlay"],#ngContactsOv.open,#pfEditOv.open,#tgLinkOv.open,#cpQrOv.open,#vlpTrade.open,#vlpSheet.open')) break;
       if (!window.__nethgramBack()) break;
     }
   };
@@ -79,6 +96,8 @@
       const modals = document.querySelectorAll('.mx-modal-ov');
       if (modals.length) { modals[modals.length - 1].remove(); return true; }
       if (document.querySelector('.mx-menu') && call('mxCloseMenu')) return true;
+      for (const id of ['cpQrOv', 'pfEditOv', 'tgLinkOv']) if (isOpen(id)) { document.getElementById(id).classList.remove('open'); return true; }
+      if (isOpen('ngContactsOv') && call('ngContactsClose')) return true;
       if (isOpen('devConfirmOverlay')) { document.getElementById('devConfirmOverlay').classList.remove('open'); return true; }
       if (isOpen('vlpTrade') && call('closeTrade')) return true;
       if (isOpen('vlpSheet') && call('closeAsset')) return true;

@@ -17,3 +17,4 @@ keystore.properties
 # Копия ассетов для APK: оригиналы лежат в static/
 app/src/main/assets/web/*
 !app/src/main/assets/web/.gitkeep
+!app/src/main/assets/web/lib/

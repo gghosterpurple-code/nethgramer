@@ -3,6 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<script>/* Облегчённый режим включаем до первой отрисовки. По умолчанию — в приложении на слабых телефонах */(function(){try{var v=localStorage.getItem('ng_lite'),n=navigator,weak=(n.deviceMemory&&n.deviceMemory<=4)||(n.hardwareConcurrency&&n.hardwareConcurrency<=4);if(v==='1'||(v===null&&/NethgramApp/.test(n.userAgent)&&weak))document.documentElement.classList.add('lite')}catch(e){}})();</script>
 <meta name="theme-color" content="#ffffff">
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiI+CiAgPGNpcmNsZSBjeD0iMTYiIGN5PSIxNiIgcj0iMTYiIGZpbGw9IiMzYjgyZjYiLz4KICA8dGV4dCB4PSIxNiIgeT0iMjIiIGZvbnQtZmFtaWx5PSJBcmlhbCxzYW5zLXNlcmlmIiBmb250LXNpemU9IjE4IiBmb250LXdlaWdodD0iYm9sZCIgCiAgICAgICAgZmlsbD0id2hpdGUiIHRleHQtYW5jaG9yPSJtaWRkbGUiPk48L3RleHQ+Cjwvc3ZnPg==">
 <title>Nethgram</title>
@@ -3862,6 +3863,223 @@ img.ae-emoji{display:inline-block;width:1.25em;height:1.25em;margin:0 .05em;vert
 .ustk-main{background:#3390ec;color:#fff}
 .ustk-main:disabled{opacity:.45;cursor:default}
 .ustk-alt{background:rgba(51,144,236,.12);color:#3390ec}
+
+/* ═══ Чужой профиль: полноэкранная страница в стиле Telegram ═══ */
+#contactProfileOverlay{--cp-page:#EFEFF4;--cp-sub:#8A8A8E;--cp-link:#3A8DDE;inset:0;padding:0;background:var(--cp-page)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;align-items:stretch;justify-content:stretch;z-index:750}
+html.dark #contactProfileOverlay{--cp-page:#0f0f10;--cp-sub:#8d939b;--cp-link:#5eaef5}
+#contactProfileOverlay.open{animation:cpPageIn .28s cubic-bezier(.2,.8,.2,1) both!important}
+@keyframes cpPageIn{from{opacity:0;transform:translate3d(28px,0,0)}to{opacity:1;transform:none}}
+#contactProfileOverlay>.contact-profile-panel{position:relative;width:100%!important;max-width:none!important;height:100%!important;max-height:none!important;border-radius:0!important;box-shadow:none!important;background:var(--cp-page)!important;overflow-y:auto;overflow-x:hidden;animation:none!important;font-family:Roboto,-apple-system,sans-serif;padding-bottom:96px;box-sizing:border-box}
+#contactProfileOverlay .cp-hero{background:var(--cp-hero,linear-gradient(160deg,#2b3a4a,#17212b))!important;padding:calc(64px + env(safe-area-inset-top)) 16px 18px!important;gap:0;color:#fff;min-height:0}
+#contactProfileOverlay .cp-topbtn{position:absolute;top:calc(12px + env(safe-area-inset-top));width:44px;height:44px;border-radius:50%;border:0;display:flex;align-items:center;justify-content:center;color:#fff;background:rgba(255,255,255,.16);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);cursor:pointer;transition:background .15s,transform .15s}
+#contactProfileOverlay .cp-topbtn:hover{background:rgba(255,255,255,.26)}
+#contactProfileOverlay .cp-topbtn:active{transform:scale(.92)}
+#contactProfileOverlay .cp-back{left:12px}
+#contactProfileOverlay .cp-more{right:12px}
+#contactProfileOverlay .cp-ava{width:100px!important;height:100px!important;margin:0 0 12px!important;background:var(--cp-ava,#888)!important;box-shadow:0 4px 18px rgba(0,0,0,.18)!important;border-radius:50%;overflow:hidden;display:flex;align-items:center;justify-content:center}
+#contactProfileOverlay .cp-ava>span{font-size:40px!important;font-weight:500!important;letter-spacing:.5px}
+#contactProfileOverlay .cp-name{color:#fff!important;font-size:22px!important;font-weight:700!important;line-height:1.25;text-align:center;max-width:100%;flex-wrap:wrap}
+#contactProfileOverlay .cp-status-line{color:rgba(255,255,255,.72)!important;font-size:15px!important;margin-top:3px!important}
+#contactProfileOverlay .cp-status-line.online{color:#fff!important}
+#contactProfileOverlay .cp-verified-badge{color:rgba(255,255,255,.8)!important;font-size:12.5px;margin-top:6px;justify-content:center;gap:4px;text-align:center}
+#contactProfileOverlay .cp-actions{display:flex;gap:8px;margin:20px auto 0!important;width:100%;max-width:560px}
+#contactProfileOverlay .cp-act{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:10px 2px 8px!important;border:0;border-radius:15px!important;background:rgba(255,255,255,.15)!important;color:#fff!important;font:500 12.5px Roboto,sans-serif!important;white-space:nowrap;cursor:pointer;transition:background .15s,transform .15s}
+#contactProfileOverlay .cp-act:hover{background:rgba(255,255,255,.24)!important}
+#contactProfileOverlay .cp-act:active{transform:scale(.95)}
+#contactProfileOverlay .cp-act svg{width:26px!important;height:26px!important;fill:currentColor}
+#contactProfileOverlay .cp-act .cp-mute-ic{display:flex;height:26px}
+#contactProfileOverlay .cp-body{max-width:600px;margin:0 auto;padding:12px 16px 0;display:flex;flex-direction:column;gap:12px}
+#contactProfileOverlay .cp-card{background:var(--surface);border-radius:16px;overflow:hidden;border:0;box-shadow:none}
+#contactProfileOverlay .cp-row{display:flex;align-items:center;padding:11px 16px!important;gap:8px}
+#contactProfileOverlay .cp-row+.cp-row{border-top:.5px solid rgba(128,128,128,.18)}
+#contactProfileOverlay .cp-row-info{flex:1;min-width:0}
+#contactProfileOverlay .cp-row-value{font-size:16px!important;color:var(--text)!important;word-break:break-word}
+#contactProfileOverlay .cp-row-label{font-size:14px!important;color:var(--cp-sub)!important;margin-top:2px}
+#contactProfileOverlay .cp-link{color:var(--cp-link)!important}
+#contactProfileOverlay .cp-also{font-size:14px;color:var(--cp-sub);margin-top:2px;line-height:1.35}
+#contactProfileOverlay .cp-also-un{color:var(--cp-link);cursor:pointer}
+#contactProfileOverlay .cp-also-un:hover{text-decoration:underline}
+#contactProfileOverlay .cp-qr{flex-shrink:0;width:40px;height:40px;border:0;border-radius:50%;background:none;color:var(--cp-link);display:flex;align-items:center;justify-content:center;cursor:pointer}
+#contactProfileOverlay .cp-qr:hover{background:rgba(58,141,222,.1)}
+#contactProfileOverlay .cp-addc{display:flex;align-items:center;gap:20px;width:100%;padding:13px 16px;color:var(--cp-link);font:400 16px Roboto,sans-serif;text-align:left;cursor:pointer}
+#contactProfileOverlay .cp-addc:hover{background:color-mix(in srgb,var(--surface) 92%,#3A8DDE)}
+#contactProfileOverlay .cp-tabs{display:flex;gap:4px;width:max-content;margin:2px auto 12px;padding:3px;border-radius:999px;background:var(--surface)}
+#contactProfileOverlay .cp-tabs button{border:0;border-radius:999px;padding:7px 16px;background:none;color:var(--cp-sub);font:500 14px Roboto,sans-serif;cursor:pointer;transition:background .15s,color .15s}
+#contactProfileOverlay .cp-tabs button.on{background:rgba(58,141,222,.15);color:var(--cp-link)}
+#contactProfileOverlay .cp-posts{text-align:center;color:var(--cp-sub);font-size:14px;padding:28px 0}
+#contactProfileOverlay .profile-gifts-grid{grid-template-columns:repeat(3,1fr)!important;gap:8px!important;padding:0!important}
+#contactProfileOverlay .profile-gift-item{aspect-ratio:1;padding:0!important;border-radius:12px!important;display:flex;align-items:center;justify-content:center;background:var(--surface)!important;overflow:hidden}
+#contactProfileOverlay .profile-gift-item:hover{transform:scale(1.03)}
+#contactProfileOverlay .profile-gift-item.is-nft .nft-bg{border-radius:12px}
+#contactProfileOverlay .profile-gift-lottie{width:72%!important;margin:0!important}
+#contactProfileOverlay .profile-gift-name,#contactProfileOverlay .nft-badge-mini,#contactProfileOverlay .profile-gift-item>div[style*="font-size:8px"]{display:none!important}
+.pg-ribbon{display:none}
+#contactProfileOverlay .pg-ribbon{display:block;position:absolute;top:0;right:0;width:64px;height:64px;overflow:hidden;z-index:3;pointer-events:none}
+#contactProfileOverlay .pg-ribbon span{position:absolute;top:13px;right:-22px;width:92px;transform:rotate(45deg);background:rgba(0,0,0,.32);color:#fff;font:600 10px/16px Roboto,sans-serif;text-align:center;letter-spacing:.2px}
+#contactProfileOverlay .cp-fab{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:5;display:flex;align-items:center;gap:8px;max-width:calc(100% - 32px);padding:13px 22px;border:0;border-radius:999px;background:#3A8DDE;color:#fff;font:500 15px Roboto,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-shadow:0 6px 20px rgba(58,141,222,.45);cursor:pointer;transition:transform .15s,background .15s}
+#contactProfileOverlay .cp-fab:hover{background:#3282d0}
+#contactProfileOverlay .cp-fab:active{transform:translateX(-50%) scale(.96)}
+#contactProfileOverlay .cp-fab span{overflow:hidden;text-overflow:ellipsis}
+#contactProfileOverlay #cpDevSection .dev-delete-btn{width:100%}
+.cp-menu{position:absolute;top:calc(60px + env(safe-area-inset-top));right:12px;z-index:10;min-width:220px;padding:6px 0;border-radius:14px;background:var(--surface);box-shadow:0 8px 30px rgba(0,0,0,.22);animation:cpMenuIn .16s ease both;transform-origin:top right}
+@keyframes cpMenuIn{from{opacity:0;transform:scale(.9)}to{opacity:1;transform:none}}
+.cp-menu button{display:block;width:100%;padding:11px 18px;border:0;background:none;color:var(--text);font:400 15px Roboto,sans-serif;text-align:left;cursor:pointer}
+.cp-menu button:hover{background:rgba(128,128,128,.1)}
+.cp-menu button.danger{color:#e53935}
+.cp-qr-ov{position:fixed;inset:0;z-index:10060;display:none;align-items:center;justify-content:center;padding:16px;background:rgba(0,0,0,.5)}
+.cp-qr-ov.open{display:flex}
+.cp-qr-card{width:min(300px,100%);padding:26px 22px 20px;border-radius:22px;background:var(--surface);text-align:center;box-shadow:0 12px 40px rgba(0,0,0,.3)}
+.cp-qr-box{width:200px;height:200px;margin:0 auto;padding:10px;border-radius:16px;background:#fff;box-sizing:content-box;display:flex;align-items:center;justify-content:center;word-break:break-all;font-size:12px;color:#000}
+.cp-qr-box img,.cp-qr-box canvas{display:block}
+.cp-qr-un{margin-top:14px;font:600 18px Roboto,sans-serif;color:var(--text)}
+.cp-qr-copy{margin-top:16px;width:100%;padding:12px;border:0;border-radius:12px;background:#3A8DDE;color:#fff;font:500 15px Roboto,sans-serif;cursor:pointer}
+@media (max-width:420px){#contactProfileOverlay .cp-act{font-size:12px!important}#contactProfileOverlay .cp-body{padding:12px 12px 0}}
+
+/* ═══ Свой профиль: светлая страница, белые карточки ═══ */
+#profileOverlay{--pf-page:#F0F0F0;--pf-sub:#8A8A8E;--pf-link:#3A8DDE;background:var(--pf-page)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;align-items:stretch;justify-content:stretch}
+html.dark #profileOverlay{--pf-page:#0f0f10;--pf-sub:#8d939b;--pf-link:#5eaef5}
+#profileOverlay.open{animation:cpPageIn .28s cubic-bezier(.2,.8,.2,1) both!important}
+#profileOverlay>.profile-panel{position:relative;width:100%!important;max-width:none!important;height:100%!important;max-height:none!important;border-radius:0!important;box-shadow:none!important;background:var(--pf-page)!important;overflow-y:auto;overflow-x:hidden;animation:none!important;font-family:Roboto,-apple-system,sans-serif;padding-bottom:calc(150px + env(safe-area-inset-bottom));box-sizing:border-box;display:block!important}
+#profileOverlay .profile-hero{position:relative;display:flex!important;flex-direction:column;align-items:center;background:var(--pf-hero,transparent)!important;padding:calc(68px + env(safe-area-inset-top)) 16px 4px!important;margin:0!important;min-height:0!important;height:auto!important;border-radius:0!important;box-shadow:none!important;color:var(--text);overflow:visible}
+#profileOverlay.pf-colored .profile-hero{padding-bottom:16px!important}
+#profileOverlay .profile-hero::before,#profileOverlay .profile-hero::after{display:none!important}
+.pf-topbtn{position:absolute;top:calc(12px + env(safe-area-inset-top));z-index:2;width:44px;height:44px;border-radius:50%;border:0;padding:0;background:#fff;color:#1c1c1e;display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,.08);transition:transform .15s,background .15s}
+html.dark .pf-topbtn{background:var(--surface);color:var(--text)}
+.pf-topbtn:hover{background:#f7f7f7}
+.pf-topbtn:active{transform:scale(.92)}
+.pf-qrbtn{left:12px}
+.pf-morebtn{right:12px}
+#profileOverlay .profile-ava-wrap{display:flex;flex-direction:column;align-items:center;padding:0!important;margin:0!important;background:none!important;width:100%}
+#profileOverlay .profile-ava-big{background:var(--pf-ava,#8A8A8E)!important;color:#fff!important;width:100px!important;height:100px!important;margin:0 0 12px!important;font-size:40px!important;font-weight:500!important;border:0!important;box-shadow:none!important}
+#profileOverlay .profile-ava-edit-hint{display:none!important}
+#profileOverlay .profile-name{color:var(--text)!important;font-size:22px!important;font-weight:700!important;line-height:1.25;text-align:center;text-shadow:none!important;max-width:100%;margin:0!important}
+#profileOverlay .profile-status{color:var(--pf-sub)!important;font-size:15px!important;margin-top:3px!important;text-transform:none!important;opacity:1!important;background:none!important;padding:0!important}
+#profileOverlay.pf-colored .profile-name{color:#fff!important}
+#profileOverlay.pf-colored .profile-status{color:rgba(255,255,255,.75)!important}
+.pf-actions{display:flex;gap:8px;width:100%;max-width:568px;margin-top:20px}
+.pf-act{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:11px 2px 9px;border:0;border-radius:16px;background:var(--surface);color:var(--pf-link);font:500 12.5px Roboto,sans-serif;white-space:nowrap;cursor:pointer;transition:transform .15s,background .15s}
+.pf-act svg{width:26px;height:26px}
+.pf-act span{overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.pf-act:hover{background:color-mix(in srgb,var(--surface) 94%,#3A8DDE)}
+.pf-act:active{transform:scale(.95)}
+#profileOverlay .verify-org-badge{align-items:center;justify-content:center;gap:5px;margin:12px 0 0!important;padding:0!important;max-width:568px;background:none!important;border:0!important;box-shadow:none!important;color:var(--pf-sub)!important;font-size:12.5px!important;font-weight:400!important;text-align:center;line-height:1.35}
+#profileOverlay .verify-org-badge strong{font-weight:500;color:inherit}
+#profileOverlay .verify-org-badge::before{content:'';flex-shrink:0;width:14px;height:14px;background:var(--pf-link);-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm-1.2 14.2-4-4 1.4-1.4 2.6 2.6 5.6-5.6 1.4 1.4z'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm-1.2 14.2-4-4 1.4-1.4 2.6 2.6 5.6-5.6 1.4 1.4z'/%3E%3C/svg%3E") center/contain no-repeat}
+#profileOverlay.pf-colored .verify-org-badge{color:rgba(255,255,255,.78)!important}
+#profileOverlay.pf-colored .verify-org-badge::before{background:#fff}
+.pf-body{max-width:600px;margin:0 auto;padding:12px 16px 0;display:flex;flex-direction:column;gap:12px}
+.pf-card{background:var(--surface);border-radius:16px;overflow:hidden}
+.pf-row{padding:11px 16px}
+.pf-row+.pf-row{border-top:.5px solid rgba(128,128,128,.18)}
+#usernameRow .pr-info{display:block!important;padding:0!important;margin:0!important}
+#usernameRow .pf-val{color:var(--text)!important;font-size:16px!important}
+.pf-val{display:block!important;font-size:16px;line-height:1.3;color:var(--text);word-break:break-word;white-space:pre-wrap;font-weight:400}
+.pf-lbl{font-size:14px;color:var(--pf-sub);margin-top:2px}
+.pf-also{font-size:14px;color:var(--pf-sub);margin-top:2px;line-height:1.35}
+.pf-also a{color:var(--pf-link);cursor:pointer;text-decoration:none}
+.pf-also a:hover{text-decoration:underline}
+.pf-tabs{display:flex;gap:2px;width:max-content;max-width:100%;margin:2px auto 0;padding:3px;border-radius:999px;background:var(--surface);overflow-x:auto;scrollbar-width:none;box-sizing:border-box}
+.pf-tabs::-webkit-scrollbar{display:none}
+.pf-tabs button{flex-shrink:0;border:0;border-radius:999px;padding:7px 13px;background:none;color:var(--pf-sub);font:500 14px Roboto,sans-serif;white-space:nowrap;cursor:pointer;transition:background .15s,color .15s}
+.pf-tabs button.on{background:rgba(58,141,222,.15);color:var(--pf-link)}
+.pf-empty{display:flex;flex-direction:column;align-items:center;gap:6px;padding:34px 24px 6px;text-align:center}
+.pf-empty b{font-size:17px;font-weight:700;color:var(--text)}
+.pf-empty span{max-width:300px;font-size:14px;line-height:1.4;color:var(--pf-sub)}
+.pf-fab{position:fixed;left:50%;bottom:calc(88px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:5;display:flex;align-items:center;gap:8px;padding:13px 22px 13px 18px;border:0;border-radius:999px;background:#3A8DDE;color:#fff;font:500 15px Roboto,sans-serif;white-space:nowrap;box-shadow:0 6px 20px rgba(58,141,222,.45);cursor:pointer;transition:transform .15s,background .15s}
+.pf-fab:hover{background:#3282d0}
+.pf-fab:active{transform:translateX(-50%) scale(.96)}
+#profileOverlay .profile-gifts-wrap{padding:0!important;margin:0!important}
+#profileOverlay .profile-gifts-grid{grid-template-columns:repeat(3,1fr)!important;gap:8px!important;padding:0!important}
+#profileOverlay .profile-gift-item{position:relative;aspect-ratio:1;padding:0!important;border-radius:12px!important;display:flex;align-items:center;justify-content:center;background:var(--pg-bg,var(--surface))!important;overflow:hidden;border:0!important;box-shadow:none!important}
+#profileOverlay .profile-gift-item:hover{transform:scale(1.03)}
+#profileOverlay .profile-gift-item.is-nft .nft-bg{border-radius:12px}
+#profileOverlay .profile-gift-lottie{width:72%!important;margin:0!important}
+#profileOverlay .profile-gift-name,#profileOverlay .nft-badge-mini,#profileOverlay .profile-gift-item>div[style*="font-size:8px"]{display:none!important}
+#profileOverlay .pg-ribbon{display:block;position:absolute;top:0;right:0;width:64px;height:64px;overflow:hidden;z-index:3;pointer-events:none}
+#profileOverlay .pg-ribbon span{position:absolute;top:13px;right:-22px;width:92px;transform:rotate(45deg);background:rgba(0,0,0,.32);color:#fff;font:600 10px/16px Roboto,sans-serif;text-align:center;letter-spacing:.2px}
+#profileOverlay .profile-gifts-grid.reordering .profile-gift-item{animation:pfWiggle .32s ease-in-out infinite alternate}
+#profileOverlay .profile-gifts-grid.reordering .profile-gift-item:nth-child(2n){animation-delay:-.16s}
+@keyframes pfWiggle{from{rotate:-1.6deg}to{rotate:1.6deg}}
+.pf-menu{top:calc(62px + env(safe-area-inset-top))!important}
+.pf-edit-ov{position:fixed;inset:0;z-index:10050;display:none;align-items:center;justify-content:center;padding:16px;background:rgba(0,0,0,.45)}
+.pf-edit-ov.open{display:flex}
+.pf-edit{width:min(400px,100%);max-height:100%;overflow-y:auto;box-sizing:border-box;padding:20px 18px 14px;border-radius:20px;background:var(--surface);font-family:Roboto,sans-serif;box-shadow:0 12px 40px rgba(0,0,0,.3);animation:cpMenuIn .18s ease both}
+.pf-edit-h{font-size:19px;font-weight:700;color:var(--text);margin:0 2px 14px}
+.pf-f{display:block;margin-bottom:12px}
+.pf-f>span{display:block;font-size:13px;color:#8A8A8E;margin:0 2px 5px}
+.pf-f input,.pf-f textarea,.pf-un{width:100%;box-sizing:border-box;border:1.5px solid rgba(128,128,128,.22);border-radius:12px;background:var(--bg,transparent);color:var(--text);font:400 16px Roboto,sans-serif;padding:10px 12px;outline:none;resize:none}
+.pf-f input:focus,.pf-f textarea:focus,.pf-un:focus-within{border-color:#3A8DDE}
+.pf-un{display:flex;align-items:center;padding:0 12px}
+.pf-un i{font-style:normal;color:#8A8A8E;font-size:16px}
+.pf-un input{border:0!important;padding:10px 0 10px 2px;background:none}
+.pf-f small{display:block;font-size:12.5px;color:#8A8A8E;margin:5px 2px 0}
+.pf-f small b{float:right;font-weight:500}
+.pf-edit-btns{display:flex;gap:8px;margin-top:4px}
+.pf-edit-btns button{flex:1;border:0;border-radius:12px;padding:12px;font:500 15px Roboto,sans-serif;cursor:pointer}
+.pf-eb-cancel{background:rgba(58,141,222,.12);color:#3A8DDE}
+.pf-eb-save{background:#3A8DDE;color:#fff}
+#badgeProfileSection .st-label{flex-shrink:0}
+#badgeProfileLabel{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#settingsOverlay #badgeProfilePreview img{width:24px!important;height:24px!important}
+
+/* ═══ Нижняя навигация ═══ */
+.lg-tabbar{display:none!important}
+.ng-nav{display:none;position:fixed;z-index:745;left:50%;bottom:calc(10px + env(safe-area-inset-bottom));transform:translateX(-50%);gap:2px;padding:4px;border-radius:999px;background:#fff;box-shadow:0 4px 24px rgba(0,0,0,.14),0 0 0 .5px rgba(0,0,0,.05);font-family:Roboto,sans-serif}
+html.dark .ng-nav{background:#1c1c1e;box-shadow:0 4px 24px rgba(0,0,0,.55),0 0 0 .5px rgba(255,255,255,.06)}
+@media (max-width:700px){
+  .ng-nav{display:flex}
+  body.mob-chat .ng-nav{display:none}
+  .st-scroll{padding-bottom:calc(90px + env(safe-area-inset-bottom))!important}
+}
+body.ng-page .ng-nav{display:flex!important}
+body.ng-auth .ng-nav{display:none!important}
+.ng-tab{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;width:76px;height:54px;padding:0;border:0;border-radius:999px;background:none;color:#8A8A8E;font:500 11px Roboto,sans-serif;cursor:pointer;transition:background .2s,color .2s,transform .2s}
+.ng-tab svg{width:24px;height:24px}
+.ng-tab:hover{color:#3A8DDE}
+.ng-tab.on{background:rgba(58,141,222,.14);color:#3A8DDE}
+.ng-tab:active{transform:scale(.92)}
+.ng-nav-ava{width:26px;height:26px;border-radius:50%;overflow:hidden;display:flex;align-items:center;justify-content:center;background:#8A8A8E;color:#fff;font:600 10.5px Roboto,sans-serif}
+.ng-nav-ava img{width:100%;height:100%;object-fit:cover}
+.ng-tab.on .ng-nav-ava{box-shadow:0 0 0 2px #3A8DDE}
+
+/* ═══ Контакты ═══ */
+.ng-cts{display:none;position:fixed;inset:0;z-index:705;overflow-y:auto;background:#F0F0F0;font-family:Roboto,sans-serif}
+html.dark .ng-cts{background:#0f0f10}
+.ng-cts.open{display:block;animation:cpPageIn .28s cubic-bezier(.2,.8,.2,1) both}
+.ng-cts-in{max-width:600px;margin:0 auto;padding:calc(16px + env(safe-area-inset-top)) 16px calc(110px + env(safe-area-inset-bottom))}
+.ng-cts h2{margin:8px 4px 14px;font:700 26px Roboto,sans-serif;color:var(--text)}
+.ng-cts-q{width:100%;box-sizing:border-box;margin-bottom:6px;padding:11px 14px;border:0;border-radius:12px;background:var(--surface);color:var(--text);font:400 15px Roboto,sans-serif;outline:none}
+.ng-cts-sec{margin:14px 6px 6px;font-size:14px;font-weight:500;color:#8A8A8E}
+.ng-cts-card{margin-top:8px;background:var(--surface);border-radius:16px;overflow:hidden}
+.ng-ct{display:flex;align-items:center;gap:12px;padding:8px 14px;cursor:pointer}
+.ng-ct+.ng-ct{box-shadow:inset 70px .5px 0 var(--surface),inset 0 .5px 0 rgba(128,128,128,.2)}
+.ng-ct:hover{background:rgba(128,128,128,.07)}
+.ng-ct-ava{flex-shrink:0;width:46px;height:46px;border-radius:50%;overflow:hidden;display:flex;align-items:center;justify-content:center;color:#fff;font:500 17px Roboto,sans-serif}
+.ng-ct-ava img{width:100%;height:100%;object-fit:cover}
+.ng-ct-i{min-width:0;flex:1}
+.ng-ct-n{font-size:16px;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ng-ct-s{font-size:14px;color:#8A8A8E;margin-top:1px}
+.ng-ct-s.on{color:#3A8DDE}
+.ng-cts-empty{display:flex;flex-direction:column;align-items:center;gap:6px;padding:48px 24px;text-align:center}
+.ng-cts-empty b{font-size:17px;color:var(--text)}
+.ng-cts-empty span{font-size:14px;color:#8A8A8E;max-width:280px}
+
+/* ═══ Облегчённый режим: размытие — самое дорогое для WebView на телефоне ═══ */
+html.lite *,html.lite *::before,html.lite *::after{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+html.lite{--glass-bg:rgba(255,255,255,.97);--glass-bg-strong:#fff;--glass-tint:linear-gradient(transparent,transparent)}
+html.lite.dark{--glass-bg:rgba(28,38,50,.98);--glass-bg-strong:#1c2632}
+html.lite body.mob-chat .sidebar{filter:none!important}
+html.lite .chat-main,html.lite .sidebar{will-change:transform}
+html.lite .msg-row,html.lite .chat-item,html.lite .st-row{animation:none!important}
+.st-sub{display:block;font-size:12.5px;line-height:1.3;color:var(--text2);margin-top:2px;white-space:normal}
+
+.tgl .tgl-p{margin:0 2px 12px;font-size:15px;line-height:1.45;color:var(--text)}
+.tgl .tgl-small{font-size:13px;color:#8A8A8E}
+.tgl .tgl-open{display:block;margin:4px 0 10px;padding:13px;border-radius:12px;background:#2AABEE;color:#fff;font:500 15px Roboto,sans-serif;text-align:center;text-decoration:none}
+.tgl .tgl-open:active{opacity:.85}
+.tgl .tgl-danger{background:#e53935!important}
+#tgLinkVal{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:45%}
+#tgLinkRow .st-label{flex-shrink:0}
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/lottie-web/5.12.2/lottie.min.js"></script>
 </head>
@@ -3909,7 +4127,7 @@ img.ae-emoji{display:inline-block;width:1.25em;height:1.25em;margin:0 .05em;vert
     <div class="auth-logo"><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNDAgMjQwIj48ZGVmcz48bGluZWFyR3JhZGllbnQgaWQ9ImEiIHgxPSIwLjY2NyIgeTE9IjAuMTY3IiB4Mj0iMC40MTciIHkyPSIwLjc1Ij48c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiMzN2FlZTIiLz48c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiMxZTk2YzgiLz48L2xpbmVhckdyYWRpZW50PjwvZGVmcz48Y2lyY2xlIGN4PSIxMjAiIGN5PSIxMjAiIHI9IjEyMCIgZmlsbD0idXJsKCNhKSIvPjxwYXRoIGZpbGw9IiNjOGRhZWEiIGQ9Ik05OCAxNzVjLTMuODg4IDAtMy4yMjctMS40NjgtNC41NjgtNS4xN0w4MiAxMzIuMjA3bDkwLTUzLjIwNyIvPjxwYXRoIGZpbGw9IiNhOWM5ZGQiIGQ9Ik05OCAxNzVjMyAwIDQuMzI1LTEuMzc0IDYtM2wxNi0xNS41NTgtMTkuOTU4LTEyLjAzNSIvPjxwYXRoIGZpbGw9IiNmZmYiIGQ9Ik0xMDAuMDQgMTQ0LjQxbDQ4LjM2IDM1LjcyOWM1LjUxOSAzLjA0NSA5LjUwMSAxLjQ2OCAxMC44NzYtNS4xMjNsMTkuNjg1LTkyLjc2M2MyLjAxLTguMDgtMy4wOC0xMS43NDYtOC4zNi05LjM0OWwtMTE1LjU5IDQ0LjU3MWMtNy44OSAzLjE2NS03Ljg0MyA3LjU2Ny0xLjQzOCA5LjUyOGwyOS42NjMgOS4yNTkgNjguNjczLTQzLjMyNWMzLjI0Mi0xLjk2NiA2LjIxOC0uOTEgMy43NzYgMS4yNTgiLz48L3N2Zz4=" alt="Nethgram"></div>
     <div class="auth-back" onclick="showScreen('sPhone')">← Назад</div>
     <div class="auth-title">Код подтверждения</div>
-    <div class="code-hint">Мы отправили код на номер<br><strong id="phoneDisplay"></strong></div>
+    <div class="code-hint"><span id="codeHintVia">Мы отправили код на номер</span><br><strong id="phoneDisplay"></strong></div>
     <div class="code-inputs">
       <input class="code-digit" maxlength="1" inputmode="numeric" id="d1">
       <input class="code-digit" maxlength="1" inputmode="numeric" id="d2">
@@ -4570,12 +4788,26 @@ function handleWS(msg) {
   switch(msg.type) {
 
     case 'code_sent': {
-      verifyCode = msg.code;
-      showCodeToast(msg.code);
+      const via = document.getElementById('codeHintVia');
+      if (msg.via === 'telegram') {
+        // аккаунт привязан к Telegram — код пришёл туда, на экран его не показываем
+        verifyCode = '';
+        const bot = String(msg.bot || '').replace(/[^\w]/g, '');
+        if (via) via.innerHTML = (msg.again ? 'Код уже отправлен в Telegram' : 'Код отправлен в Telegram') +
+          (bot ? ' — бот <a href="https://t.me/' + bot + '" target="_blank" rel="noopener" style="color:var(--accent)">@' + bot + '</a>' : '') + '<br>для номера';
+      } else {
+        if (via) via.textContent = 'Мы отправили код на номер';
+        verifyCode = msg.code;
+        showCodeToast(msg.code);
+      }
       showScreen('sCode');
       setTimeout(() => document.getElementById('d1').focus(), 100);
       break;
     }
+
+    case 'tg_link': { tgLinkApply(msg); break; }
+    case 'tg_link_url': { tgLinkShowUrl(msg.url, msg.bot); break; }
+    case 'tg_link_error': { showToast('Telegram', msg.text || 'Не получилось', '⚠️', '#e74c3c'); break; }
 
     case 'code_wrong': {
       showToast('Ошибка', 'Неверный код', '✕', '#e74c3c');
@@ -4875,7 +5107,7 @@ function handleWS(msg) {
       const nd = document.getElementById('profileNameDisplay');
       if (nd) nd.textContent = msg.name;
       const nh = document.getElementById('profileNameHero');
-      if (nh) nh.textContent = msg.name;
+      if (nh) { nh.innerHTML = mxEsc(msg.name) + (myUser && myUser.verifiedOrg ? verifyCheckHtml(18) : ''); delete nh.dataset.plainName; try { applyBadgeToElement('profileNameHero'); } catch (e) {} }
       // Update avatar initials if no photo
       if (!myAvatarUrl) {
         const at = document.getElementById('profileAvaText');
@@ -5035,7 +5267,7 @@ function handleWS(msg) {
         // Update hero bg if wornNft changed
         const cpHero = document.querySelector('#contactProfileOverlay .cp-hero');
         if (cpHero) {
-          cpHero.style.background = heroBgFor(info);
+          cpHero.style.setProperty("--cp-hero", cpHeroBg(Object.assign({}, contacts.get(info.id) || {}, info)));
         }
       }
       renderChats();
@@ -6002,13 +6234,13 @@ function receiveMessage(chatWithId, message) {
     }
   } else if (activeId !== chatWithId && !alreadyExists) {
     // Show notification for background chat
-    if (message.from !== myUser?.id) {
+    if (message.from !== myUser?.id && !cpIsMuted(chatWithId)) {
       playMsgSound();
       const previewText = chatPreviewText(message.text);
       showToast(c.name, previewText.substring(0, 60), c.avatarUrl ? 'img:' + c.avatarUrl : 'logo', null, chatWithId);
       sendBrowserNotif(c.name, previewText);
     }
-  } else if (activeId === chatWithId && !alreadyExists && message.from !== myUser?.id) {
+  } else if (activeId === chatWithId && !alreadyExists && message.from !== myUser?.id && !cpIsMuted(chatWithId)) {
     // Subtle sound even in active chat for incoming messages
     playMsgSound();
   }
@@ -8828,7 +9060,7 @@ function updateProfileBadgeRow() {
     label.textContent = nameBadge.fileName || 'Значок установлен';
   } else {
     preview.innerHTML = svgIc('image',22);
-    label.textContent = 'Добавить значок';
+    label.textContent = 'Добавить';
   }
 }
 
@@ -8883,15 +9115,13 @@ function repaintContactHero(userId) {
   const ov = document.getElementById('contactProfileOverlay');
   if (!ov || !ov.classList.contains('open') || ov.dataset.userId !== userId) return;
   const hero = ov.querySelector('.cp-hero'), c = contacts.get(userId);
-  if (hero && c) hero.style.background = heroBgFor(c);
+  if (hero && c) hero.style.setProperty('--cp-hero', cpHeroBg(c));
 }
 
 function applyWornNftUI() {
   // 1. Profile hero background
   const hero = document.querySelector('.profile-hero');
-  if (hero) {
-    hero.style.background = heroBgFor({ profileBg: myUser && myUser.profileBg, wornNft });
-  }
+  if (hero) pfPaintHero();
 
   // 2+3. Name badges (handles both worn NFT and name emoji badge)
   applyBadgeToElement('profileNameHero');
@@ -9128,8 +9358,11 @@ function rQJkdWSseE2mBwikUnnQ1gw5QpfGY2pyBh(userId) {
       if (giftsWrap) {
         giftsWrap.innerHTML = '';
         const gifts = receivedGifts[userId] || [];
+        const media = document.getElementById('cpMedia');
+        if (media) media.style.display = gifts.length ? '' : 'none';
+        if (gifts.length) cpTab('gifts');
         if (gifts.length === 0) {
-          giftsWrap.innerHTML = '<div style="text-align:center;padding:16px;color:#bbb;font-size:13px">Подарков нет</div>';
+          giftsWrap.innerHTML = '';
         } else {
           ensureLottie(() => renderProfileGifts(userId, giftsWrap));
         }
@@ -9234,7 +9467,7 @@ function renderProfileGifts(userId, container) {
 
   const mine = !!myUser && userId === myUser.id && container.id === 'profileGiftsWrap';
   const editing = mine && giftReorderMode;
-  if (mine && gifts.length > 1) {
+  if (false) {
     const bar = document.createElement('div');
     bar.className = 'pg-order-bar';
     bar.innerHTML = '<span>' + (editing ? 'Перетащите подарки в нужном порядке' : '') + '</span><button type="button">' + (editing ? 'Готово' : 'Изменить порядок') + '</button>';
@@ -9256,6 +9489,7 @@ function renderProfileGifts(userId, container) {
     item.innerHTML =
       '<div class="profile-gift-lottie" id="' + lId + '"></div>' +
       '<div class="profile-gift-name">' + (g.giftName || g.giftId) + '</div>';
+    if (mine) item.style.setProperty('--pg-bg', pfTint(g.giftId));
     item.addEventListener('click', () => {
       const msgId = 'profile_' + g.giftId + '_' + g.ts;
       giftMsgMap[msgId] = {
@@ -9278,6 +9512,7 @@ function renderProfileGifts(userId, container) {
     item.innerHTML =
       '<div class="nft-bg" style="background:' + (g.nftGradient || 'linear-gradient(135deg,#4287f5,#edf0f5)') + '"></div>' +
       '<div class="nft-badge-mini">NFT</div>' +
+      (g.nftNumber ? '<div class="pg-ribbon"><span>#' + Number(g.nftNumber).toLocaleString('ru-RU') + '</span></div>' : '') +
       '<div class="profile-gift-lottie" id="' + lId + '" style="position:relative;z-index:1"></div>' +
       '<div class="profile-gift-name" style="color:#fff;text-shadow:0 1px 4px rgba(0,0,0,.5)">' + (g.giftName||'NFT') + '</div>' +
       (g.nftTag ? '<div style="font-size:8px;font-weight:800;color:rgba(255,215,0,.9);position:relative;z-index:1;margin-top:1px">' + g.nftTag + '</div>' : '');
@@ -9309,6 +9544,7 @@ function setGiftReorder(on) {
   if (!gw || !myUser) return;
   gw.innerHTML = '';
   renderProfileGifts(myUser.id, gw);
+  if (typeof pfSync === 'function') pfSync();
 }
 function saveGiftOrder(grid, uid) {
   const order = [...grid.children].map(el => el._gift);
@@ -10062,39 +10298,34 @@ function renderContactPremiumUsernames(userId) {
   if (!uns.length) { wrap.innerHTML = ''; return; }
   wrap.innerHTML = '';
   const list = document.createElement('div');
-  list.className = 'premium-un-list';
-  uns.forEach(un => {
-    const tag = document.createElement('div');
-    tag.className = 'premium-un-tag';
-    tag.innerHTML = '<span class="un-at">@</span>' + un.username;
-    tag.onclick = () => openPunModal(un);
-    list.appendChild(tag);
+  list.className = 'cp-also';
+  list.append('а также ');
+  uns.forEach((un, i) => {
+    const a = document.createElement('span');
+    a.className = 'cp-also-un';
+    a.textContent = '@' + String(un.username).replace(/^@/, '');
+    a.onclick = () => openPunModal(un);
+    if (i) list.append(', ');
+    list.appendChild(a);
   });
   wrap.appendChild(list);
 }
 
 function renderPremiumUsernames() {
-  const row = document.getElementById('usernameRow');
-  if (!row) return;
-  const prInfo = row.querySelector('.pr-info');
-  if (!prInfo) return;
-
-  // Remove old premium list if exists
-  const old = prInfo.querySelector('.premium-un-list');
-  if (old) old.remove();
-
+  // «а также @neth, @bot» — серый текст, юзернеймы синими ссылками
+  const box = document.getElementById('pfAlso');
+  if (!box) return;
+  box.innerHTML = '';
+  box.style.display = myPremiumUsernames.length ? '' : 'none';
   if (!myPremiumUsernames.length) return;
-
-  const list = document.createElement('div');
-  list.className = 'premium-un-list';
-  myPremiumUsernames.forEach(un => {
-    const tag = document.createElement('div');
-    tag.className = 'premium-un-tag';
-    tag.innerHTML = '<span class="un-at">@</span>' + un.username;
-    tag.onclick = () => openPunModal(un);
-    list.appendChild(tag);
+  box.append('а также ');
+  myPremiumUsernames.forEach((un, i) => {
+    if (i) box.append(', ');
+    const a = document.createElement('a');
+    a.textContent = '@' + un.username;
+    a.onclick = () => openPunModal(un);
+    box.appendChild(a);
   });
-  prInfo.appendChild(list);
 }
 
 function openPunModal(un) {
@@ -10157,7 +10388,7 @@ function openProfile() {
 
   // Stars
   const sv = document.getElementById('profileStarsVal');
-  sv.innerHTML = `<img src="${STAR_IMG}" style="width:18px;height:18px;object-fit:contain"> ${starBalance.toLocaleString()}`;
+  if (sv) sv.innerHTML = `<img src="${STAR_IMG}" style="width:18px;height:18px;object-fit:contain"> ${starBalance.toLocaleString()}`;
 
   // Gifts — request fresh from server
   giftReorderMode = false;
@@ -10166,19 +10397,164 @@ function openProfile() {
   gw.innerHTML = '';
   const myGifts = receivedGifts[myUser.id] || [];
   if (myGifts.length === 0) {
-    gw.innerHTML = '<div class="profile-no-gifts">Подарков пока нет 🎁</div>';
+    gw.innerHTML = '';
   } else {
     ensureLottie(() => renderProfileGifts(myUser.id, gw));
   }
 
   document.getElementById('profileOverlay').classList.add('open');
+  pfAfterOpen();
   // Apply worn NFT background and badge
   renderBgPicker();
   setTimeout(() => { applyWornNftUI(); updateProfileBadgeRow(); }, 0);
 }
 
+// ═══ Свой профиль: шапка, карточки, вкладки, меню «⋮», правка ═══
+const PF_TINTS = [['#ffe3d3','#ffc9ad'],['#fff1c7','#ffe08a'],['#dff5d8','#bfe8b1'],['#d8f0fb','#b3e0f7'],['#e4e2ff','#c9c4fb'],['#fde0ee','#f9bfd9'],['#e1f3ef','#bfe6dd']];
+function pfTint(id) {
+  let h = 0; for (const ch of String(id || '')) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  const t = PF_TINTS[h % PF_TINTS.length];
+  return document.documentElement.classList.contains('dark') ? 'rgba(255,255,255,.06)' : 'linear-gradient(160deg,' + t[0] + ',' + t[1] + ')';
+}
+function pfPaintHero() {
+  const ov = document.getElementById('profileOverlay'); if (!ov) return;
+  const hero = ov.querySelector('.profile-hero'); if (hero) hero.style.background = '';
+  const colored = !!((myUser && myUser.profileBg) || (typeof wornNft !== 'undefined' && wornNft));
+  ov.classList.toggle('pf-colored', colored);
+  if (myUser) ov.style.setProperty('--pf-ava', myAvatarUrl ? 'none' : tgPeerGradient(myUser.id));
+  if (colored) ov.style.setProperty('--pf-hero', heroBgFor({ profileBg: myUser && myUser.profileBg, wornNft }));
+  else ov.style.removeProperty('--pf-hero');
+}
+let pfTabCur = 'posts', pfTabAuto = true;
+const pfGiftCount = () => (myUser && receivedGifts[myUser.id] || []).length;
+const PF_EMPTY = {
+  posts:   ['Публикаций пока нет', 'Публикуйте фото и видео — они будут видны всем, кто откроет ваш профиль.'],
+  archive: ['Архив пуст', 'Здесь будут публикации, которые вы скрыли из профиля.'],
+  gifts:   ['Подарков пока нет', 'Подарки, которые вам отправят, появятся здесь. Можно подарить что-нибудь себе.'],
+};
+function pfTab(t) {
+  pfTabCur = t;
+  document.querySelectorAll('#pfTabs button').forEach(b => b.classList.toggle('on', b.dataset.t === t));
+  pfSync();
+}
+function pfSync() {
+  const gw = document.getElementById('profileGiftsWrap'), em = document.getElementById('pfEmpty'), fab = document.getElementById('pfFab');
+  if (!gw || !em || !fab) return;
+  const n = pfGiftCount(), t = pfTabCur;
+  const showGifts = t === 'gifts' && n > 0;
+  gw.style.display = showGifts ? '' : 'none';
+  em.style.display = showGifts ? 'none' : '';
+  if (!showGifts) { document.getElementById('pfEmptyT').textContent = PF_EMPTY[t][0]; document.getElementById('pfEmptyS').textContent = PF_EMPTY[t][1]; }
+  const ic = d => '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + d + '</svg>';
+  if (giftReorderMode && showGifts) { fab.innerHTML = ic('<path d="M5 12.5l4.5 4.5L19 7.5"/>') + '<span>Готово</span>'; fab.style.display = ''; }
+  else if (!showGifts && t !== 'archive') { fab.innerHTML = ic('<path d="M12 5v14M5 12h14"/>') + '<span>Добавить</span>'; fab.style.display = ''; }
+  else fab.style.display = 'none';
+}
+function pfFabClick() {
+  if (giftReorderMode) { setGiftReorder(false); showToast('Подарки', 'Порядок сохранён', 'logo'); return; }
+  if (pfTabCur === 'gifts') openSelfGiftShop();
+  else showToast('Публикации', 'Публикации в профиле скоро появятся', 'logo');
+}
+function pfAfterOpen() {
+  pfTabAuto = true;
+  pfTab(pfGiftCount() ? 'gifts' : 'posts');
+  pfPaintHero();
+  const gw = document.getElementById('profileGiftsWrap');
+  if (gw && !gw._pfInit) {
+    gw._pfInit = true;
+    // подарки пришли с сервера — показать вкладку «Подарки», если человек сам не переключал
+    new MutationObserver(() => { if (pfTabAuto && pfGiftCount() && pfTabCur !== 'gifts') pfTab('gifts'); else pfSync(); }).observe(gw, { childList: true });
+    // долгое нажатие на подарок — режим перестановки
+    let t = 0, sx = 0, sy = 0;
+    const stop = () => { clearTimeout(t); t = 0; };
+    gw.addEventListener('pointerdown', e => {
+      if (giftReorderMode || !e.target.closest('.profile-gift-item')) return;
+      sx = e.clientX; sy = e.clientY; stop();
+      t = setTimeout(() => {
+        t = 0;
+        if (pfGiftCount() < 2) return;
+        try { navigator.vibrate && navigator.vibrate(18); } catch (err) {}
+        setGiftReorder(true);
+        showToast('Подарки', 'Перетащите подарки и нажмите «Готово»', 'logo');
+      }, 480);
+    });
+    gw.addEventListener('pointermove', e => { if (t && Math.hypot(e.clientX - sx, e.clientY - sy) > 8) stop(); });
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => gw.addEventListener(ev, stop));
+    gw.addEventListener('contextmenu', e => { if (e.target.closest('.profile-gift-item')) e.preventDefault(); });
+  }
+}
+function pfShowQr() {
+  if (!myUsername) { showToast('QR-код', 'Сначала задайте имя пользователя', 'logo'); pfOpenEdit(); return; }
+  ngShowQr(myUsername, myUser.id);
+}
+let pfMenuEl = null;
+function pfCloseMenu() { if (pfMenuEl) { pfMenuEl.remove(); pfMenuEl = null; } }
+function pfOpenMenu(ev) {
+  ev.stopPropagation();
+  if (pfMenuEl) return pfCloseMenu();
+  const items = [['self', 'Подарить себе']];
+  if (pfGiftCount() > 1) items.push(['order', giftReorderMode ? 'Сохранить порядок подарков' : 'Изменить порядок подарков']);
+  if (myUsername) items.push(['copy', 'Скопировать ссылку']);
+  items.push(['stars', 'Мои звёзды'], ['close', 'Закрыть профиль']);
+  const el = document.createElement('div');
+  el.className = 'cp-menu pf-menu';
+  el.innerHTML = items.map(([a, t]) => '<button type="button" data-a="' + a + '">' + t + '</button>').join('');
+  el.onclick = e => {
+    const b = e.target.closest('[data-a]'); if (!b) return;
+    pfCloseMenu();
+    ({ self: openSelfGiftShop,
+       order: () => { const on = !giftReorderMode; pfTabAuto = false; pfTab('gifts'); setGiftReorder(on); if (on) showToast('Подарки', 'Перетащите подарки и нажмите «Готово»', 'logo'); },
+       copy: () => { const l = location.origin + '/?u=' + encodeURIComponent(myUsername); navigator.clipboard?.writeText(l).then(() => showToast('Nethgram', 'Ссылка скопирована', 'logo'), () => {}); },
+       stars: () => { closeProfile(); openStars(); },
+       close: closeProfile })[b.dataset.a]();
+  };
+  document.getElementById('profilePanel').appendChild(el);
+  pfMenuEl = el;
+  setTimeout(() => document.addEventListener('click', pfCloseMenu, { once: true }), 0);
+}
+// «Изменить»: имя, имя пользователя, о себе — одним окном
+function pfOpenEdit() {
+  let ov = document.getElementById('pfEditOv');
+  if (!ov) {
+    ov = document.createElement('div');
+    ov.id = 'pfEditOv'; ov.className = 'pf-edit-ov';
+    ov.innerHTML = '<div class="pf-edit">' +
+      '<div class="pf-edit-h">Изменить профиль</div>' +
+      '<label class="pf-f"><span>Имя</span><input id="pfEditName" maxlength="32" autocomplete="off"></label>' +
+      '<label class="pf-f"><span>Имя пользователя</span><div class="pf-un"><i>@</i><input id="usernameInput" maxlength="32" autocomplete="off" spellcheck="false" oninput="validateUsername(this)"></div><small id="usernameHint"></small></label>' +
+      '<label class="pf-f"><span>О себе</span><textarea id="pfEditBio" maxlength="140" rows="3" placeholder="Пара слов о себе…" oninput="document.getElementById(\'pfBioLeft\').textContent=140-this.value.length"></textarea><small>Любые подробности: возраст, род занятий или город. <b id="pfBioLeft">140</b></small></label>' +
+      '<div class="pf-edit-btns"><button type="button" class="pf-eb-cancel">Отмена</button><button type="button" class="pf-eb-save">Сохранить</button></div></div>';
+    ov.onclick = e => { if (e.target === ov) ov.classList.remove('open'); };
+    ov.querySelector('.pf-eb-cancel').onclick = () => ov.classList.remove('open');
+    ov.querySelector('.pf-eb-save').onclick = pfSaveEdit;
+    document.body.appendChild(ov);
+  }
+  document.getElementById('pfEditName').value = (myUser && myUser.name) || '';
+  const un = document.getElementById('usernameInput'); un.value = myUsername || ''; un.style.borderColor = '';
+  document.getElementById('usernameHint').textContent = '5–32 символа: буквы, цифры, _';
+  document.getElementById('usernameHint').style.color = '';
+  const bio = document.getElementById('pfEditBio'); bio.value = (myUser && myUser.bio) || '';
+  document.getElementById('pfBioLeft').textContent = 140 - bio.value.length;
+  ov.classList.add('open');
+  setTimeout(() => document.getElementById('pfEditName').focus(), 50);
+}
+function pfSaveEdit() {
+  const name = document.getElementById('pfEditName').value.trim();
+  const unInp = document.getElementById('usernameInput');
+  const un = unInp.value.trim().replace(/^@/, '');
+  const bio = document.getElementById('pfEditBio').value;
+  if (!name) { showToast('Ошибка', 'Имя не может быть пустым', '⚠️', '#e74c3c'); return; }
+  if (un && !/^[a-zA-Z0-9_]{5,32}$/.test(un)) { showToast('Ошибка', 'Имя пользователя: 5–32 символа (буквы, цифры, _)', '⚠️', '#e74c3c'); return; }
+  if (name !== (myUser && myUser.name)) { document.getElementById('profileNameInput').value = name; saveNameEdit(); }
+  if (un && un !== myUsername) { unInp.value = un; saveUsername(); }
+  if (bio.trim() !== ((myUser && myUser.bio) || '')) { document.getElementById('bioInput').value = bio; saveBioEdit(); }
+  document.getElementById('pfEditOv').classList.remove('open');
+}
+
 function closeProfile() {
   giftReorderMode = false;
+  pfCloseMenu();
+  const eo = document.getElementById('pfEditOv'); if (eo) eo.classList.remove('open');
   document.getElementById('profileOverlay').classList.remove('open');
   profileEditMode = false;
 }
@@ -10225,6 +10601,7 @@ function renderMyBio() {
   const bio = (myUser && myUser.bio) || '';
   d.textContent = bio || 'Не указано';
   d.classList.toggle('bio-empty', !bio);
+  const row = document.getElementById('bioRow'); if (row) row.style.display = bio ? '' : 'none';
 }
 function startBioEdit() {
   const wrap = document.getElementById('bioEditWrap'), view = document.getElementById('bioView'), inp = document.getElementById('bioInput');
@@ -10328,12 +10705,8 @@ function applyUsernameSet(val) {
   if (myUser) myUser.username = val;
   // Update profile UI
   const prInfo = document.getElementById('usernameRow')?.querySelector('.pr-info');
-  if (prInfo) {
-    const prVal = prInfo.querySelector('.pr-value');
-    if (prVal) prVal.innerHTML =
-      '<span id="usernameDisplay">@' + val + '</span>' +
-      '<span class="pr-edit-btn" id="usernameEditBtn" onclick="startUsernameEdit()">' + svgIc('pencil',18) + '</span>';
-  }
+  const udEl = document.getElementById('usernameDisplay');
+  if (udEl) udEl.textContent = '@' + val;
   // Also update hero username if shown
   const heroUsername = document.getElementById('profileUsername');
   if (heroUsername) {
@@ -10858,6 +11231,9 @@ function openSettings() {
     document.getElementById('stMore').classList.remove('open');
     renderAutoSign();
     renderGiftSort();
+    renderLiteToggle();
+    wsSend({ type: 'tg_link_status' });
+    updateProfileBadgeRow();
   } catch(e) {}
   // Restore saved settings
   try {
@@ -10971,6 +11347,70 @@ function restoreWallpaper() {
   if (wp) applyWallpaper(wp);
 }
 
+// ── Привязка к Telegram-боту: коды входа приходят в Telegram ──
+let TGL = { enabled: false, linked: false, tgName: '', bot: '' };
+function tgLinkApply(m) {
+  const was = TGL.linked;
+  TGL = { enabled: !!m.enabled, linked: !!m.linked, tgName: m.tgName || '', bot: m.bot || '' };
+  const v = document.getElementById('tgLinkVal');
+  if (v) v.textContent = !TGL.enabled ? 'Недоступно' : TGL.linked ? (TGL.tgName || 'Привязан') : 'Привязать';
+  const ov = document.getElementById('tgLinkOv');
+  if (TGL.linked && !was && ov && ov.classList.contains('open')) {
+    ov.classList.remove('open');
+    showToast('Telegram', 'Аккаунт привязан. Коды входа будут приходить в Telegram', 'logo');
+  } else if (!TGL.linked && was) {
+    if (ov) ov.classList.remove('open');
+    showToast('Telegram', 'Telegram отвязан', 'logo');
+  }
+}
+function tgLinkSheet(html) {
+  let ov = document.getElementById('tgLinkOv');
+  if (!ov) {
+    ov = document.createElement('div');
+    ov.id = 'tgLinkOv'; ov.className = 'pf-edit-ov';
+    ov.onclick = e => { if (e.target === ov) ov.classList.remove('open'); };
+    document.body.appendChild(ov);
+  }
+  ov.innerHTML = '<div class="pf-edit tgl">' + html + '</div>';
+  ov.classList.add('open');
+  return ov;
+}
+function tgLinkClick() {
+  if (!TGL.enabled) { showToast('Telegram', 'Привязка Telegram пока не настроена на сервере', 'logo'); return; }
+  if (TGL.linked) {
+    const ov = tgLinkSheet('<div class="pf-edit-h">Telegram привязан</div>' +
+      '<p class="tgl-p">Коды входа приходят в Telegram' + (TGL.tgName ? ' — <b>' + mxEsc(TGL.tgName) + '</b>' : '') + (TGL.bot ? ', бот @' + mxEsc(TGL.bot) : '') + '. На экран входа код больше не выводится.</p>' +
+      '<div class="pf-edit-btns"><button type="button" class="pf-eb-cancel">Закрыть</button><button type="button" class="pf-eb-save tgl-danger">Отвязать</button></div>');
+    ov.querySelector('.pf-eb-cancel').onclick = () => ov.classList.remove('open');
+    ov.querySelector('.tgl-danger').onclick = () => wsSend({ type: 'tg_unlink' });
+    return;
+  }
+  tgLinkSheet('<div class="pf-edit-h">Привязать Telegram</div><p class="tgl-p">Готовим ссылку…</p>');
+  wsSend({ type: 'tg_link_start' });
+}
+function tgLinkShowUrl(url, bot) {
+  if (!/^https:\/\/t\.me\/\w+\?start=[\w-]+$/.test(String(url || ''))) return;
+  const ov = tgLinkSheet('<div class="pf-edit-h">Привязать Telegram</div>' +
+    '<p class="tgl-p">1. Нажмите «Открыть Telegram».<br>2. В боте <b>@' + mxEsc(bot || '') + '</b> нажмите <b>«Start»</b>.<br>3. Вернитесь сюда — привязка появится сама.</p>' +
+    '<p class="tgl-p tgl-small">После этого коды входа будут приходить только в Telegram. Ссылка действует 10 минут.</p>' +
+    '<a class="tgl-open" href="' + url + '" target="_blank" rel="noopener">Открыть Telegram</a>' +
+    '<div class="pf-edit-btns"><button type="button" class="pf-eb-cancel">Отмена</button><button type="button" class="pf-eb-save">Скопировать ссылку</button></div>');
+  ov.querySelector('.pf-eb-cancel').onclick = () => ov.classList.remove('open');
+  ov.querySelector('.pf-eb-save').onclick = () => navigator.clipboard?.writeText(url).then(() => showToast('Telegram', 'Ссылка скопирована', 'logo'), () => {});
+}
+
+// ── Облегчённый режим: без backdrop-filter и «лесенок» анимации ──
+function renderLiteToggle() {
+  const on = document.documentElement.classList.contains('lite');
+  const t = document.getElementById('liteToggleTrack'), h = document.getElementById('liteToggleThumb');
+  if (t) t.style.background = on ? 'var(--accent)' : '#ccc';
+  if (h) h.style.left = on ? '23px' : '3px';
+}
+function toggleLite(on) {
+  document.documentElement.classList.toggle('lite', !!on);
+  try { localStorage.setItem('ng_lite', on ? '1' : '0'); } catch (e) {}
+  renderLiteToggle();
+}
 function toggleDarkTheme(on) {
   document.getElementById('darkToggleTrack').style.background = on ? 'var(--accent)' : '#ccc';
   document.getElementById('darkToggleThumb').style.left = on ? '23px' : '3px';
@@ -11049,6 +11489,7 @@ function openContactProfile(userId) {
     avaEl.style.background = c.color;
     avaEl.innerHTML = `<span style="font-size:36px;font-weight:700;color:white">${c.initials}</span>`;
   }
+  avaEl.style.setProperty('--cp-ava', tgPeerGradient(userId));
 
   // Name + worn badge
   const cpNameEl = document.getElementById('cpName');
@@ -11077,9 +11518,10 @@ function openContactProfile(userId) {
   // Hero background — use worn NFT gradient if set
   const cpHero = document.querySelector('#contactProfileOverlay .cp-hero');
   if (cpHero) {
-    cpHero.style.background = heroBgFor(c);
+    cpHero.style.setProperty('--cp-hero', cpHeroBg(c));
   }
-  document.getElementById('cpStatus').textContent = c.online ? 'В сети' : (c.status || 'Был в сети недавно');
+  document.getElementById('cpStatus').textContent = cpStatusText(c);
+  document.getElementById('cpStatus').classList.toggle('online', !!c.online);
   document.getElementById('cpStatus').style.color = c.online ? 'rgba(255,255,255,.9)' : 'rgba(255,255,255,.6)';
   // Verification badge for user
   const cpVerBadge = document.getElementById('cpVerifiedBadge');
@@ -11113,7 +11555,11 @@ function openContactProfile(userId) {
   // Gifts — always show loading spinner, request fresh data from server,
   // then render when user_gifts arrives (handled in rQJkdWSseE2mBwikUnnQ1gw5QpfGY2pyBh)
   const giftsWrap = document.getElementById('cpGiftsWrap');
-  giftsWrap.innerHTML = '<div style="text-align:center;padding:20px;color:#bbb;font-size:13px">Загрузка подарков…</div>';
+  giftsWrap.innerHTML = '';
+  document.getElementById('cpMedia').style.display = 'none';
+  cpRefreshExtras(userId);
+  const cpPanel = overlay.querySelector('.contact-profile-panel');
+  if (cpPanel) cpPanel.scrollTop = 0;
   // Fetch fresh from server every time profile is opened
   wsSend({ type: 'get_user_gifts', userId });
 
@@ -11126,8 +11572,121 @@ function openContactProfile(userId) {
 }
 
 function closeContactProfile() {
+  cpCloseMenu();
   document.getElementById('contactProfileOverlay')?.classList.remove('open');
 }
+
+// ── Чужой профиль: палитра, статус, кнопки, контакты, QR ──
+const TG_PEER_COLORS = [['#FF885E','#FF516A'],['#FFCD6A','#FFA85C'],['#82B1FF','#665FFF'],['#A0DE7E','#54CB68'],['#53EDD6','#28C9B7'],['#72D5FD','#2A9EF1'],['#E0A2F3','#D669ED']];
+function tgPeerIdx(id) { let h = 0; for (const ch of String(id || '')) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return h % 7; }
+function tgPeerGradient(id) { const [a, b] = TG_PEER_COLORS[tgPeerIdx(id)]; return 'linear-gradient(180deg,' + a + ',' + b + ')'; }
+/** Фон шапки: NFT/выбранный фон профиля, иначе затемнённый цвет пользователя */
+function cpHeroBg(c) {
+  if (c && (c.wornNft && c.wornNft.nftGradient || c.profileBg)) return 'linear-gradient(rgba(0,0,0,.12),rgba(0,0,0,.12)),' + heroBgFor(c);
+  const [a, b] = TG_PEER_COLORS[tgPeerIdx(c && c.id)];
+  return 'linear-gradient(rgba(0,0,0,.34),rgba(0,0,0,.34)),linear-gradient(160deg,' + a + ',' + b + ')';
+}
+function cpStatusText(c) {
+  if (c.online) return 'в сети';
+  const st = String(c.status || '').trim();
+  if (!st || /недавно/i.test(st)) return 'был(а) недавно';
+  return st.replace(/^был[аи]?\s+в\s+сети/i, 'был(а)').replace(/^./, ch => ch.toLowerCase());
+}
+const cpLs = (k) => { try { return new Set(JSON.parse(localStorage.getItem(k) || '[]')); } catch (e) { return new Set(); } };
+const cpLsSave = (k, set) => { try { localStorage.setItem(k, JSON.stringify([...set])); } catch (e) {} };
+function cpIsMuted(id) { return cpLs('ng_muted_chats').has(id); }
+function cpIsContact(id) { return cpLs('ng_my_contacts').has(id); }
+const CP_BELL = '<svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor"><path d="M12 2.5a6.5 6.5 0 0 0-6.5 6.5v3.6L3.8 15.4c-.5.8.1 1.8 1 1.8h14.4c.9 0 1.5-1 1-1.8l-1.7-2.8V9A6.5 6.5 0 0 0 12 2.5zM9.2 18.6a2.9 2.9 0 0 0 5.6 0z"/></svg>';
+const CP_BELL_OFF = '<svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor"><path d="M3.3 2.3 21.7 20.7l-1.1 1.1-3.6-3.6H4.8c-.9 0-1.5-1-1-1.8l1.7-2.8V9c0-1 .2-1.9.6-2.8L2.2 3.4zM12 2.5A6.5 6.5 0 0 1 18.5 9v3.6l.7 1.2L8.3 3.6A6.4 6.4 0 0 1 12 2.5zM9.2 18.6h5.6a2.9 2.9 0 0 1-5.6 0z"/></svg>';
+function cpRefreshExtras(id) {
+  const c = contacts.get(id);
+  const m = cpIsMuted(id), btn = document.getElementById('cpMuteBtn');
+  if (btn) { btn.querySelector('.cp-mute-ic').innerHTML = m ? CP_BELL_OFF : CP_BELL; btn.classList.toggle('off', m); btn.title = m ? 'Уведомления выключены' : 'Уведомления включены'; }
+  const add = document.getElementById('cpAddContact');
+  if (add) add.style.display = cpIsContact(id) ? 'none' : '';
+  const un = document.getElementById('cpUsernameRow');
+  if (un) un.style.display = c && c.username ? '' : 'none';
+  const fab = document.getElementById('cpFabTxt');
+  if (fab && c) fab.textContent = 'Отправить подарок ' + String(c.name || '').split(' ')[0];
+}
+const cpOpenId = () => document.getElementById('contactProfileOverlay')?.dataset.userId;
+function cpGoChat() { const id = cpOpenId(); closeContactProfile(); if (id && activeId !== id) openChat(id); }
+function cpSendGift() { const id = cpOpenId(), c = contacts.get(id); if (c) openGiftShop(id, c.name); }
+function cpToggleMute() {
+  const id = cpOpenId(); if (!id) return;
+  const set = cpLs('ng_muted_chats'), was = set.has(id);
+  was ? set.delete(id) : set.add(id); cpLsSave('ng_muted_chats', set);
+  cpRefreshExtras(id);
+  showToast('Nethgram', was ? 'Уведомления включены' : 'Уведомления выключены', 'logo');
+}
+function cpToggleContact() {
+  const id = cpOpenId(); if (!id) return;
+  const set = cpLs('ng_my_contacts'), was = set.has(id), c = contacts.get(id);
+  was ? set.delete(id) : set.add(id); cpLsSave('ng_my_contacts', set);
+  cpRefreshExtras(id);
+  showToast('Контакты', (c ? c.name : 'Пользователь') + (was ? ' удалён из контактов' : ' добавлен в контакты'), 'logo');
+}
+let cpMenuEl = null;
+function cpCloseMenu() { if (cpMenuEl) { cpMenuEl.remove(); cpMenuEl = null; } }
+function cpOpenMenu(ev) {
+  ev.stopPropagation();
+  if (cpMenuEl) return cpCloseMenu();
+  const id = cpOpenId(), c = contacts.get(id); if (!c) return;
+  const items = [['gift', 'Отправить подарок'], ['mute', cpIsMuted(id) ? 'Включить уведомления' : 'Выключить уведомления']];
+  if (c.username) items.push(['copy', 'Скопировать юзернейм'], ['qr', 'QR-код']);
+  items.push(['contact', cpIsContact(id) ? 'Удалить из контактов' : 'Добавить в контакты']);
+  if (typeof isSuperUser !== 'undefined' && isSuperUser) items.push(['del', 'Удалить аккаунт']);
+  const el = document.createElement('div');
+  el.className = 'cp-menu';
+  el.innerHTML = items.map(([a, t]) => '<button type="button" data-a="' + a + '"' + (a === 'del' ? ' class="danger"' : '') + '>' + t + '</button>').join('');
+  el.onclick = e => {
+    const b = e.target.closest('[data-a]'); if (!b) return;
+    cpCloseMenu();
+    ({ gift: cpSendGift, mute: cpToggleMute, contact: cpToggleContact, qr: cpShowQr,
+       del: () => typeof devConfirmDeleteUser === 'function' && devConfirmDeleteUser(),
+       copy: () => { const t = '@' + String(c.username).replace(/^@/, ''); navigator.clipboard?.writeText(t).then(() => showToast('Nethgram', 'Скопировано: ' + t, 'logo'), () => {}); } })[b.dataset.a]();
+  };
+  document.querySelector('#contactProfileOverlay .contact-profile-panel').appendChild(el);
+  cpMenuEl = el;
+  setTimeout(() => document.addEventListener('click', cpCloseMenu, { once: true }), 0);
+}
+function cpTab(t) {
+  document.querySelectorAll('#cpTabs button').forEach(b => b.classList.toggle('on', b.dataset.t === t));
+  document.getElementById('cpPosts').style.display = t === 'posts' ? '' : 'none';
+  document.getElementById('cpGiftsWrap').style.display = t === 'gifts' ? '' : 'none';
+}
+/** QR-код со ссылкой на профиль: ссылка открывает Nethgram и ищет @юзернейм */
+function cpShowQr() {
+  const c = contacts.get(cpOpenId()); if (!c || !c.username) return;
+  ngShowQr(c.username, c.id);
+}
+function ngShowQr(username, seed) {
+  const un = String(username).replace(/^@/, ''), link = location.origin + '/?u=' + encodeURIComponent(un);
+  let ov = document.getElementById('cpQrOv');
+  if (!ov) { ov = document.createElement('div'); ov.id = 'cpQrOv'; ov.className = 'cp-qr-ov'; ov.onclick = e => { if (e.target === ov) ov.classList.remove('open'); }; document.body.appendChild(ov); }
+  ov.innerHTML = '<div class="cp-qr-card" style="--qr-bg:' + tgPeerGradient(seed).replace(/"/g, '') + '"><div class="cp-qr-box" id="cpQrBox"></div><div class="cp-qr-un">@' + mxEsc(un) + '</div>' +
+    '<button type="button" class="cp-qr-copy">Скопировать ссылку</button></div>';
+  ov.querySelector('.cp-qr-copy').onclick = () => navigator.clipboard?.writeText(link).then(() => showToast('Nethgram', 'Ссылка скопирована', 'logo'), () => {});
+  ov.classList.add('open');
+  const draw = () => { try { new QRCode(document.getElementById('cpQrBox'), { text: link, width: 200, height: 200, colorDark: '#17212b', colorLight: '#ffffff', correctLevel: QRCode.CorrectLevel.M }); } catch (e) {} };
+  if (window.QRCode) draw();
+  else { const sc = document.createElement('script'); sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js'; sc.onload = draw; sc.onerror = () => { document.getElementById('cpQrBox').textContent = link; }; document.head.appendChild(sc); }
+}
+// Переход по ссылке из QR: /?u=имя → поиск этого юзернейма после входа
+(function cpDeepLink() {
+  let un = ''; try { un = new URLSearchParams(location.search).get('u') || ''; } catch (e) {}
+  un = un.replace(/[^\w]/g, '').slice(0, 32);
+  if (!un) return;
+  let tries = 0;
+  const t = setInterval(() => {
+    if (++tries > 60) return clearInterval(t);
+    const inp = document.getElementById('sSearch');
+    if (typeof myUser === 'undefined' || !myUser || !inp || typeof ws === 'undefined' || !ws || ws.readyState !== 1) return;
+    clearInterval(t);
+    try { history.replaceState(null, '', location.pathname); } catch (e) {}
+    inp.value = '@' + un; inp.dispatchEvent(new Event('input', { bubbles: true })); inp.focus();
+  }, 500);
+})();
 
 </script>
 
@@ -11348,20 +11907,20 @@ function closeContactProfile() {
 <div class="profile-overlay" id="profileOverlay" onclick="handleProfileOverlayClick(event)">
   <div class="profile-panel" id="profilePanel">
     <div class="profile-hero">
-      <div class="profile-hero-top">
-        <button class="profile-back-btn" onclick="closeProfile()"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" ><path d="M19 12H5M12 19l-7-7 7-7"/></svg></button>
-        <button class="profile-edit-btn" onclick="toggleEditMode()">Изменить</button>
-      </div>
+      <button type="button" class="pf-topbtn pf-qrbtn" onclick="pfShowQr()" aria-label="QR-код"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="6.5" height="6.5" rx="1.5"/><rect x="14" y="3.5" width="6.5" height="6.5" rx="1.5"/><rect x="3.5" y="14" width="6.5" height="6.5" rx="1.5"/><path d="M14 14h2.5v2.5H14zM18 18h2.5v2.5H18zM18 14h2.5M14 18v2.5"/></svg></button>
+      <button type="button" class="pf-topbtn pf-morebtn" onclick="pfOpenMenu(event)" aria-label="Ещё"><svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor"><circle cx="12" cy="5" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="12" cy="19" r="1.9"/></svg></button>
       <div class="profile-ava-wrap">
-        <div class="profile-ava-big" id="profileAvaBig" onclick="triggerAvaUpload()">
-          <span id="profileAvaText"></span>
-          <div class="profile-ava-edit-hint">Изменить</div>
-        </div>
+        <div class="profile-ava-big" id="profileAvaBig" onclick="triggerAvaUpload()"><span id="profileAvaText"></span></div>
         <div class="profile-name" id="profileNameHero"></div>
-        <div class="profile-status">В сети</div>
-        <div class="prem-profile-badge" id="profilePremBadge" style="display:none"><svg class="ic" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/></svg> Nethgram Premium</div>
-        <div class="verify-org-badge" id="profileVerifiedBadge" style="display:none"></div>
+        <div class="profile-status">в сети</div>
+        <div class="prem-profile-badge" id="profilePremBadge" style="display:none"></div>
       </div>
+      <div class="pf-actions">
+        <button type="button" class="pf-act" onclick="triggerAvaUpload()"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8.5A2.5 2.5 0 0 1 6.5 6h1.8l1.5-2h4.4l1.5 2h1.8A2.5 2.5 0 0 1 20 8.5v9a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 17.5z"/><circle cx="12" cy="12.5" r="3.5"/></svg><span>Выбрать фото</span></button>
+        <button type="button" class="pf-act" onclick="pfOpenEdit()"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/><path d="M14.5 5.5l3 3"/></svg><span>Изменить</span></button>
+        <button type="button" class="pf-act" onclick="closeProfile();openSettings()"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Настройки</span></button>
+      </div>
+      <div class="verify-org-badge" id="profileVerifiedBadge" style="display:none"></div>
     </div>
 
     <div class="profile-section" id="profileBgSection">
@@ -11370,97 +11929,28 @@ function closeContactProfile() {
       <div class="bg-hint" id="profileBgHint"></div>
     </div>
 
-    <div class="profile-section">
-      <div class="profile-section-title">Личные данные</div>
-      <div class="profile-row">
-        <div class="pr-icon"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" ><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8.1 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/></svg></div>
-        <div class="pr-info">
-          <div class="pr-label">Номер телефона</div>
-          <div class="pr-value" id="profilePhone">—</div>
-        </div>
+    <div class="pf-body">
+      <div class="pf-card">
+        <div class="pf-row"><div class="pf-val" id="profilePhone">—</div><div class="pf-lbl">Телефон</div></div>
+        <div class="pf-row" id="usernameRow"><div class="pr-info">
+          <div class="pf-val pr-value" id="profileUsername"><span id="usernameDisplay">Не задан</span></div>
+          <div class="pf-also" id="pfAlso" style="display:none"></div>
+          <div class="pf-lbl">Имя пользователя</div>
+        </div></div>
+        <div class="pf-row" id="bioRow" style="display:none"><div class="pf-val" id="bioView"><span id="bioDisplay" class="bio-text"></span></div><div class="pf-lbl">О себе</div></div>
       </div>
-      <div class="profile-row">
-        <div class="pr-icon"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" ><circle cx="12" cy="8" r="4"/><path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1"/></svg></div>
-        <div class="pr-info">
-          <div class="pr-label">Имя</div>
-          <div class="pr-value" id="profileNameField" style="display:flex;align-items:center;gap:6px">
-            <span id="profileNameDisplay">—</span>
-            <span class="pr-edit-btn" onclick="startNameEdit()" id="nameEditBtn"><svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/><path d="M14.5 5.5l3 3"/></svg></span>
-          </div>
-          <div id="profileNameEditWrap" style="display:none;margin-top:6px">
-            <input id="profileNameInput" class="username-input" maxlength="32" placeholder="Ваше имя...">
-            <div style="display:flex;gap:6px;margin-top:6px">
-              <button class="username-save-btn" onclick="saveNameEdit()">Сохранить</button>
-              <button class="username-cancel-btn" onclick="cancelNameEdit()">Отмена</button>
-            </div>
-          </div>
-        </div>
+      <div class="pf-tabs" id="pfTabs" onclick="const b=event.target.closest('button');if(b){pfTabAuto=false;pfTab(b.dataset.t)}">
+        <button type="button" data-t="posts">Публикации</button><button type="button" data-t="archive">Архив публикаций</button><button type="button" data-t="gifts">Подарки</button>
       </div>
-      <div class="profile-row" id="usernameRow">
-        <div class="pr-icon"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" ><circle cx="12" cy="12" r="4"/><path d="M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-4 8"/></svg></div>
-        <div class="pr-info">
-          <div class="pr-label">Юзернейм</div>
-          <div class="pr-value" id="profileUsername">
-            <span id="usernameDisplay">Не задан</span>
-            <span class="pr-edit-btn" id="usernameEditBtn" onclick="startUsernameEdit()"><svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/><path d="M14.5 5.5l3 3"/></svg></span>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <div class="profile-section">
-      <div class="profile-row" id="bioRow">
-        <div class="pr-icon"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.5h.01"/></svg></div>
-        <div class="pr-info">
-          <div class="pr-label">О себе</div>
-          <div class="pr-value" id="bioView" style="display:flex;align-items:flex-start;gap:6px">
-            <span id="bioDisplay" class="bio-text">Не указано</span>
-            <span class="pr-edit-btn" onclick="startBioEdit()"><svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/><path d="M14.5 5.5l3 3"/></svg></span>
-          </div>
-          <div id="bioEditWrap" style="display:none;margin-top:6px">
-            <textarea id="bioInput" class="username-input bio-input" maxlength="140" rows="3" placeholder="Пара слов о себе…" oninput="document.getElementById('bioCount').textContent=140-this.value.length"></textarea>
-            <div class="bio-hint">Любые подробности: возраст, род занятий или город. <span id="bioCount">140</span></div>
-            <div style="display:flex;gap:6px;margin-top:6px">
-              <button class="username-save-btn" onclick="saveBioEdit()">Сохранить</button>
-              <button class="username-cancel-btn" onclick="cancelBioEdit()">Отмена</button>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <div class="profile-section">
-      <div class="profile-section-title">Звёзды</div>
-      <div class="profile-row" onclick="closeProfile();openStars()" style="cursor:pointer">
-        <div class="pr-icon"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" ><path d="m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1z"/></svg></div>
-        <div class="pr-info">
-          <div class="pr-label">Баланс</div>
-          <div class="pr-value" id="profileStarsVal" style="display:flex;align-items:center;gap:6px;font-weight:600;color:#e65100"></div>
-        </div>
-      </div>
-    </div>
-
-    <div class="profile-section" id="badgeProfileSection">
-      <div class="profile-section-title" style="display:flex;align-items:center;justify-content:space-between">
-        <span>Значок рядом с ником</span>
-        <span style="font-size:11px;color:#a855f7;font-weight:700">Premium</span>
-      </div>
-      <div class="profile-row" onclick="openBadgePicker()" style="cursor:pointer">
-        <div class="pr-icon" id="badgeProfilePreview" style="font-size:22px"><svg class="ic" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><circle cx="9" cy="9.5" r="1.8"/><path d="M20.5 15.5l-5-5-9 9"/></svg></div>
-        <div class="pr-info">
-          <div class="pr-label" id="badgeProfileLabel">Добавить значок</div>
-          <div class="pr-value" style="font-size:12px;color:var(--text2)">PNG, GIF или JSON-анимация</div>
-        </div>
-        <span style="color:var(--text3);font-size:18px">›</span>
-      </div>
-    </div>
-
-    <div class="profile-section">
-      <div class="profile-section-title" style="display:flex;align-items:center;justify-content:space-between">
-        <span>Подарки</span>
-        <button class="profile-self-gift-btn" onclick="openSelfGiftShop()" title="Подарить себе"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" ><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7M7.5 8a2.5 2.5 0 0 1 0-5C11 3 12 8 12 8s1-5 4.5-5a2.5 2.5 0 0 1 0 5"/></svg> Подарить себе</button>
-      </div>
+      <div class="pf-empty" id="pfEmpty"><b id="pfEmptyT"></b><span id="pfEmptyS"></span></div>
       <div class="profile-gifts-wrap" id="profileGiftsWrap"></div>
+    </div>
+    <button type="button" class="pf-fab" id="pfFab" style="display:none" onclick="pfFabClick()"></button>
+
+    <div hidden>
+      <div id="profileNameField"><span id="profileNameDisplay"></span><span id="nameEditBtn"></span></div>
+      <div id="profileNameEditWrap"><input id="profileNameInput" maxlength="32"></div>
+      <div id="bioEditWrap"><textarea id="bioInput" maxlength="140"></textarea><span id="bioCount">140</span></div>
     </div>
   </div>
   <input type="file" id="profileAvaInput" accept="image/*" style="display:none" onchange="handleAvaUpload(event)">
@@ -11695,6 +12185,7 @@ function closeContactProfile() {
         <div class="st-row" onclick="document.getElementById('stChatBg').scrollIntoView({behavior:'smooth'})"><span class="st-ico"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8.5 8.5 0 0 1-12.4 7.5L3 21l1.5-5.1A8.5 8.5 0 1 1 21 12z"/></svg></span><span class="st-label">Настройки чатов</span></div>
         <div class="st-row" onclick="showToast('Nethgram','Раздел скоро появится','logo')"><span class="st-ico"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></span><span class="st-label">Папки</span></div>
         <div class="st-row" onclick="document.getElementById('darkToggle').click()"><span class="st-ico"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></span><span class="st-label">Тёмная тема</span><label class="st-switch"><input type="checkbox" id="darkToggle" onchange="toggleDarkTheme(this.checked)" style="opacity:0;width:0;height:0"><span id="darkToggleTrack" style="position:absolute;cursor:pointer;inset:0;background:#ccc;border-radius:24px;transition:.3s"></span><span id="darkToggleThumb" style="position:absolute;height:18px;width:18px;left:3px;bottom:3px;background:white;border-radius:50%;transition:.3s;box-shadow:0 1px 4px rgba(0,0,0,.2)"></span></label></div>
+        <div class="st-row" onclick="toggleLite(!document.documentElement.classList.contains('lite'))"><span class="st-ico"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 4.5 13.5H12L11 22l8.5-11.5H12z"/></svg></span><span class="st-label">Облегчённый режим<small class="st-sub">Без размытия и лишней анимации — плавнее на слабых телефонах</small></span><label class="st-switch" onclick="event.stopPropagation();event.preventDefault();toggleLite(!document.documentElement.classList.contains('lite'))"><span id="liteToggleTrack" style="position:absolute;cursor:pointer;inset:0;background:#ccc;border-radius:24px;transition:.3s"></span><span id="liteToggleThumb" style="position:absolute;height:18px;width:18px;left:3px;bottom:3px;background:white;border-radius:50%;transition:.3s;box-shadow:0 1px 4px rgba(0,0,0,.2)"></span></label></div>
         <div class="st-row" onclick=""><span class="st-ico"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m5 8 6 6M4 14l6-6 2-3M2 5h12M7 2h1M22 22l-5-10-5 10M14 18h6"/></svg></span><span class="st-label">Язык</span><span class="st-val">Русский</span></div>
       </div>
       <div class="st-gap"></div>
@@ -11714,6 +12205,8 @@ function closeContactProfile() {
         <div class="st-row" onclick="openPremiumModal()"><span class="st-ico"><svg viewBox="0 0 24 24" width="24" height="24"><defs><linearGradient id="pg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6c93ff"/><stop offset=".5" stop-color="#a667ff"/><stop offset="1" stop-color="#e8689d"/></linearGradient></defs><path fill="url(#pg)" d="m12 1.5 3.2 6.6 7.3 1-5.3 5.1 1.3 7.2L12 17.9l-6.5 3.5 1.3-7.2L1.5 9.1l7.3-1z"/></svg></span><span class="st-label" id="premiumSettingsLabel">Nethgram Premium</span><span id="premiumBadgeSettings" class="st-active" style="display:none">Активен</span><span id="premiumSettingsSub" style="display:none"></span></div>
         <div class="st-row" onclick="closeSettings();openWallet()"><span class="st-ico"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19 7V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-3"/><path d="M21 9h-5a3 3 0 0 0 0 6h5z"/><circle cx="16" cy="12" r=".6" fill="currentColor"/></svg></span><span class="st-label">Кошелёк</span><span class="st-val" id="stWalletVal"></span></div>
         <div class="st-row" onclick="closeSettings();openStars()"><span class="st-ico"><svg viewBox="0 0 24 24" width="24" height="24"><path fill="#f9b21a" d="m12 1.5 3.2 6.6 7.3 1-5.3 5.1 1.3 7.2L12 17.9l-6.5 3.5 1.3-7.2L1.5 9.1l7.3-1z"/></svg></span><span class="st-label">Мои звёзды</span><span class="st-val" id="stStarsVal">0</span></div>
+        <div class="st-row" id="badgeProfileSection" onclick="openBadgePicker()"><span class="st-ico" id="badgeProfilePreview"></span><span class="st-label">Значок рядом с ником</span><span class="st-val" id="badgeProfileLabel">Добавить</span></div>
+        <div class="st-row" id="tgLinkRow" onclick="tgLinkClick()"><span class="st-ico"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21.5 4.5 2.8 11.7c-.9.4-.9 1.1 0 1.4l4.7 1.5 1.8 5.6c.2.6.4.8.9.8.4 0 .6-.2.9-.5l2.3-2.2 4.8 3.5c.9.5 1.5.2 1.7-.8l3.1-14.6c.3-1.3-.5-1.8-1.5-1.4z"/><path d="m7.5 14.6 10.6-6.7"/></svg></span><span class="st-label">Telegram<small class="st-sub">Коды входа будут приходить в Telegram-бот</small></span><span class="st-val" id="tgLinkVal">Привязать</span></div>
         <div class="st-row" onclick="closeSettings();openVelosipe()"><span class="st-ico"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v10M9.5 9.5h4a1.5 1.5 0 0 1 0 3h-3a1.5 1.5 0 0 0 0 3h4"/></svg></span><span class="st-label">VELO$IPE</span></div>
         <div class="st-row" onclick="closeSettings();openSelfGiftShop()"><span class="st-ico"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7M7.5 8a2.5 2.5 0 0 1 0-5C11 3 12 8 12 8s1-5 4.5-5a2.5 2.5 0 0 1 0 5"/></svg></span><span class="st-label">Подарки</span></div>
       </div>
@@ -11723,45 +12216,52 @@ function closeContactProfile() {
 
 
 <!-- CONTACT PROFILE OVERLAY -->
-<div class="contact-profile-overlay" id="contactProfileOverlay" onclick="if(event.target===this)closeContactProfile()">
+<div class="contact-profile-overlay" id="contactProfileOverlay">
   <div class="contact-profile-panel">
     <div class="cp-hero">
-      <button class="cp-close" onclick="closeContactProfile()" aria-label="Закрыть"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+      <button class="cp-topbtn cp-back" type="button" onclick="closeContactProfile()" aria-label="Назад"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M12 19l-7-7 7-7"/></svg></button>
+      <button class="cp-topbtn cp-more" type="button" onclick="cpOpenMenu(event)" aria-label="Ещё"><svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor"><circle cx="12" cy="5.5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="18.5" r="2"/></svg></button>
       <div class="cp-ava" id="cpAva"></div>
       <div class="cp-name" id="cpName"></div>
       <div class="cp-status-line" id="cpStatus"></div>
       <div class="cp-verified-badge" id="cpVerifiedBadge" style="display:none"></div>
       <div class="cp-actions">
-        <button class="cp-act" onclick="closeContactProfile()"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8.5 8.5 0 0 1-12.4 7.5L3 21l1.5-5.1A8.5 8.5 0 1 1 21 12z"/></svg><span>Сообщение</span></button>
-        <button class="cp-act" onclick="showToast('Nethgram','Скоро появится','logo')"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg><span>Без звука</span></button>
-        <button class="cp-act" onclick="showToast('Nethgram','Звонки пока недоступны','logo')"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8.1 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/></svg><span>Звонок</span></button>
-        <button class="cp-act" onclick="showToast('Nethgram','Скоро появится','logo')"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/></svg><span>Ещё</span></button>
+        <button class="cp-act" type="button" onclick="cpGoChat()"><svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor"><path d="M12 2.5c5.5 0 10 3.9 10 8.8s-4.5 8.8-10 8.8c-1.2 0-2.3-.2-3.4-.5L3.8 21.4c-.5.2-1-.3-.8-.8l1.4-3.9C2.9 15.2 2 13.3 2 11.3 2 6.4 6.5 2.5 12 2.5z"/></svg><span>Чат</span></button>
+        <button class="cp-act" type="button" id="cpMuteBtn" onclick="cpToggleMute()"><span class="cp-mute-ic"></span><span>Звук</span></button>
+        <button class="cp-act" type="button" onclick="showToast('Nethgram','Звонки пока недоступны','logo')"><svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor"><path d="M6.6 2.6c.6-.4 1.4-.3 1.9.3l2.3 2.9c.5.6.4 1.4-.1 2l-1.4 1.5c.9 1.9 2.4 3.5 4.3 4.4l1.5-1.4c.6-.5 1.4-.6 2-.1l2.9 2.3c.6.5.7 1.3.3 1.9l-1.3 2c-.8 1.2-2.3 1.8-3.7 1.4C9.6 18.4 5.6 14.4 4.2 8.7c-.4-1.4.2-2.9 1.4-3.7z"/></svg><span>Звонок</span></button>
+        <button class="cp-act" type="button" onclick="cpSendGift()"><svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor"><path d="M4 11h7.2v10H5.5A1.5 1.5 0 0 1 4 19.5zM12.8 11H20v8.5a1.5 1.5 0 0 1-1.5 1.5h-5.7zM3 7.5C3 6.7 3.7 6 4.5 6h2.2a3 3 0 0 1-.2-1A3 3 0 0 1 12 3.3 3 3 0 0 1 17.5 5a3 3 0 0 1-.2 1h2.2c.8 0 1.5.7 1.5 1.5v1c0 .5-.4.9-.9.9h-7.3V6h-1.6v3.4H3.9a.9.9 0 0 1-.9-.9zM9.5 3.6A1.4 1.4 0 0 0 8.1 5c0 .6.5 1 1.1 1h2V5.3c0-1-.8-1.7-1.7-1.7zm5 0c-.9 0-1.7.7-1.7 1.7V6h2c.6 0 1.1-.4 1.1-1a1.4 1.4 0 0 0-1.4-1.4z"/></svg><span>Подарок</span></button>
       </div>
     </div>
-    <div class="cp-gap"></div>
-    <div class="cp-section">
-      <div class="cp-row" id="cpBioRow" style="display:none"><div class="cp-row-info">
-        <div class="cp-row-value bio-text" id="cpBio"></div>
-        <div class="cp-row-label">О себе</div>
-      </div></div>
-      <div class="cp-row"><div class="cp-row-info">
-        <div class="cp-row-value" id="cpPhone"></div>
-        <div class="cp-row-label">Мобильный</div>
-      </div></div>
-      <div class="cp-row" id="cpUsernameRow"><div class="cp-row-info">
-        <div class="cp-row-value cp-link" id="cpUsername"></div>
-        <div id="cpPremiumUsernames" style="margin-top:4px"></div>
-        <div class="cp-row-label">Имя пользователя</div>
-      </div></div>
-    </div>
-    <div class="cp-gap"></div>
-    <div class="cp-section">
-      <div class="cp-section-title">Подарки</div>
-      <div id="cpGiftsWrap"></div>
-      <div id="cpDevSection" style="display:none;padding:12px 24px">
+    <div class="cp-body">
+      <div class="cp-card">
+        <div class="cp-row" id="cpBioRow" style="display:none"><div class="cp-row-info">
+          <div class="cp-row-value bio-text" id="cpBio"></div>
+          <div class="cp-row-label">О себе</div>
+        </div></div>
+        <div class="cp-row"><div class="cp-row-info">
+          <div class="cp-row-value" id="cpPhone"></div>
+          <div class="cp-row-label">Мобильный</div>
+        </div></div>
+        <div class="cp-row" id="cpUsernameRow"><div class="cp-row-info">
+          <div class="cp-row-value cp-link" id="cpUsername"></div>
+          <div id="cpPremiumUsernames"></div>
+          <div class="cp-row-label">Имя пользователя</div>
+        </div><button type="button" class="cp-qr" onclick="cpShowQr()" aria-label="QR-код"><svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor"><path d="M3 3h7v7H3zm2 2v3h3V5zm9-2h7v7h-7zm2 2v3h3V5zM3 14h7v7H3zm2 2v3h3v-3zm8.5-2.5H16V16h-2.5zM16 16h2.5v2.5H16zm2.5-2.5H21V16h-2.5zM13.5 18.5H16V21h-2.5zm5 0H21V21h-2.5z"/></svg></button></div>
+      </div>
+      <button type="button" class="cp-card cp-addc" id="cpAddContact" onclick="cpToggleContact()"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="9.5" cy="8" r="3.8"/><path d="M2.8 20c.6-3.6 3.4-6 6.7-6s6.1 2.4 6.7 6M19 8v6M16 11h6"/></svg><span>Добавить в контакты</span></button>
+      <div class="cp-media" id="cpMedia" style="display:none">
+        <div class="cp-tabs" id="cpTabs">
+          <button type="button" data-t="posts" onclick="cpTab('posts')">Публикации</button>
+          <button type="button" data-t="gifts" class="on" onclick="cpTab('gifts')">Подарки</button>
+        </div>
+        <div class="cp-posts" id="cpPosts" style="display:none">Публикаций пока нет</div>
+        <div id="cpGiftsWrap"></div>
+      </div>
+      <div id="cpDevSection" style="display:none;padding:4px 0 12px">
         <button class="dev-delete-btn" onclick="devConfirmDeleteUser()">Удалить аккаунт</button>
       </div>
     </div>
+    <button type="button" class="cp-fab" id="cpFab" onclick="cpSendGift()"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M4 11h7.2v10H5.5A1.5 1.5 0 0 1 4 19.5zM12.8 11H20v8.5a1.5 1.5 0 0 1-1.5 1.5h-5.7zM3 7.5C3 6.7 3.7 6 4.5 6h2.2a3 3 0 0 1-.2-1A3 3 0 0 1 12 3.3 3 3 0 0 1 17.5 5a3 3 0 0 1-.2 1h2.2c.8 0 1.5.7 1.5 1.5v1c0 .5-.4.9-.9.9h-7.3V6h-1.6v3.4H3.9a.9.9 0 0 1-.9-.9zM9.5 3.6A1.4 1.4 0 0 0 8.1 5c0 .6.5 1 1.1 1h2V5.3c0-1-.8-1.7-1.7-1.7zm5 0c-.9 0-1.7.7-1.7 1.7V6h2c.6 0 1.1-.4 1.1-1a1.4 1.4 0 0 0-1.4-1.4z"/></svg><span id="cpFabTxt">Отправить подарок</span></button>
   </div>
 </div>
 
@@ -14057,7 +14557,7 @@ function openPhotoViewer(imgId) {
 
 /* ═════════ LIQUID GLASS 2: счётчики, направление папок, поочерёдное появление ═════════ */
 (function () {
-  const ok = () => !(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) && !document.hidden;
+  const ok = () => !(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) && !document.hidden && !document.documentElement.classList.contains('lite');
   const EASE = 'cubic-bezier(.22,1,.36,1)';
   // элементы появляются по одному, сверху вниз
   const stagger = (els, opts) => {
@@ -14133,35 +14633,105 @@ function openPhotoViewer(imgId) {
   });
 })();
 
-/* ═════════ LIQUID GLASS 3: плавающая панель вкладок на телефоне ═════════ */
+/* ═════════ Нижняя навигация: плавающая белая капсула Чаты · Контакты · Настройки · Профиль ═════════ */
 (function () {
-  const sb = document.getElementById('sidebar'); if (!sb) return;
+  const $ = id => document.getElementById(id);
+  const isOpen = id => { const o = $(id); return !!o && o.classList.contains('open'); };
   const ic = d => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + d + '</svg>';
+  const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
+
+  // ── Контакты: страница со списком людей ──
+  function ctsRender() {
+    const list = $('ngCtsList'); if (!list) return;
+    const q = ($('ngCtsQ').value || '').trim().toLowerCase().replace(/^@/, '');
+    const me = (typeof myUser !== 'undefined' && myUser) ? myUser.id : '';
+    const mineSet = typeof cpLs === 'function' ? cpLs('ng_my_contacts') : new Set();
+    let people = [...contacts.values()].filter(c => c && c.type === 'user' && c.id !== me && !c.isBot);
+    if (q) people = people.filter(c => String(c.name || '').toLowerCase().includes(q) || String(c.username || '').toLowerCase().replace(/^@/, '').includes(q));
+    people.sort((x, y) => (mineSet.has(y.id) - mineSet.has(x.id)) || (!!y.online - !!x.online) || String(x.name || '').localeCompare(String(y.name || ''), 'ru'));
+    if (!people.length) { list.innerHTML = '<div class="ng-cts-empty"><b>' + (q ? 'Никого не нашли' : 'Контактов пока нет') + '</b><span>' + (q ? 'Попробуйте другое имя или @юзернейм.' : 'Люди, с которыми вы переписываетесь, появятся здесь.') + '</span></div>'; return; }
+    const row = c => {
+      const ava = c.avatarUrl ? '<img src="' + esc(c.avatarUrl) + '" alt="">' : esc(c.initials || String(c.name || '?')[0]);
+      const bg = c.avatarUrl ? 'none' : (typeof tgPeerGradient === 'function' ? tgPeerGradient(c.id) : '#8A8A8E');
+      const st = typeof cpStatusText === 'function' ? cpStatusText(c) : (c.online ? 'в сети' : '');
+      return '<div class="ng-ct" data-id="' + esc(c.id) + '"><div class="ng-ct-ava" style="background:' + bg + '">' + ava + '</div><div class="ng-ct-i"><div class="ng-ct-n">' + esc(c.name || 'Без имени') + '</div><div class="ng-ct-s' + (c.online ? ' on' : '') + '">' + esc(st) + '</div></div></div>';
+    };
+    const mine = people.filter(c => mineSet.has(c.id)), rest = people.filter(c => !mineSet.has(c.id));
+    list.innerHTML = (mine.length ? '<div class="ng-cts-sec">Мои контакты</div><div class="ng-cts-card">' + mine.map(row).join('') + '</div>' : '') +
+      (rest.length ? (mine.length ? '<div class="ng-cts-sec">Другие</div>' : '') + '<div class="ng-cts-card">' + rest.map(row).join('') + '</div>' : '');
+  }
+  function ctsOpen() {
+    let ov = $('ngContactsOv');
+    if (!ov) {
+      ov = document.createElement('div');
+      ov.id = 'ngContactsOv'; ov.className = 'ng-cts';
+      ov.innerHTML = '<div class="ng-cts-in"><h2>Контакты</h2><input class="ng-cts-q" id="ngCtsQ" placeholder="Поиск по имени или @юзернейму" autocomplete="off"><div id="ngCtsList"></div></div>';
+      document.body.appendChild(ov);
+      $('ngCtsQ').addEventListener('input', ctsRender);
+      $('ngCtsList').addEventListener('click', e => {
+        const r = e.target.closest('.ng-ct'); if (!r) return;
+        ctsClose();
+        openChat(r.dataset.id);
+      });
+    }
+    $('ngCtsQ').value = '';
+    ctsRender();
+    ov.classList.add('open');
+  }
+  function ctsClose() { const ov = $('ngContactsOv'); if (ov) ov.classList.remove('open'); }
+  window.ngContactsOpen = ctsOpen; window.ngContactsClose = ctsClose;
+
+  const closeAll = keep => {
+    if (keep !== 'profile' && isOpen('profileOverlay')) closeProfile();
+    if (keep !== 'settings' && isOpen('settingsOverlay')) closeSettings();
+    if (keep !== 'contacts') ctsClose();
+  };
   const TABS = [
-    ['chats', 'Чаты', ic('<path d="M21 11.5a8.4 8.4 0 0 1-12.3 7.5L3 21l2-5.3A8.4 8.4 0 1 1 21 11.5z"/>'), () => { const l = document.getElementById('chatsList'); if (l) l.scrollTo({ top: 0, behavior: 'smooth' }); }],
-    ['games', 'Игры', ic('<rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="8" cy="8" r="1.2" fill="currentColor"/><circle cx="16" cy="16" r="1.2" fill="currentColor"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/>'), () => window.openCasino && openCasino()],
-    ['wallet', 'Кошелёк', ic('<rect x="3" y="6" width="18" height="14" rx="3"/><path d="M3 10h18M16 15h2"/>'), () => window.openWallet && openWallet()],
-    ['profile', 'Профиль', ic('<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/>'), () => window.openProfile && openProfile()],
-    ['settings', 'Настройки', ic('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>'), () => window.openSettings && openSettings()],
+    ['chats', 'Чаты', ic('<path d="M21 11.5a8.4 8.4 0 0 1-12.3 7.5L3 21l2-5.3A8.4 8.4 0 1 1 21 11.5z"/>'), was => {
+      closeAll();
+      if (was === 'chats') { const l = $('chatsList'); if (l) l.scrollTo({ top: 0, behavior: 'smooth' }); }
+    }],
+    ['contacts', 'Контакты', ic('<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/>'), () => { closeAll('contacts'); ctsOpen(); }],
+    ['settings', 'Настройки', ic('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>'), () => { closeAll('settings'); if (!isOpen('settingsOverlay')) openSettings(); }],
+    ['profile', 'Профиль', '<span class="ng-nav-ava" id="ngNavAva"></span>', () => { closeAll('profile'); if (!isOpen('profileOverlay')) openProfile(); }],
   ];
   const bar = document.createElement('nav');
-  bar.className = 'lg-tabbar';
-  bar.innerHTML = '<span class="lg-tab-pill"></span>' + TABS.map(([id, label, svg], i) =>
-    '<button type="button" class="lg-tab' + (i ? '' : ' on') + '" data-i="' + i + '">' + svg + '<span>' + label + '</span></button>').join('');
-  sb.appendChild(bar);
-  const pill = bar.querySelector('.lg-tab-pill');
-  const select = i => {
-    bar.querySelectorAll('.lg-tab').forEach((b, k) => b.classList.toggle('on', k === i));
-    pill.style.transform = 'translateX(' + (i * 66) + 'px)';
+  bar.className = 'ng-nav'; bar.id = 'ngNav';
+  bar.innerHTML = TABS.map(([id, label, svg]) => '<button type="button" class="ng-tab" data-t="' + id + '">' + svg + '<span>' + label + '</span></button>').join('');
+  document.body.appendChild(bar);
+  const cur = () => isOpen('ngContactsOv') ? 'contacts' : isOpen('profileOverlay') ? 'profile' : isOpen('settingsOverlay') ? 'settings' : 'chats';
+  let avaKey = '';
+  const sync = () => {
+    const t = cur();
+    bar.querySelectorAll('.ng-tab').forEach(b => b.classList.toggle('on', b.dataset.t === t));
+    document.body.classList.toggle('ng-page', t === 'profile' || t === 'contacts');
+    // до входа (экраны телефона, кода, пароля) панели нет
+    document.body.classList.toggle('ng-auth', !(typeof myUser !== 'undefined' && myUser));
+    const a = $('ngNavAva');
+    if (a && typeof myUser !== 'undefined' && myUser) {
+      const url = typeof myAvatarUrl !== 'undefined' ? myAvatarUrl : '';
+      const key = (url || '') + '|' + (myUser.initials || '');
+      if (key !== avaKey) {
+        avaKey = key;
+        a.innerHTML = url ? '<img src="' + esc(url) + '" alt="">' : esc(myUser.initials || '?');
+        a.style.background = url ? 'none' : (typeof tgPeerGradient === 'function' ? tgPeerGradient(myUser.id) : '#8A8A8E');
+      }
+    }
   };
   bar.addEventListener('click', e => {
-    const b = e.target.closest('.lg-tab'); if (!b) return;
-    const i = +b.dataset.i;
-    select(i);
-    TABS[i][3]();
-    // открытое окно закрыли — капсула возвращается на «Чаты»
-    if (i) setTimeout(() => select(0), 700);
+    const b = e.target.closest('.ng-tab'); if (!b) return;
+    const was = cur();
+    TABS.find(x => x[0] === b.dataset.t)[3](was);
+    setTimeout(sync, 0);
   });
+  const watch = () => ['profileOverlay', 'settingsOverlay', 'ngContactsOv'].forEach(id => {
+    const o = $(id);
+    if (o && !o._ngWatch) { o._ngWatch = true; new MutationObserver(sync).observe(o, { attributes: true, attributeFilter: ['class'] }); }
+  });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && isOpen('ngContactsOv')) ctsClose(); });
+  watch(); sync();
+  setInterval(() => { watch(); sync(); }, 700);
+  window.ngNavSync = sync;
 })();
 
 /* ═════════ КАЗИНО: кейсы, ракета, апгрейд. Результат решает сервер, здесь — только показ ═════════ */

@@ -2,6 +2,11 @@ plugins {
     id "com.android.application"
 }
 
+// Подпись release: android/keystore.properties (в Git не попадает), см. README
+def keystoreFile = rootProject.file('keystore.properties')
+def keystore = new Properties()
+if (keystoreFile.exists()) keystoreFile.withInputStream { keystore.load(it) }
+
 android {
     namespace "com.nethgram.app"
     compileSdk 35
@@ -10,8 +15,8 @@ android {
         applicationId "com.nethgram.app"
         minSdk 26
         targetSdk 35
-        versionCode 1
-        versionName "1.0"
+        versionCode 2
+        versionName "1.1"
 
         // Адрес мессенджера. Если сайт переедет, поменяйте только эту строку.
         buildConfigField "String", "SERVER_URL", '"https://nethgram.onrender.com"'
@@ -21,9 +26,21 @@ android {
         buildConfig true
     }
 
+    signingConfigs {
+        release {
+            if (keystoreFile.exists()) {
+                storeFile rootProject.file(keystore['storeFile'])
+                storePassword keystore['storePassword']
+                keyAlias keystore['keyAlias']
+                keyPassword keystore['keyPassword']
+            }
+        }
+    }
+
     buildTypes {
         release {
             minifyEnabled false
+            if (keystoreFile.exists()) signingConfig signingConfigs.release
         }
     }
 
@@ -46,3 +63,11 @@ dependencies {
     implementation "androidx.webkit:webkit:1.12.1"
     implementation "com.squareup.okhttp3:okhttp:4.12.0"
 }
+
+// Клиент (client/client.html) кладём в APK при каждой сборке: приложение открывается сразу,
+// не дожидаясь сервера. Новые версии клиента приложение потом скачивает само.
+tasks.register('bundleClient', Copy) {
+    from(rootProject.file('../client')) { include 'client.html' }
+    into(file('src/main/assets/web'))
+}
+tasks.named('preBuild') { dependsOn 'bundleClient' }

@@ -48,6 +48,8 @@ import androidx.core.view.WindowInsetsControllerCompat;
 import androidx.webkit.WebViewCompat;
 import androidx.webkit.WebViewFeature;
 
+import okhttp3.OkHttpClient;
+
 import org.json.JSONException;
 import org.json.JSONObject;
 
@@ -62,6 +64,7 @@ import java.util.Collections;
 import java.util.Locale;
 import java.util.Set;
 import java.util.concurrent.ExecutorService;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.Executors;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -70,6 +73,7 @@ public class MainActivity extends ComponentActivity {
     private static final Uri SERVER = Uri.parse(BuildConfig.SERVER_URL);
     private static final String ORIGIN = SERVER.getScheme() + "://" + SERVER.getHost();
     private static final long RETRY_MS = 5000;
+    private static final long SHELL_CHECK_MS = 30L * 60 * 1000;   // клиент проверяем не чаще раза в 30 минут
     private static final int MAX_IMAGE_BYTES = 25 * 1024 * 1024;
     private static final Pattern DATA_IMAGE =
             Pattern.compile("^data:image/(jpeg|jpg|png|webp|gif);base64,([A-Za-z0-9+/=]+)$");
@@ -81,6 +85,10 @@ public class MainActivity extends ComponentActivity {
     private View root, loadingView, errorView;
     private WebView web;
     private LocalAssets localAssets;
+    private ClientShell shell;
+    private OkHttpClient http;
+    private long shellCheckedAt;
+    private volatile boolean updateReady;
     private String bridgeJs = "";
     private boolean mainFrameFailed;
     private ValueCallback<Uri[]> fileCallback;
@@ -135,7 +143,13 @@ public class MainActivity extends ComponentActivity {
             return WindowInsetsCompat.CONSUMED;
         });
 
-        localAssets = new LocalAssets(getAssets(), SERVER.getHost());
+        http = new OkHttpClient.Builder()
+                .connectTimeout(20, TimeUnit.SECONDS)
+                .readTimeout(70, TimeUnit.SECONDS)   // бесплатный хостинг просыпается до минуты
+                .build();
+        localAssets = new LocalAssets(getAssets(), BuildConfig.SERVER_URL, getCacheDir(), http);
+        localAssets.trimCache();
+        shell = new ClientShell(this, BuildConfig.SERVER_URL, http);
         pushStore = new PushStore(this);
         // deviceId — только буквы, цифры и дефисы (UUID), поэтому безопасно вставлять в скрипт
         bridgeJs = "window.__nethgramDevice='" + pushStore.deviceId() + "';\n" + readAsset("bridge.js");
@@ -177,6 +191,9 @@ public class MainActivity extends ComponentActivity {
         s.setTextZoom(100);
         s.setSafeBrowsingEnabled(true);
         s.setUserAgentString(s.getUserAgentString() + " NethgramApp/" + BuildConfig.VERSION_NAME);
+        // Плавность: страница заранее отрисовывается целиком, процесс отрисовки не выгружается первым
+        s.setOffscreenPreRaster(true);
+        web.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, true);
 
         Set<String> origins = Collections.singleton(ORIGIN);
         if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
@@ -212,7 +229,24 @@ public class MainActivity extends ComponentActivity {
     private final class AppWebViewClient extends WebViewClient {
         @Override
         public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
-            return localAssets.open(request.getUrl(), request.getMethod());
+            Uri url = request.getUrl();
+            if (request.isForMainFrame() && shell.isShell(url, request.getMethod())) {
+                WebResourceResponse r = shell.open();
+                if (r != null) {
+                    updateReady = false; // открывается самая свежая скачанная версия
+                    return r;
+                }
+            }
+            return localAssets.open(url, request.getMethod());
+        }
+
+        @Override
+        public void onPageCommitVisible(WebView view, String url) {
+            // убираем заставку сразу, как только страница начала рисоваться
+            if (!mainFrameFailed) {
+                loadingView.setVisibility(View.GONE);
+                web.setVisibility(View.VISIBLE);
+            }
         }
 
         @Override
@@ -242,6 +276,7 @@ public class MainActivity extends ComponentActivity {
                 web.setVisibility(View.VISIBLE);
                 pageReady = true;
                 openPendingChat();
+                if (updateReady) notifyUpdateReady();
             }
         }
 
@@ -492,10 +527,29 @@ public class MainActivity extends ComponentActivity {
         ViewCompat.requestApplyInsets(root);
     }
 
+    /** Фоновая проверка: новый клиент (без переустановки) и новый APK */
+    private void checkUpdates() {
+        long now = System.currentTimeMillis();
+        if (now - shellCheckedAt < SHELL_CHECK_MS) return;
+        shellCheckedAt = now;
+        io.execute(() -> {
+            if (shell.update()) main.post(() -> {
+                updateReady = true;
+                if (pageReady) notifyUpdateReady();
+            });
+            AppUpdate.check(this, http, BuildConfig.SERVER_URL);
+        });
+    }
+
+    private void notifyUpdateReady() {
+        if (web != null) web.evaluateJavascript("window.__nethgramUpdateReady && window.__nethgramUpdateReady()", null);
+    }
+
     @Override
     protected void onStart() {
         super.onStart();
         AppState.visible = true;
+        checkUpdates();
         PushNotifier.clearMessages(this);
         PushService.start(this, null);
     }

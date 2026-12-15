@@ -1349,6 +1349,7 @@ function saveNow() {
       avatarUrl:u.avatarUrl||null, username:u.username||null, wornNft:u.wornNft||null, nameBadge:u.nameBadge||null,
       profileBg:u.profileBg||null, bio:u.bio||'', cloudPwd:u.cloudPwd||null, tokens:u.tokens||[],
       verifiedOrg:u.verifiedOrg||null, pushDevices:u.pushDevices||null, createdAt:u.createdAt||null, assetAlerts:!!u.assetAlerts, giftsOrdered:!!u.giftsOrdered,
+      tgChatId:u.tgChatId||null, tgName:u.tgName||null,
     }));
     const messagesObj = {};
     for (const [k, v] of messages) messagesObj[k] = v;
@@ -1890,6 +1891,10 @@ const BOTS = {
 };
 
 const stickers = require('./stickers')({ users, store:stickerStore, packs:stickerPacks, scheduleSave: () => scheduleSave() });
+// Привязка к Telegram-боту: коды входа приходят в Telegram (TELEGRAM_BOT_TOKEN)
+const tgLink = require('./tglink')({ users, scheduleSave: () => scheduleSave(),
+  sendToUser: (uid, m) => { const u = users.get(uid); if (u && isSocketOpen(u.ws)) safeSend(u.ws, m); } });
+tgLink.start();
 const giftsBot = require('./giftsbot')({ users, GIFT_DEFS, giftStock, userGifts, store:gbStore,
   globalSoldOut: () => globalSoldOut, noDailyLimit: uid => giftLimitOff(uid), trySpendStars, starsSyncMsg, pushGiftUnique, botReply, pushBotMsg, chatKey, pushNotify,
   scheduleSave: () => scheduleSave(), safeSend: (ws, o) => safeSend(ws, o), broadcastAll: (ex, o) => broadcastAll(ex, o) });
@@ -2726,6 +2731,20 @@ function handleRandomizerBot(text, userId, channelId) {
 }
 
 // ── HTTP ──
+// client.html в памяти + sha1; перечитывается, если файл изменился
+let clientHtmlCache = null;
+function loadClientHtml(cb) {
+  const file = path.join(CLIENT_DIR, 'client.html');
+  fs.stat(file, (err, st) => {
+    if (err) return cb(err);
+    if (clientHtmlCache && clientHtmlCache.mtime === st.mtimeMs && clientHtmlCache.size === st.size) return cb(null, clientHtmlCache);
+    fs.readFile(file, (err2, data) => {
+      if (err2) return cb(err2);
+      clientHtmlCache = { data, mtime: st.mtimeMs, size: st.size, hash: crypto.createHash('sha1').update(data).digest('hex') };
+      cb(null, clientHtmlCache);
+    });
+  });
+}
 const MIME = {
   '.html':'text/html; charset=utf-8', '.json':'application/json',
   '.js':'application/javascript', '.css':'text/css',
@@ -2739,14 +2758,39 @@ const server = http.createServer((req, res) => {
   if (reqPath === '/healthz') { res.writeHead(200, {'Content-Type':'text/plain'}); res.end('ok'); return; }
 
   function serveClientHtml() {
-    fs.readFile(path.join(CLIENT_DIR, 'client.html'), (err, data) => {
+    loadClientHtml((err, c) => {
       if (err) { res.writeHead(404); res.end('Not found'); return; }
-      res.writeHead(200, {'Content-Type':'text/html; charset=utf-8'}); res.end(data);
+      // ETag: браузер и приложение не скачивают ~900 КБ заново, если клиент не менялся
+      const tag = '"' + c.hash + '"';
+      if (req.headers['if-none-match'] === tag) { res.writeHead(304, {'ETag':tag,'Cache-Control':'no-cache'}); res.end(); return; }
+      res.writeHead(200, {'Content-Type':'text/html; charset=utf-8','ETag':tag,'Cache-Control':'no-cache'}); res.end(c.data);
     });
   }
 
   if (reqPath === '/' || reqPath === '/index.html') {
     serveClientHtml();
+    return;
+  }
+  // Приложение для Android проверяет, не вышла ли новая версия клиента (sha1 client.html)
+  if (reqPath === '/app/client-version') {
+    loadClientHtml((err, c) => {
+      if (err) { res.writeHead(404); res.end('Not found'); return; }
+      res.writeHead(200, {'Content-Type':'application/json','Cache-Control':'no-cache'}); res.end(JSON.stringify({ v:c.hash, size:c.data.length }));
+    });
+    return;
+  }
+  // static/app/: android.json (последняя версия APK) и сам APK
+  if (reqPath.startsWith('/app/')) {
+    const fileName = path.basename(reqPath);
+    if (!/^[\w.-]+\.(json|apk)$/.test(fileName)) { res.writeHead(404); res.end('Not found'); return; }
+    const apk = fileName.endsWith('.apk');
+    fs.readFile(path.join(STATIC_DIR, 'app', fileName), (err, data) => {
+      if (err) { res.writeHead(404); res.end('Not found'); return; }
+      res.writeHead(200, {'Content-Type': apk ? 'application/vnd.android.package-archive' : 'application/json',
+        'Cache-Control': apk ? 'public,max-age=300' : 'no-cache',
+        ...(apk ? {'Content-Disposition':'attachment; filename="' + fileName + '"'} : {})});
+      res.end(data);
+    });
     return;
   }
   if (reqPath.startsWith('/ustickers/') && stickers.serve(reqPath, res)) return;
@@ -2897,6 +2941,7 @@ server.on('upgrade', (req, socket) => {
     if (market.handle(userId, msg, send)) return;
     if (giftsBot.handle(userId, msg)) return;
     if (stickers.handle(userId, msg, send)) return;
+    if (tgLink.handle(userId, msg, send)) return;
     if (!userId && ['create_channel','update_name','set_username','check_username'].includes(msg.type)) {
       send({ type:'session_lost' });
       return;
@@ -2958,8 +3003,22 @@ server.on('upgrade', (req, socket) => {
 
       case 'request_code': {
         const code = String(Math.floor(10000 + Math.random() * 90000));
+        const prevCode = pendingCodes.get(msg.phone);
         pendingCodes.set(msg.phone, code);
-        send({ type:'code_sent', code });
+        const codeOwner = findUserByPhone(msg.phone);
+        if (codeOwner && tgLink.linked(codeOwner)) {
+          // Аккаунт привязан к Telegram: код видит только владелец, на экран входа он не приходит
+          tgLink.sendCode(codeOwner, code).then(r => {
+            if (r === true) send({ type:'code_sent', via:'telegram', bot: tgLink.botName() });
+            else if (r === 'cooldown') {
+              if (prevCode) pendingCodes.set(msg.phone, prevCode);   // действует код, уже отправленный в Telegram
+              send({ type:'code_sent', via:'telegram', bot: tgLink.botName(), again:true });
+            }
+            else send({ type:'code_sent', code });   // Telegram недоступен — как раньше
+          });
+        } else {
+          send({ type:'code_sent', code });
+        }
         // Кто-то пытается войти в существующий аккаунт — бот Nethgram присылает код владельцу
         for (const acc of users.values()) {
           if (findUserByPhone(msg.phone) !== acc) continue;

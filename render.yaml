@@ -18,3 +18,6 @@ services:
         sync: false
       - key: ADMIN_PASSWORD
         sync: false
+      # токен бота от @BotFather: коды входа приходят в Telegram (необязательно)
+      - key: TELEGRAM_BOT_TOKEN
+        sync: false
