@@ -4776,7 +4776,7 @@ function showScreen(id) {
 const XSS_MAP = { '&':'＆', '<':'‹', '>':'›', '"':'”', "'":'’', '`':'’', '\\':'／' };
 function safeText(v) { return String(v).replace(/[&<>"'`\\]/g, ch => XSS_MAP[ch]); }
 function safeCss(v) { return /^[#\w\s(),.%-]+$/.test(v) && !/url|expression|import/i.test(v) ? v : ''; }
-function safeImageData(v) { return /^data:image\/[a-z0-9.+-]+;base64,[A-Za-z0-9+/=]+$/i.test(v) ? v : ''; }
+function safeImageData(v) { return /^data:image\/[a-z0-9.+-]+;base64,[A-Za-z0-9+/=]+$/i.test(v) || /^\/media\/[a-f0-9]{32}$/.test(v) ? v : ''; }
 function sanitizeIncoming(v, key, parent) {
   if (Array.isArray(v)) { for (let i = 0; i < v.length; i++) v[i] = sanitizeIncoming(v[i], key, parent); return v; }
   if (v && typeof v === 'object') { for (const k of Object.keys(v)) v[k] = sanitizeIncoming(v[k], k, v); return v; }
@@ -4802,6 +4802,7 @@ function normalizeAvatarUrl(url) {
   if (!v) return null;
   if (/^https?:\/\/[^\s"'<>`\\]+$/i.test(v)) return v;
   if (/^\/assets\/[\w.-]+$/.test(v)) return v;   // картинки с нашего сервера (аватар канала новостей)
+  if (/^\/media\/[a-f0-9]{32}$/.test(v)) return v;  // аватарки, вынесенные из базы в /media
   if (/^data:image\/[a-zA-Z0-9.+-]+;base64,[A-Za-z0-9+/=]+$/i.test(v)) return v;
   return null;
 }

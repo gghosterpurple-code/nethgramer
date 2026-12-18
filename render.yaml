@@ -8,7 +8,8 @@ services:
     plan: free
     region: frankfurt
     buildCommand: npm install --omit=dev
-    startCommand: node server/server.js
+    # 400 МБ под данные JS: сборщик мусора чистит память раньше, чем Render упрётся в лимит 512 МБ
+    startCommand: node --max-old-space-size=400 server/server.js
     healthCheckPath: /healthz
     autoDeploy: true
     envVars:

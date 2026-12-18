@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "main": "server/server.js",
   "scripts": {
-    "start": "node server/server.js"
+    "start": "node --max-old-space-size=400 server/server.js"
   },
   "engines": {
     "node": ">=18"

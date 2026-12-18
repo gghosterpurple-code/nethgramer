@@ -405,6 +405,8 @@ const LIQ_LEVEL = 0.1;             // ликвидация, когда от вл
 const giftMarket  = new Map();     // giftId -> {rate, prevRate, series, stock, ev, trend}
 const stickerStore = new Map();   // пользовательские стикеры: id -> {id, owner, mime, data, emoji, ts} (server/stickers.js)
 const stickerPacks = new Map();   // uid -> [id] — «Мои стикеры»
+// Фото из переписки хранятся отдельно (server/media.js), в сообщении — ссылка /media/<id>
+const media = require('./media')({ storage, dataDir: path.dirname(storage.DATA_FILE) });
 const wordStore = {}; // бот «Угадай слово» (@word): игры, статистика (server/wordbot.js)
 const gbStore = {};   // бот Gifts: known — известные подарки, muted, daily (server/giftsbot.js)
 const marketStore = { listings:[], sold:[] }; // маркетплейс номеров и юзернеймов (server/market.js)
@@ -1650,7 +1652,9 @@ function cleanText(v, max) {
 function cleanAvatarUrl(v) {
   if (typeof v !== 'string') return null;
   const t = v.trim();
-  if (/^data:image\/[a-z0-9.+-]+;base64,[A-Za-z0-9+/=]+$/i.test(t)) return t;
+  // картинку не держим в памяти и не рассылаем всем при каждом подключении — уходит в /media
+  if (/^data:image\/[a-z0-9.+-]+;base64,[A-Za-z0-9+/=]+$/i.test(t)) return media.storeDataUrl(t) || t;
+  if (media.isUrl(t)) return t;
   if (/^\/assets\/[\w.-]+$/.test(t)) return t;
   if (/^https?:\/\/[^\s"'<>`\\]+$/i.test(t)) return t;
   return null;
@@ -1885,6 +1889,13 @@ setInterval(checkDeposits, 60e3);
 setInterval(checkLoans, 60e3);
 setTimeout(checkLoans, 10e3);
 setTimeout(checkGiftRestock, 5e3);
+// разовый перенос старых фото из переписки в отдельное хранилище (освобождает память)
+setTimeout(() => {
+  // значки у имени (картинки) — тоже в /media; аватарки переносятся при загрузке (cleanAvatarUrl)
+  for (const u of users.values()) if (u.nameBadge && u.nameBadge.type !== 'lottie') { const nu = media.storeDataUrl(u.nameBadge.dataUrl); if (nu) u.nameBadge = { ...u.nameBadge, dataUrl: nu }; }
+  media.migrate(messages, () => {}).then(() => media.flush()).then(() => { saveForce = true; scheduleSave(); })
+    .catch(e => console.error('[media] перенос:', e.message));
+}, 4000);
 setInterval(checkGmDrop, 60e3);
 setTimeout(checkGmDrop, 8e3);
 setInterval(randomNewsEvent, VLP_NEWS_MS);
@@ -1893,7 +1904,7 @@ async function shutdown() {
   if (shuttingDown) return; shuttingDown = true;
   setTimeout(() => process.exit(0), 10000).unref();   // Render даёт ~30 с на остановку
   try { casino.refundAll(); } catch (e) {}
-  try { await saveNow(); await storage.flush(); } catch (e) {}
+  try { await media.flush(); await saveNow(); await storage.flush(); } catch (e) {}
   process.exit(0);
 }
 process.on('SIGINT', shutdown);
@@ -2513,6 +2524,35 @@ function handleNethgramBot(text, userId, userAdminAuthorized) {
     };
   }
 
+  // /mem — сколько памяти занимает сервер и что в ней самое тяжёлое
+  if (t === '/mem') {
+    if (!isAdmin) return { text: '🔒 Нет доступа.' };
+    const mu = process.memoryUsage(), MB = n => (n / 1048576).toFixed(1) + ' МБ';
+    let msgCount = 0, msgBytes = 0, b64Photos = 0;
+    const chats = [];
+    for (const [k, list] of messages) {
+      let sz = 0;
+      for (const m of list || []) { const l = (m && typeof m.text === 'string') ? m.text.length : 0; sz += l; msgCount++; if (l > 4000 && m.text.indexOf('data:image') !== -1) b64Photos++; }
+      msgBytes += sz; chats.push([k, sz, (list || []).length]);
+    }
+    chats.sort((x, y) => y[1] - x[1]);
+    let avaBytes = 0, badgeBytes = 0;
+    for (const u of users.values()) {
+      if (typeof u.avatarUrl === 'string') avaBytes += u.avatarUrl.length;
+      if (u.nameBadge && typeof u.nameBadge.dataUrl === 'string') badgeBytes += u.nameBadge.dataUrl.length;
+      if (typeof u.profileBg === 'string') avaBytes += u.profileBg.length;
+    }
+    for (const c of channels.values()) if (typeof c.avatarUrl === 'string') avaBytes += c.avatarUrl.length;
+    const stk = JSON.stringify(Object.fromEntries(stickerStore)).length;
+    const ms = media.stats();
+    return { text: '🧠 Память сервера\n\n' +
+      'Всего (RSS): ' + MB(mu.rss) + ' из 512 МБ\nКуча JS: ' + MB(mu.heapUsed) + ' / ' + MB(mu.heapTotal) + '\nБуферы: ' + MB(mu.external + (mu.arrayBuffers || 0)) + '\n\n' +
+      'Сообщений: ' + msgCount.toLocaleString('ru-RU') + ' (' + MB(msgBytes) + ')\nФото ещё внутри сообщений: ' + b64Photos + '\n' +
+      'Аватарки и фоны: ' + MB(avaBytes) + '\nЗначки у имени: ' + MB(badgeBytes) + '\nСтикеры: ' + MB(stk) + '\n' +
+      'Фото: ждут записи ' + ms.pending + ', в кэше ' + ms.cached + ' (' + ms.cacheMB + ' МБ)\n\n' +
+      'Самые тяжёлые чаты:\n' + chats.slice(0, 5).map(c => '• ' + c[0].slice(0, 40) + ' — ' + MB(c[1]) + ', ' + c[2] + ' сообщ.').join('\n') };
+  }
+
   // /steel <ссылка на NFT> — админ забирает NFT у владельца (пользователь, канал или лот на маркете) себе
   if (t === '/steel' || t.startsWith('/steel ')) {
     if (!isAdmin) return { text: '🔒 Нет доступа.' };
@@ -2843,6 +2883,50 @@ function loadClientHtml(cb) {
     });
   });
 }
+// Статика со сжатием (gzip) и ETag: на бесплатном Render всего 5 ГБ исходящего трафика в месяц
+const zlib = require('zlib');
+const COMPRESSIBLE = /^(text\/|application\/(json|javascript)|image\/svg)/;
+const gzCache = new Map(); let gzCacheBytes = 0; const GZ_CACHE_MAX = 16 * 1024 * 1024;
+function gzipCached(key, data) {
+  const hit = gzCache.get(key);
+  if (hit) { gzCache.delete(key); gzCache.set(key, hit); return hit; }
+  const gz = zlib.gzipSync(data, { level: 6 });
+  if (gz.length < GZ_CACHE_MAX / 8) {
+    gzCache.set(key, gz); gzCacheBytes += gz.length;
+    for (const [k, v] of gzCache) { if (gzCacheBytes <= GZ_CACHE_MAX) break; gzCache.delete(k); gzCacheBytes -= v.length; }
+  }
+  return gz;
+}
+/** Отдать содержимое: 304 по ETag, иначе gzip (если клиент умеет и тип сжимается) */
+function sendBody(req, res, data, type, tag, cacheCtl, extra) {
+  const head = { 'Content-Type': type, 'ETag': tag, 'Cache-Control': cacheCtl, 'Vary': 'Accept-Encoding', ...(extra || {}) };
+  if (req.headers['if-none-match'] === tag) { res.writeHead(304, head); res.end(); return; }
+  if (COMPRESSIBLE.test(type) && data.length > 1024 && /\bgzip\b/.test(req.headers['accept-encoding'] || '')) {
+    const gz = gzipCached(tag, data);
+    res.writeHead(200, { ...head, 'Content-Encoding': 'gzip', 'Content-Length': gz.length }); res.end(req.method === 'HEAD' ? undefined : gz); return;
+  }
+  res.writeHead(200, { ...head, 'Content-Length': data.length }); res.end(req.method === 'HEAD' ? undefined : data);
+}
+/** Файл из папки (без учёта регистра имени) с ETag по размеру и времени изменения */
+function sendStaticFile(req, res, dir, name, type, cacheCtl) {
+  const safe = path.basename(name || '');
+  const go = file => fs.stat(file, (e, st) => {
+    if (e || !st.isFile()) { res.writeHead(404); res.end('Not found'); return; }
+    const tag = '"' + st.size.toString(36) + '-' + Math.floor(st.mtimeMs).toString(36) + '"';
+    if (req.headers['if-none-match'] === tag) { res.writeHead(304, { 'ETag': tag, 'Cache-Control': cacheCtl }); res.end(); return; }
+    fs.readFile(file, (e2, data) => { if (e2) { res.writeHead(404); res.end('Not found'); return; } sendBody(req, res, data, type, tag, cacheCtl); });
+  });
+  const exact = path.join(dir, safe);
+  fs.access(exact, e => {
+    if (!e) return go(exact);
+    fs.readdir(dir, (le, files) => {
+      const hit = !le && files.find(f => String(f).toLowerCase() === safe.toLowerCase());
+      if (!hit) { res.writeHead(404); res.end('Not found'); return; }
+      go(path.join(dir, hit));
+    });
+  });
+}
+const STATIC_CC = 'public,max-age=604800';   // неделя, потом проверка по ETag (304 без тела)
 const MIME = {
   '.html':'text/html; charset=utf-8', '.json':'application/json',
   '.js':'application/javascript', '.css':'text/css',
@@ -2853,15 +2937,15 @@ const server = http.createServer((req, res) => {
   res.setHeader('Access-Control-Allow-Origin', '*');
   const reqPath = (req.url || '/').split('?')[0];
   // Лёгкий адрес для проверки работоспособности (health check хостинга и пинг-сервисов)
+  const mediaM = /^\/media\/([a-f0-9]{32})$/.exec(reqPath);
+  if (mediaM && (req.method === 'GET' || req.method === 'HEAD')) { media.serve(req, res, mediaM[1]); return; }
   if (reqPath === '/healthz') { res.writeHead(200, {'Content-Type':'text/plain'}); res.end('ok'); return; }
 
   function serveClientHtml() {
     loadClientHtml((err, c) => {
       if (err) { res.writeHead(404); res.end('Not found'); return; }
       // ETag: браузер и приложение не скачивают ~900 КБ заново, если клиент не менялся
-      const tag = '"' + c.hash + '"';
-      if (req.headers['if-none-match'] === tag) { res.writeHead(304, {'ETag':tag,'Cache-Control':'no-cache'}); res.end(); return; }
-      res.writeHead(200, {'Content-Type':'text/html; charset=utf-8','ETag':tag,'Cache-Control':'no-cache'}); res.end(c.data);
+      sendBody(req, res, c.data, 'text/html; charset=utf-8', '"' + c.hash + '"', 'no-cache');
     });
   }
 
@@ -2893,25 +2977,15 @@ const server = http.createServer((req, res) => {
   }
   if (reqPath.startsWith('/ustickers/') && stickers.serve(reqPath, res)) return;
   if (reqPath.startsWith('/gifts/')) {
-    rQJkdWSseE2mBwikUnnQ1gw5QpfGY2pyBh(path.join(STATIC_DIR, 'gifts'), path.basename(reqPath), (err, data) => {
-      if (err) { res.writeHead(404); res.end('Not found'); return; }
-      res.writeHead(200, {'Content-Type':'application/json','Cache-Control':'public,max-age=86400'}); res.end(data);
-    }); return;
+    sendStaticFile(req, res, path.join(STATIC_DIR, 'gifts'), reqPath, 'application/json', STATIC_CC); return;
   }
   if (reqPath.startsWith('/stickers/')) {
-    fs.readFile(path.join(STATIC_DIR, 'stickers', path.basename(reqPath)), (err, data) => {
-      if (err) { res.writeHead(404); res.end('Not found'); return; }
-      res.writeHead(200, {'Content-Type':'application/json','Cache-Control':'public,max-age=86400'}); res.end(data);
-    }); return;
+    sendStaticFile(req, res, path.join(STATIC_DIR, 'stickers'), reqPath, 'application/json', STATIC_CC); return;
   }
   if (reqPath.startsWith('/assets/')) {
     const fileName = path.basename(reqPath);
     const ext = path.extname(fileName).toLowerCase();
-    fs.readFile(path.join(STATIC_DIR, 'assets', fileName), (err, data) => {
-      if (err) { res.writeHead(404); res.end('Not found'); return; }
-      res.writeHead(200, {'Content-Type': MIME[ext] || 'application/octet-stream','Cache-Control':'public,max-age=86400'});
-      res.end(data);
-    });
+    sendStaticFile(req, res, path.join(STATIC_DIR, 'assets'), fileName, MIME[ext] || 'application/octet-stream', STATIC_CC);
     return;
   }
 
@@ -3033,6 +3107,8 @@ server.on('upgrade', (req, socket) => {
   socket.on('error', () => {});
 
   function handleMessage(msg) {
+    // фото не держим в памяти: картинка уходит в отдельное хранилище, в тексте остаётся ссылка
+    if (msg && typeof msg.text === 'string' && msg.text.length >= 4000) msg.text = media.extractText(msg.text);
     cleanClientFields(msg);
     if (pushOwner) return;
     if (casino.handle(userId, msg, send)) return;
@@ -4619,6 +4695,7 @@ server.on('upgrade', (req, socket) => {
         }
         if (u) {
           u.nameBadge = msg.nameBadge || null;
+          if (u.nameBadge && u.nameBadge.type !== 'lottie') { const nu = media.storeDataUrl(u.nameBadge.dataUrl); if (nu) u.nameBadge = { ...u.nameBadge, dataUrl: nu }; }
           scheduleSave();
           broadcastAll(userId, {
             type: 'user_profile_updated',

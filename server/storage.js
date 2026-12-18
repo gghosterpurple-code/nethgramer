@@ -177,4 +177,4 @@ async function writeRows(rows, force) {
   for (const key of del) digests.delete(key);
 }
 
-module.exports = { usesDb, loadAll, save, flush, DATA_FILE, localDataPath, ROOT_DIR };
+module.exports = { usesDb, loadAll, save, flush, getPool, DATA_FILE, localDataPath, ROOT_DIR };
