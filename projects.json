@@ -1,0 +1,12 @@
+{
+  "projects": [
+    {
+      "name": "nethgram",
+      "dir": ".",
+      "cmd": "node --max-old-space-size=400 server/server.js",
+      "port": 3000,
+      "env": {},
+      "enabled": true
+    }
+  ]
+}

@@ -2886,32 +2886,79 @@ function loadClientHtml(cb) {
 // Статика со сжатием (gzip) и ETag: на бесплатном Render всего 5 ГБ исходящего трафика в месяц
 const zlib = require('zlib');
 const COMPRESSIBLE = /^(text\/|application\/(json|javascript)|image\/svg)/;
-const gzCache = new Map(); let gzCacheBytes = 0; const GZ_CACHE_MAX = 16 * 1024 * 1024;
-function gzipCached(key, data) {
-  const hit = gzCache.get(key);
-  if (hit) { gzCache.delete(key); gzCache.set(key, hit); return hit; }
-  const gz = zlib.gzipSync(data, { level: 6 });
-  if (gz.length < GZ_CACHE_MAX / 8) {
-    gzCache.set(key, gz); gzCacheBytes += gz.length;
-    for (const [k, v] of gzCache) { if (gzCacheBytes <= GZ_CACHE_MAX) break; gzCache.delete(k); gzCacheBytes -= v.length; }
-  }
-  return gz;
+// сжатые версии в памяти: ключ — ETag + способ сжатия
+const zCache = new Map(); let zCacheBytes = 0; const Z_CACHE_MAX = 16 * 1024 * 1024; const zPending = new Map();
+function compressCached(key, data, enc, cb) {
+  const k = enc + key;
+  const hit = zCache.get(k);
+  if (hit) { zCache.delete(k); zCache.set(k, hit); return cb(null, hit); }
+  if (zPending.has(k)) return zPending.get(k).push(cb);
+  zPending.set(k, [cb]);
+  const done = (err, out) => {
+    const cbs = zPending.get(k) || []; zPending.delete(k);
+    if (!err && out.length < Z_CACHE_MAX / 8) {
+      zCache.set(k, out); zCacheBytes += out.length;
+      for (const [kk, v] of zCache) { if (zCacheBytes <= Z_CACHE_MAX) break; zCache.delete(kk); zCacheBytes -= v.length; }
+    }
+    for (const f of cbs) f(err, out);
+  };
+  // brotli на максимуме: считается один раз на файл, дальше берётся из памяти
+  if (enc === 'br') zlib.brotliCompress(data, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 11, [zlib.constants.BROTLI_PARAM_SIZE_HINT]: data.length } }, done);
+  else zlib.gzip(data, { level: 9 }, done);
 }
-/** Отдать содержимое: 304 по ETag, иначе gzip (если клиент умеет и тип сжимается) */
+/** Отдать содержимое: 304 по ETag, иначе brotli/gzip (если клиент умеет и тип сжимается) */
 function sendBody(req, res, data, type, tag, cacheCtl, extra) {
   const head = { 'Content-Type': type, 'ETag': tag, 'Cache-Control': cacheCtl, 'Vary': 'Accept-Encoding', ...(extra || {}) };
   if (req.headers['if-none-match'] === tag) { res.writeHead(304, head); res.end(); return; }
-  if (COMPRESSIBLE.test(type) && data.length > 1024 && /\bgzip\b/.test(req.headers['accept-encoding'] || '')) {
-    const gz = gzipCached(tag, data);
-    res.writeHead(200, { ...head, 'Content-Encoding': 'gzip', 'Content-Length': gz.length }); res.end(req.method === 'HEAD' ? undefined : gz); return;
+  const ae = req.headers['accept-encoding'] || '';
+  const enc = !COMPRESSIBLE.test(type) || data.length <= 1024 ? null : /\bbr\b/.test(ae) ? 'br' : /\bgzip\b/.test(ae) ? 'gzip' : null;
+  if (enc) {
+    compressCached(tag, data, enc, (err, z) => {
+      if (err) { res.writeHead(200, { ...head, 'Content-Length': data.length }); res.end(req.method === 'HEAD' ? undefined : data); return; }
+      res.writeHead(200, { ...head, 'Content-Encoding': enc, 'Content-Length': z.length }); res.end(req.method === 'HEAD' ? undefined : z);
+    });
+    return;
   }
   res.writeHead(200, { ...head, 'Content-Length': data.length }); res.end(req.method === 'HEAD' ? undefined : data);
 }
-/** Файл из папки (без учёта регистра имени) с ETag по размеру и времени изменения */
-function sendStaticFile(req, res, dir, name, type, cacheCtl) {
+
+// ── Раздача статики через jsDelivr ──
+// Подарки, стикеры и картинки лежат в публичном GitHub-репозитории. jsDelivr бесплатно и без регистрации
+// раздаёт файлы оттуда, поэтому на них сервер отвечает коротким редиректом, а сам трафик идёт не через Render.
+// Ссылка привязана к коммиту, с которого запущен сервер (Render задаёт RENDER_GIT_COMMIT), — файлы совпадают точь-в-точь.
+// Если jsDelivr недоступен или репозиторий закрыт — всё отдаётся с сервера, как раньше. Выключить: CDN_OFF=1.
+let cdnBase = null;
+(function setupCdn() {
+  const commit = (process.env.RENDER_GIT_COMMIT || process.env.CDN_COMMIT || '').trim();
+  const repo = (process.env.RENDER_GIT_REPO_SLUG || process.env.CDN_REPO || 'gghosterpurple-code/nethgramer').trim();
+  if (process.env.CDN_OFF === '1' || !/^[0-9a-f]{7,40}$/.test(commit) || !/^[\w.-]+\/[\w.-]+$/.test(repo) || typeof fetch !== 'function') return;
+  const base = 'https://cdn.jsdelivr.net/gh/' + repo + '@' + commit + '/static';
+  let tries = 0;
+  const check = () => {
+    tries++;
+    fetch(base + '/gifts/wine.json', { method: 'HEAD', signal: AbortSignal.timeout(20000) })
+      .then(r => {
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        cdnBase = base; console.log('[cdn] подарки, стикеры и картинки раздаются через jsDelivr: ' + base);
+      })
+      .catch(e => {
+        console.log('[cdn] jsDelivr пока недоступен (' + e.message + '), статика идёт с сервера');
+        if (tries < 10) setTimeout(check, 60000 * tries).unref();
+      });
+  };
+  setTimeout(check, 3000).unref();
+})();
+
+/** Файл из папки (без учёта регистра имени) с ETag по размеру и времени изменения; cdnDir — путь в репозитории для jsDelivr */
+function sendStaticFile(req, res, dir, name, type, cacheCtl, cdnDir) {
   const safe = path.basename(name || '');
   const go = file => fs.stat(file, (e, st) => {
     if (e || !st.isFile()) { res.writeHead(404); res.end('Not found'); return; }
+    if (cdnBase && cdnDir) {
+      // точное имя файла (с учётом регистра), иначе на jsDelivr будет 404
+      res.writeHead(302, { 'Location': cdnBase + '/' + cdnDir + '/' + encodeURIComponent(path.basename(file)), 'Cache-Control': 'public,max-age=86400' });
+      res.end(); return;
+    }
     const tag = '"' + st.size.toString(36) + '-' + Math.floor(st.mtimeMs).toString(36) + '"';
     if (req.headers['if-none-match'] === tag) { res.writeHead(304, { 'ETag': tag, 'Cache-Control': cacheCtl }); res.end(); return; }
     fs.readFile(file, (e2, data) => { if (e2) { res.writeHead(404); res.end('Not found'); return; } sendBody(req, res, data, type, tag, cacheCtl); });
@@ -2930,7 +2977,7 @@ const STATIC_CC = 'public,max-age=604800';   // неделя, потом про�
 const MIME = {
   '.html':'text/html; charset=utf-8', '.json':'application/json',
   '.js':'application/javascript', '.css':'text/css',
-  '.png':'image/png', '.jpg':'image/jpeg', '.svg':'image/svg+xml', '.webp':'image/webp',
+  '.png':'image/png', '.jpg':'image/jpeg', '.jpeg':'image/jpeg', '.gif':'image/gif', '.svg':'image/svg+xml', '.webp':'image/webp',
 };
 
 const server = http.createServer((req, res) => {
@@ -2977,15 +3024,15 @@ const server = http.createServer((req, res) => {
   }
   if (reqPath.startsWith('/ustickers/') && stickers.serve(reqPath, res)) return;
   if (reqPath.startsWith('/gifts/')) {
-    sendStaticFile(req, res, path.join(STATIC_DIR, 'gifts'), reqPath, 'application/json', STATIC_CC); return;
+    sendStaticFile(req, res, path.join(STATIC_DIR, 'gifts'), reqPath, 'application/json', STATIC_CC, 'gifts'); return;
   }
   if (reqPath.startsWith('/stickers/')) {
-    sendStaticFile(req, res, path.join(STATIC_DIR, 'stickers'), reqPath, 'application/json', STATIC_CC); return;
+    sendStaticFile(req, res, path.join(STATIC_DIR, 'stickers'), reqPath, 'application/json', STATIC_CC, 'stickers'); return;
   }
   if (reqPath.startsWith('/assets/')) {
     const fileName = path.basename(reqPath);
     const ext = path.extname(fileName).toLowerCase();
-    sendStaticFile(req, res, path.join(STATIC_DIR, 'assets'), fileName, MIME[ext] || 'application/octet-stream', STATIC_CC);
+    sendStaticFile(req, res, path.join(STATIC_DIR, 'assets'), fileName, MIME[ext] || 'application/octet-stream', STATIC_CC, 'assets');
     return;
   }
 

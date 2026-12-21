@@ -19,3 +19,6 @@ yarn-error.log*
 # десктоп-версия
 desktop/node_modules/
 desktop/dist/
+
+# мини-хостинг (host.js)
+logs/

@@ -351,7 +351,7 @@ body{font-family:"Roboto",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif
 .chat-item.active .ava{color:#fff}
 
 /* CHAT MAIN */
-.chat-main{flex:1;display:flex;flex-direction:column;min-width:0;overflow:hidden;background:#edf6dc url("/assets/doodles-mint.png") center/cover no-repeat}
+.chat-main{flex:1;display:flex;flex-direction:column;min-width:0;overflow:hidden;background:#edf6dc url("/assets/doodles-mint.webp") center/cover no-repeat}
 .hdr-call-btn{display:none}
 .chat-hdr{height:56px;box-sizing:border-box;background:var(--surface);padding:0 12px;display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--border);box-shadow:0 1px 2px rgba(0,0,0,.08)}
 .chat-hdr .ava{width:40px;height:40px;font-size:16px}
@@ -2963,14 +2963,14 @@ html.dark .out .bubble{color:#fff}
   --list-bg:#ffffff; --list-name:#000000; --list-prev:#707579; --list-time:#707579;
   --col-line:#e7e7e7; --icon:#707579; --ph:#707579;
   --wp-grad:linear-gradient(160deg,#dfe6c6 0%,#bcd5ad 45%,#cfdcb4 100%);
-  --wp-pattern:url('/assets/doodles-mint.png'); --wp-opacity:.28; --wp-filter:none;
+  --wp-pattern:url('/assets/doodles-mint.webp'); --wp-opacity:.28; --wp-filter:none;
 }
 html.dark{
   --surface:#212d3b; --list-bg:#212d3b; --list-name:#ffffff; --list-prev:#aaaaaa; --list-time:#aaaaaa;
   --text2:#aaaaaa; --col-line:rgba(0,0,0,.2); --icon:#aaaaaa; --ph:#aaaaaa;
   --msg-in:#212d3b; --menu-bg:rgba(33,45,59,.92);
   --wp-grad:linear-gradient(160deg,#121c27 0%,#17222e 55%,#0f1822 100%);
-  --wp-pattern:url('/assets/doodles-neon.png'); --wp-opacity:.25; --wp-filter:grayscale(1) brightness(1.3);
+  --wp-pattern:url('/assets/doodles-neon.webp'); --wp-opacity:.25; --wp-filter:grayscale(1) brightness(1.3);
 }
 
 /* 3. Колонки на всю высоту, без зазоров и теней, линия 1px */
@@ -11537,8 +11537,8 @@ function applyWallpaper(wp) {
   // в тёмной теме стандартные обои перекрашиваются в синий (как ночная тема Telegram)
   const bg = wp.id === 'doodles_auto'
     ? (isDarkTheme
-        ? `linear-gradient(#2a6fd6,#2a6fd6) center / cover no-repeat fixed, url('/assets/doodles-neon.png') center / cover no-repeat fixed`
-        : `url('/assets/doodles-mint.png') center / cover no-repeat fixed`)
+        ? `linear-gradient(#2a6fd6,#2a6fd6) center / cover no-repeat fixed, url('/assets/doodles-neon.webp') center / cover no-repeat fixed`
+        : `url('/assets/doodles-mint.webp') center / cover no-repeat fixed`)
     : wp.style.replace('background:', '').replace(';', '').trim();
   // Apply to the whole chat column so the (transparent) input bar shows the same wallpaper
   chatMain.style.background = bg;
