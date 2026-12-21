@@ -104,6 +104,9 @@ const superUsers       = new Set(); // set by /setDev console command
 const adminAuthLogs    = [];        // log of all /l auth events
 let   aLogsActive      = false;     // /alogs real-time mode
 const channelGifts   = new Map(); // channelId -> [{giftId, giftName, giftPrice, fromId, fromName, ts}]
+const storyStore     = new Map(); // storyId -> история (server/stories.js)
+const boostStore     = { list:[] }; // бусты каналов (server/boosts.js)
+const uploadTickets  = new Map(); // одноразовый пропуск на загрузку фото/видео истории -> { uid, exp }
 let   globalSoldOut  = false;
 
 // ── GIFT DEFINITIONS ──
@@ -1458,6 +1461,7 @@ function saveNow() {
       admins:[...(ch.admins||[])],
       extraSubscribers:ch.extraSubscribers||0, extraMembers:ch.extraMembers||0, createdAt:ch.createdAt,
       verifiedOrg:ch.verifiedOrg||null, autoSubscribedAll:!!ch.autoSubscribedAll, isPrivate:!!ch.isPrivate,
+      custom:ch.custom||null,
     }));
     const giftStockObj = {};
     for (const [id, stock] of giftStock) giftStockObj[id] = stock;
@@ -1490,6 +1494,8 @@ function saveNow() {
       globalSoldOut,
       velosipe: serializeVelosipe(),
       premiumUsers: [...premiumUsers],
+      stories: Object.fromEntries(storyStore),
+      boosts: boostStore,
     };
     if (storage.usesDb) {
       const force = saveForce || shuttingDown;
@@ -1646,6 +1652,8 @@ function loadState() {
     loadVelosipe(data.velosipe);
     for (const id of (data.premiumUsers||[])) premiumUsers.add(id);
     if (data.giftRestock) Object.assign(giftRestock, { extra:{}, ...data.giftRestock });
+    for (const [id, st] of Object.entries(data.stories||{})) if (st && st.uid && st.media) storyStore.set(id, st);
+    if (data.boosts && Array.isArray(data.boosts.list)) boostStore.list = data.boosts.list;
     restoreGiftStock();
     console.log('State loaded:', users.size, 'users,', channels.size, 'channels');
   } catch(e) { console.error('Load error:', e.message); }
@@ -1896,6 +1904,8 @@ function syncChannelGifts(ch) {
     const u = users.get(mid);
     if (u && isSocketOpen(u.ws)) safeSend(u.ws, { type:'channel_gifts', channelId: ch.id, gifts: visibleChannelGifts(ch, mid) });
   }
+  // NFT, который носил канал, мог уйти (передан, продан) — шапка канала обновится у всех
+  if (ch.custom && ch.custom.nft && typeof channelBoosts !== 'undefined') channelBoosts.notify(ch);
 }
 /** Поставить подарок в список так, чтобы его ts (идентификатор) был уникальным */
 function pushGiftUnique(list, gift) {
@@ -2003,11 +2013,20 @@ const tgLink = require('./tglink')({ users, scheduleSave: () => scheduleSave(),
   sendToUser: (uid, m) => { const u = users.get(uid); if (u && isSocketOpen(u.ws)) safeSend(u.ws, m); } });
 tgLink.start();
 const giftsBot = require('./giftsbot')({ users, GIFT_DEFS, giftStock, userGifts, store:gbStore,
+  channelGifts, channels, nftListings, giftMarket, tgCatalog:TG_NFT, noUpgrade: id => NO_UPGRADE.has(id), restockExtra: id => giftRestock.extra[id] || 0,
   globalSoldOut: () => globalSoldOut, noDailyLimit: uid => giftLimitOff(uid), trySpendStars, starsSyncMsg, pushGiftUnique, botReply, pushBotMsg, chatKey, pushNotify,
   scheduleSave: () => scheduleSave(), safeSend: (ws, o) => safeSend(ws, o), broadcastAll: (ex, o) => broadcastAll(ex, o) });
 // Скрытый бот «Угадай слово»: +1111 / @word — только через поиск
 const wordBot = require('./wordbot')({ users, store:wordStore, botReply, pushBotMsg, chatKey, addStarsTo, econFor, starsSyncMsg,
   scheduleSave: () => scheduleSave(), safeSend: (ws, o) => safeSend(ws, o) });
+// Истории (server/stories.js): «контакт» — тот, с кем есть личная переписка
+const stories = require('./stories')({ users, store:storyStore, genId, scheduleSave: () => scheduleSave(),
+  isContact: (a, b) => { const l = messages.get(chatKey(a, b)); return !!(l && l.length); },
+  safeSend: (ws, o) => safeSend(ws, o), isSocketOpen: ws => isSocketOpen(ws) });
+// Бусты и оформление каналов (server/boosts.js)
+var channelBoosts = require('./boosts')({ users, channels, channelGifts, store:boostStore, PROFILE_BG_IDS,
+  canManage: (ch, uid) => canManageChannelGifts(ch, uid), isPremium: uid => premiumUsers.has(uid), trySpendStars, starsSyncMsg, genId,
+  scheduleSave: () => scheduleSave(), safeSend: (ws, o) => safeSend(ws, o), isSocketOpen: ws => isSocketOpen(ws) });
 const market = require('./market')({ users, channels, premiumUsernames, BOTS, store:marketStore,
   trySpendStars, addStarsTo, econFor, starsSyncMsg, scheduleSave: () => scheduleSave(),
   safeSend: (ws, o) => safeSend(ws, o), broadcastAll: (ex, o) => broadcastAll(ex, o) });
@@ -2862,6 +2881,7 @@ function sanitizeChannel(ch) {
     description:ch.description||'', members:realMembers, subscribers:realMembers+extra,
     extraSubscribers:ch.extraSubscribers||0, extraMembers:ch.extraMembers||0, createdAt:ch.createdAt,
     verifiedOrg: ch.verifiedOrg||null, isPrivate: !!ch.isPrivate,
+    ...(typeof channelBoosts !== 'undefined' && channelBoosts ? channelBoosts.info(ch) : {}),
   };
 }
 
@@ -3065,6 +3085,10 @@ const server = http.createServer((req, res) => {
   // Лёгкий адрес для проверки работоспособности (health check хостинга и пинг-сервисов)
   const mediaM = /^\/media\/([a-f0-9]{32})$/.exec(reqPath);
   if (mediaM && (req.method === 'GET' || req.method === 'HEAD')) { media.serve(req, res, mediaM[1]); return; }
+  if (reqPath === '/media/upload' && req.method === 'OPTIONS') {
+    res.writeHead(204, { 'Access-Control-Allow-Methods':'POST', 'Access-Control-Allow-Headers':'Content-Type' }); res.end(); return;
+  }
+  if (reqPath === '/media/upload' && req.method === 'POST') { handleMediaUpload(req, res); return; }
   if (reqPath === '/healthz') { res.writeHead(200, {'Content-Type':'text/plain'}); res.end('ok'); return; }
 
   function serveClientHtml() {
@@ -3148,6 +3172,35 @@ const server = http.createServer((req, res) => {
 
   res.writeHead(404); res.end('Not found');
 });
+
+// ── Загрузка фото и видео для историй: POST /media/upload?t=<пропуск из media_ticket>, тело — сам файл ──
+const UPLOAD_MAX = { image: 6 * 1048576, video: 16 * 1048576 };
+function handleMediaUpload(req, res) {
+  const reply = (code, obj) => { res.writeHead(code, { 'Content-Type':'application/json' }); res.end(JSON.stringify(obj)); };
+  let ticket = '';
+  try { ticket = new URL(req.url, 'http://x').searchParams.get('t') || ''; } catch (e) {}
+  const tk = uploadTickets.get(ticket);
+  if (!tk || tk.exp < Date.now() || !users.has(tk.uid)) { req.resume(); return reply(403, { error:'Пропуск на загрузку устарел, попробуйте ещё раз' }); }
+  uploadTickets.delete(ticket);
+  const mime = String(req.headers['content-type'] || '').toLowerCase().split(';')[0].trim();
+  const max = mime.startsWith('video/') ? UPLOAD_MAX.video : mime.startsWith('image/') ? UPLOAD_MAX.image : 0;
+  if (!max) { req.resume(); return reply(415, { error:'Можно загрузить только фото или видео' }); }
+  if (Number(req.headers['content-length'] || 0) > max) { req.resume(); return reply(413, { error:'Файл слишком большой (до ' + Math.round(max / 1048576) + ' МБ)' }); }
+  const parts = []; let size = 0, done = false;
+  req.on('data', c => {
+    if (done) return;
+    size += c.length;
+    if (size > max) { done = true; reply(413, { error:'Файл слишком большой (до ' + Math.round(max / 1048576) + ' МБ)' }); req.destroy(); return; }
+    parts.push(c);
+  });
+  req.on('end', () => {
+    if (done) return; done = true;
+    const url = media.storeBuffer(Buffer.concat(parts), mime);
+    if (!url) return reply(415, { error:'Этот формат не поддерживается' });
+    reply(200, { url, kind: mime.startsWith('video/') ? 'video' : 'photo' });
+  });
+  req.on('error', () => { done = true; });
+}
 
 // ── WEBSOCKET ──
 function sha1(str) { return crypto.createHash('sha1').update(str).digest('base64'); }
@@ -3266,6 +3319,17 @@ server.on('upgrade', (req, socket) => {
     if (market.handle(userId, msg, send)) return;
     if (wordBot.handle(userId, msg)) return;
     if (giftsBot.handle(userId, msg)) return;
+    if (stories.handle(userId, msg, send)) return;
+    if (channelBoosts.handle(userId, msg, send)) return;
+    if (msg && msg.type === 'media_ticket') {   // пропуск на загрузку фото/видео истории через POST /media/upload
+      if (!userId) { send({ type:'session_lost' }); return; }
+      const now = Date.now();
+      for (const [k, v] of uploadTickets) if (v.exp < now) uploadTickets.delete(k);
+      const ticket = crypto.randomBytes(16).toString('hex');
+      uploadTickets.set(ticket, { uid:userId, exp:now + 10 * 60e3 });
+      send({ type:'media_ticket', ticket, req:msg.req || null });
+      return;
+    }
     if (stickers.handle(userId, msg, send)) return;
     if (tgLink.handle(userId, msg, send)) return;
     if (!userId && ['create_channel','update_name','set_username','check_username'].includes(msg.type)) {
@@ -3979,6 +4043,7 @@ server.on('upgrade', (req, socket) => {
         countDeletedMsgs(messages.get('ch_' + removedChannelId));
         messages.delete('ch_' + removedChannelId);
         fakeMembers.delete(removedChannelId);
+        channelBoosts.dropChannel(removedChannelId);
         scheduleSave();
 
         send({ type:'delete_channel_result', ok:true, channelId: removedChannelId });
@@ -4094,6 +4159,8 @@ server.on('upgrade', (req, socket) => {
         if (fwdInfo) newMsg.fwd = fwdInfo;
         const replyInfo = cleanReply(msg.replyTo);
         if (replyInfo) newMsg.replyTo = replyInfo;
+        const storyRef = msg.story ? stories.ref(msg.story, toId) : null;   // ответ на историю
+        if (storyRef) newMsg.story = storyRef;
 
         if (msg.isGift) {
           // Цену, название и наличие определяет сервер; звёзды списываются до доставки
@@ -4959,7 +5026,7 @@ server.on('upgrade', (req, socket) => {
         for (const ch of channels.values()) { ch.members.delete(delId); if (ch.admins) ch.admins.delete(delId); }
         for (const [key] of messages) { if (key.includes(delId)) messages.delete(key); }
         userGifts.delete(delId); userStars.delete(delId); premiumUsernames.delete(delId);
-        releaseUserVelosipe(delId); premiumUsers.delete(delId);
+        releaseUserVelosipe(delId); premiumUsers.delete(delId); stories.dropUser(delId);
         if (delU.ws && isSocketOpen(delU.ws)) {
           try { safeSend(delU.ws, { type:'account_deleted' }); } catch(e) {}
           setTimeout(() => { try { delU.ws.destroy(); } catch(e) {} }, 500);
@@ -4979,7 +5046,7 @@ server.on('upgrade', (req, socket) => {
         const delChId = delCh.id;
         const delChMembers = [...delCh.members];
         channels.delete(delChId); messages.delete('ch_' + delChId);
-        fakeMembers.delete(delChId); channelGifts.delete(delChId);
+        fakeMembers.delete(delChId); channelGifts.delete(delChId); channelBoosts.dropChannel(delChId);
         scheduleSave();
         for (const mid of delChMembers) {
           const u = users.get(mid);

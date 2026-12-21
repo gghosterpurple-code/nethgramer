@@ -11,6 +11,8 @@ const LAUNCH_NEW = ['mittens', 'new_year_sock', 'santa_hat'];
 
 module.exports = function createGiftsBot(d) {
   const { users, GIFT_DEFS, giftStock, userGifts, store } = d;
+  const channelGifts = d.channelGifts || new Map(), channels = d.channels || new Map();
+  const nftListings = d.nftListings || [], giftMarket = d.giftMarket || new Map(), tgCatalog = d.tgCatalog || {};
   if (!store.muted) store.muted = [];
   if (!store.daily) store.daily = {};
   if (!store.sig) store.sig = {};          // подпись пользователя к подаркам из бота
@@ -45,6 +47,7 @@ module.exports = function createGiftsBot(d) {
       kb.push(list.slice(i, i + 2).map(g => ({ text:g.name + ' · ' + fmt(g.price) + ' ⭐', data:'g:' + g.id })));
     const sg = sigOf(uid);
     kb.push([{ text:sg ? '✍️ Подпись: «' + (sg.length > 18 ? sg.slice(0, 18) + '…' : sg) + '»' : '✍️ Добавить подпись к подаркам', data:'sig' }]);
+    kb.push([{ text:'📊 Статистика подарков', data:'stats' }]);
     kb.push([{ text:muted ? '🔕 Уведомления выключены' : '🔔 Уведомления о новинках', data:'mute' }]);
     say(uid, list.length
       ? 'Официальный бот подарков Nethgram.\n\nЗдесь можно купить подарки из магазина оптом — до 30% тиража за раз. Выберите подарок:'
@@ -61,7 +64,7 @@ module.exports = function createGiftsBot(d) {
     const btns = steps.map(n => ({ text:'×' + n + ' · ' + fmt(n * def.price) + ' ⭐', data:'b:' + def.id + ':' + n,
                                    confirm:'Купить ' + n + ' × ' + def.name + ' за ' + fmt(n * def.price) + ' ⭐?' }));
     for (let i = 0; i < btns.length; i += 2) kb.push(btns.slice(i, i + 2));
-    kb.push([{ text:'‹ Все подарки', data:'menu' }]);
+    kb.push([{ text:'📊 Статистика', data:'st:' + def.id }, { text:'‹ Все подарки', data:'menu' }]);
     const left = def.limited ? 'Осталось ' + fmt(stockOf(def)) + ' из ' + fmt(def.stock) : 'Без ограничения тиража';
     const limit = max > 0 ? 'За раз можно купить до ' + max + ' шт.' + (max < cap && def.limited && !d.noDailyLimit(uid) && boughtToday(uid, def.id) ? ' (сегодня уже куплено ' + boughtToday(uid, def.id) + ' из ' + cap + ')' : '')
                           : 'Сегодня лимит исчерпан: ' + cap + ' шт. (30% тиража). Приходите завтра';
@@ -95,6 +98,144 @@ module.exports = function createGiftsBot(d) {
     d.scheduleSave();
     say(uid, '✅ Куплено ' + n + ' × ' + def.name + ' за ' + fmt(total) + ' ⭐\nПодарки уже в вашем профиле.' + (sigOf(uid) ? '\nПодпись: «' + sigOf(uid) + '»' : ''),
       { kb:[[{ text:'Купить ещё', data:'g:' + def.id }, { text:'‹ Все подарки', data:'menu' }]], gbGift:def.id });
+  }
+
+  // ── Статистика подарков ──
+  const pct = (a, b) => b ? (Math.round(a / b * 1000) / 10).toLocaleString('ru-RU') + '%' : '0%';
+  /** Подарки, по которым есть что показать: продаются сейчас или уже были выпущены */
+  function statGifts() {
+    const held = new Set();
+    const eat = g => { if (g && g.giftId) held.add(g.giftId); };
+    for (const l of userGifts.values()) (l || []).forEach(eat);
+    for (const l of channelGifts.values()) (l || []).forEach(eat);
+    nftListings.forEach(l => eat(l.nft));
+    return GIFT_DEFS.filter(g => !g.adminOnly && (!g.hidden || held.has(g.id)));
+  }
+  /** Все экземпляры подарка: у людей, у каналов и выставленные на маркет */
+  function collect(id) {
+    const items = [], owners = new Map();
+    const add = (g, key, name) => {
+      if (!g || g.giftId !== id) return;
+      items.push(g);
+      const o = owners.get(key) || { name, n:0, nft:0 };
+      o.n++; if (g.isNft) o.nft++;
+      owners.set(key, o);
+    };
+    for (const [uid, l] of userGifts) { const u = users.get(uid); for (const g of l || []) add(g, uid, u ? u.name : 'Удалённый аккаунт'); }
+    for (const [cid, l] of channelGifts) { const c = channels.get(cid); for (const g of l || []) add(g, 'ch:' + cid, (c ? c.name : 'канал') + ' (канал)'); }
+    for (const l of nftListings) { const u = users.get(l.sellerId); add(l.nft, l.sellerId, u ? u.name : (l.sellerName || '—')); }
+    return { items, owners };
+  }
+  /** Распределение признака NFT: [[название, сколько выпущено, шанс в Telegram ‰ или null]] */
+  function breakdown(id, nfts, kind) {
+    const field = { m:'nftModelName', b:'nftGradientName', p:'nftPatternName' }[kind];
+    const cnt = new Map();
+    for (const g of nfts) { const k = g[field]; if (k) cnt.set(k, (cnt.get(k) || 0) + 1); }
+    const cat = tgCatalog[id], list = cat ? (kind === 'm' ? cat.models : kind === 'b' ? cat.backdrops : cat.patterns) || [] : [];
+    const chance = new Map(list.map(x => [x.n, x.r]));
+    return [...cnt.entries()].map(([n, c]) => [n, c, chance.has(n) ? chance.get(n) : null])
+      .sort((a, b) => b[1] - a[1] || (a[2] == null) - (b[2] == null) || (a[2] || 0) - (b[2] || 0));
+  }
+  const fmtLine = (nfts) => ([n, c, r]) => '• ' + n + ' — ' + c + ' (' + pct(c, nfts.length) + ')' + (r != null ? ' · шанс ' + (r / 10).toLocaleString('ru-RU') + '%' : '');
+
+  function statsMenu(uid) {
+    const list = statGifts().sort((a, b) => a.price - b.price);
+    const kb = [];
+    for (let i = 0; i < list.length; i += 2)
+      kb.push(list.slice(i, i + 2).map(g => {
+        const left = g.limited ? stockOf(g) : null;
+        return { text:g.name + (g.limited ? ' · ' + fmt(left) + '/' + fmt(g.stock + ((d.restockExtra && d.restockExtra(g.id)) || 0)) : ''), data:'st:' + g.id };
+      }));
+    kb.push([{ text:'🏆 Самые редкие', data:'strare' }, { text:'‹ Все подарки', data:'menu' }]);
+    say(uid, '📊 Статистика подарков\n\nПродажи и остаток, сколько улучшено до NFT, редкость моделей, фонов и узоров, крупнейшие владельцы и цены на бирже и маркете.\n\nВыберите подарок (на кнопке — остаток / тираж):', { kb });
+  }
+
+  function statCard(uid, def) {
+    if (!def || def.adminOnly) return say(uid, 'Подарок не найден', { kb:[[{ text:'‹ Статистика', data:'stats' }]] });
+    const extra = (d.restockExtra && d.restockExtra(def.id)) || 0;
+    const total = def.limited ? def.stock + extra : null, left = def.limited ? stockOf(def) : null;
+    const { items, owners } = collect(def.id);
+    const nfts = items.filter(g => g.isNft);
+    const L = ['📊 ' + def.name + ' — статистика', ''];
+    if (def.limited) {
+      L.push('Тираж: ' + fmt(total) + (extra ? ' (из них довыпущено ' + fmt(extra) + ')' : ''));
+      L.push('Разошлось: ' + fmt(total - left) + ' (' + pct(total - left, total) + ') · осталось: ' + fmt(left));
+    } else L.push('Тираж: без ограничения');
+    L.push('Сейчас на руках: ' + fmt(items.length) + ' у ' + fmt(owners.size) + ' владельцев');
+    L.push('Улучшено до NFT: ' + fmt(nfts.length) + (items.length ? ' (' + pct(nfts.length, items.length) + ')' : '') +
+      (d.noUpgrade && d.noUpgrade(def.id) ? ' — улучшение пока недоступно' : ''));
+    if (nfts.length) {
+      for (const [k, title] of [['m', 'Модели'], ['b', 'Фоны'], ['p', 'Узоры']]) {
+        const rows = breakdown(def.id, nfts, k);
+        if (!rows.length) continue;
+        L.push('', title + ' (выпущено' + (tgCatalog[def.id] ? ' · шанс выпадения' : '') + '):');
+        rows.slice(0, 6).forEach(r => L.push(fmtLine(nfts)(r)));
+        if (rows.length > 6) L.push('  …и ещё ' + (rows.length - 6));
+      }
+    }
+    const top = [...owners.values()].sort((a, b) => b.n - a.n || b.nft - a.nft).slice(0, 5);
+    if (top.length) {
+      L.push('', 'Топ владельцев:');
+      top.forEach((o, i) => L.push((i + 1) + '. ' + o.name + ' — ' + o.n + (o.nft ? ' (NFT: ' + o.nft + ')' : '')));
+    }
+    L.push('', 'Цены:', 'В магазине: ' + fmt(def.price) + ' ⭐');
+    const gm = giftMarket.get(def.id);
+    if (gm && gm.rate) {
+      const ch = gm.prevRate ? (gm.rate - gm.prevRate) / gm.prevRate * 100 : 0;
+      L.push('На бирже: ' + fmt(gm.rate) + ' ⭐' + (ch ? ' (' + (ch > 0 ? '+' : '') + ch.toFixed(1).replace('.', ',') + '%)' : '') +
+        (gm.stock ? ' · в продаже ' + fmt(gm.stock) + ' шт.' : ''));
+    }
+    const lots = nftListings.filter(l => l.nft && l.nft.giftId === def.id).map(l => l.price);
+    if (lots.length) L.push('NFT на маркете: ' + lots.length + ' лот(ов) · от ' + fmt(Math.min(...lots)) + ' ⭐ · в среднем ' + fmt(lots.reduce((a, b) => a + b, 0) / lots.length) + ' ⭐');
+    else L.push('NFT на маркете: лотов нет');
+    const kb = [];
+    if (nfts.length) kb.push([{ text:'Модели', data:'sm:' + def.id + ':m' }, { text:'Фоны', data:'sm:' + def.id + ':b' }, { text:'Узоры', data:'sm:' + def.id + ':p' }]);
+    const row = [{ text:'‹ Статистика', data:'stats' }];
+    if (sellable().includes(def) && inShop(def)) row.unshift({ text:'Купить', data:'g:' + def.id });
+    kb.push(row);
+    say(uid, L.join('\n'), { kb, gbGift:def.id });
+  }
+
+  /** Полный список моделей / фонов / узоров выпущенных NFT */
+  function statList(uid, def, kind) {
+    if (!def || def.adminOnly) return statsMenu(uid);
+    const nfts = collect(def.id).items.filter(g => g.isNft);
+    const title = { m:'Модели', b:'Фоны', p:'Узоры' }[kind] || 'Модели';
+    const rows = breakdown(def.id, nfts, kind in { m:1, b:1, p:1 } ? kind : 'm');
+    const cat = tgCatalog[def.id], all = cat ? ({ m:cat.models, b:cat.backdrops, p:cat.patterns }[kind] || []) : [];
+    const L = [title + ' NFT «' + def.name + '» — ' + nfts.length + ' шт.', ''];
+    if (!rows.length) L.push('Пока нет ни одного NFT с этим признаком.');
+    rows.slice(0, 60).forEach(r => L.push(fmtLine(nfts)(r)));
+    if (rows.length > 60) L.push('…и ещё ' + (rows.length - 60));
+    if (all.length) {
+      const got = new Set(rows.map(r => r[0]));
+      const missing = all.filter(x => !got.has(x.n)).sort((a, b) => a.r - b.r);
+      L.push('', 'Ещё не выпадали: ' + missing.length + ' из ' + all.length);
+      if (missing.length) L.push(missing.slice(0, 12).map(x => x.n + ' (' + (x.r / 10).toLocaleString('ru-RU') + '%)').join(', ') + (missing.length > 12 ? '…' : ''));
+    }
+    say(uid, L.join('\n'), { kb:[[{ text:'‹ ' + def.name, data:'st:' + def.id }, { text:'‹ Статистика', data:'stats' }]], gbGift:def.id });
+  }
+
+  /** Самые редкие выпущенные NFT: по шансу модели (Telegram), фона и узора */
+  function statRare(uid) {
+    const all = [];
+    const eat = g => {
+      if (!g || !g.isNft) return;
+      const cat = tgCatalog[g.giftId];
+      if (!cat) return;
+      const find = (list, n) => { const x = (list || []).find(y => y.n === n); return x ? x.r / 1000 : 1; };
+      const p = find(cat.models, g.nftModelName) * find(cat.backdrops, g.nftGradientName) * (g.nftPatternName ? find(cat.patterns, g.nftPatternName) : 1);
+      all.push({ g, p });
+    };
+    for (const l of userGifts.values()) (l || []).forEach(eat);
+    for (const l of channelGifts.values()) (l || []).forEach(eat);
+    nftListings.forEach(l => eat(l.nft));
+    all.sort((a, b) => a.p - b.p);
+    const L = ['🏆 Самые редкие NFT (по шансу модели × фона × узора)', ''];
+    if (!all.length) L.push('Пока нет NFT из коллекций Telegram.');
+    all.slice(0, 10).forEach(({ g, p }, i) => L.push((i + 1) + '. ' + (g.giftName || g.giftId) + ' ' + (g.nftTag || '') + ' — ' +
+      [g.nftModelName, g.nftGradientName, g.nftPatternName].filter(Boolean).join(' / ') + ' · 1 к ' + fmt(1 / p)));
+    say(uid, L.join('\n'), { kb:[[{ text:'‹ Статистика', data:'stats' }]] });
   }
 
   /** Экран подписи */
@@ -137,6 +278,8 @@ module.exports = function createGiftsBot(d) {
     if (data !== 'sig') store.awaitSig = store.awaitSig.filter(x => x !== uid);
     if (data === 'menu') return menu(uid);
     if (data === 'sig') return sigScreen(uid);
+    if (data === 'stats') return statsMenu(uid);
+    if (data === 'strare') return statRare(uid);
     if (data === 'sigall') return signAll(uid);
     if (data === 'sigdel') { delete store.sig[uid]; d.scheduleSave(); return say(uid, 'Подпись убрана. Новые подарки будут без подписи.', { kb:[[{ text:'‹ Все подарки', data:'menu' }]] }); }
     if (data === 'mute') {
@@ -148,6 +291,8 @@ module.exports = function createGiftsBot(d) {
     const [k, id, n] = data.split(':');
     if (k === 'g') return card(uid, defOf(id));
     if (k === 'b') return buy(uid, defOf(id), Number(n));
+    if (k === 'st') return statCard(uid, defOf(id));
+    if (k === 'sm') return statList(uid, defOf(id), n);
   }
 
   /** Новые подарки в магазине — сообщаем всем, кто не выключил уведомления */
@@ -180,6 +325,16 @@ module.exports = function createGiftsBot(d) {
       setTimeout(() => {
         const m = /^\/sign(?:@\w+)?(?:\s+([\s\S]*))?$/i.exec(s);
         if (m) return m[1] && m[1].trim() ? setSig(uid, m[1]) : sigScreen(uid);
+        // /stats — статистика; /stats Plush Pepe — сразу карточка подарка
+        const st = /^\/stats?(?:@\w+)?(?:\s+([\s\S]*))?$/i.exec(s);
+        if (st) {
+          store.awaitSig = store.awaitSig.filter(x => x !== uid);
+          const q = String(st[1] || '').trim().toLowerCase().replace(/[\s_-]+/g, '');
+          if (!q) return statsMenu(uid);
+          const def = statGifts().find(g => g.id.toLowerCase().replace(/[_-]/g, '') === q || g.name.toLowerCase().replace(/[\s_-]+/g, '') === q)
+                   || statGifts().find(g => g.name.toLowerCase().replace(/[\s_-]+/g, '').includes(q));
+          return def ? statCard(uid, def) : say(uid, 'Подарок «' + st[1].trim() + '» не найден', { kb:[[{ text:'📊 Все подарки', data:'stats' }]] });
+        }
         if (store.awaitSig.includes(uid) && s && !s.startsWith('/') && !s.startsWith('{')) return setSig(uid, s);
         store.awaitSig = store.awaitSig.filter(x => x !== uid);
         menu(uid);
