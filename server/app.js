@@ -251,7 +251,7 @@ const NFT_MODELS_BY_GIFT = {
     {id:'redo_satoshi',name:'Satoshi'},{id:'redo_supernova',name:'Supernova'},{id:'redo_tiger',name:'Tiger'},
     {id:'redo_turtle_ninja',name:'Turtle Ninja'},
   ],
-  // пока нет выгрузки коллекции Ion Gem из Telegram — модель сама анимация подарка, фоны обычные
+  // запасной вариант: новые NFT Ion Gem берут модель, фон и узор из static/tgnft (коллекция Ion_Gem)
   ion_gem: [{id:'ion_gem',name:'Ion Gem'}],
   calendar: [
     {id:'calendar_anniversary',name:"Anniversary"},{id:'calendar_anno_domini',name:"Anno Domini"},{id:'calendar_april_fools',name:"April Fools"},
