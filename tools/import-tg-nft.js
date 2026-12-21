@@ -26,11 +26,11 @@ const LOTTIE_JS = path.join(ROOT, 'android', 'app', 'src', 'main', 'assets', 'we
 // подарок Nethgram -> коллекция Telegram (папка в выгрузке)
 const MAP = {
   candy_cane: 'Candy_Cane', wine: 'Spiced_Wine', lollipop: 'Lol_Pop', scared_cat: 'Scared_Cat',
-  spy_agaric: 'Spy_Agaric', cake: 'Homemade_Cake', astral_shard: 'Astral_Shard', plush_pepe: 'Plush_Pepe',
+  spy_agaric: 'Spy_Agaric', cake: 'Homemade_Cake', astral_shard: 'Crystal_Ball', plush_pepe: 'Plush_Pepe',
   durov_cap: 'Durovs_Cap', peach: 'Precious_Peach', signet_ring: 'Signet_Ring', cigarette: 'Vintage_Cigar',
   light_sword: 'Light_Sword', frog: 'Kissed_Frog', hat: 'Top_Hat', calendar: 'Desk_Calendar',
   evil_eye: 'Evil_Eye', toy_bear: 'Toy_Bear', bonded_ring: 'Bonded_Ring', heart_locket: 'Heart_Locket',
-  perfume_bottle: 'Perfume_Bottle', new_year_sock: 'Fresh_Socks', keycap: 'Input_Key',
+  perfume_bottle: 'Perfume_Bottle', keycap: 'Input_Key',
 };
 
 const safeName = s => String(s).normalize('NFKD').replace(/[^\x20-\x7e]/g, '').replace(/[^A-Za-z0-9_-]+/g, '_').replace(/^_+|_+$/g, '') || 'x';
