@@ -463,6 +463,28 @@ html.dark .menu-theme-toggle{background:#3390ec}html.dark .menu-theme-toggle:aft
 .dark .join-btn.leave{background:#3e1111;color:#ef9a9a}
 
 /* CONN STATUS */
+/* Несколько аккаунтов и восстановление */
+.acct-ava{width:26px;height:26px;border-radius:50%;background:linear-gradient(135deg,#6fd36f,#2e9d46);color:#fff;font-size:11px;font-weight:600;display:flex;align-items:center;justify-content:center;overflow:hidden;flex-shrink:0}
+.acct-ava img{width:100%;height:100%;object-fit:cover}
+.auth-accts{margin-top:18px;display:flex;flex-direction:column;gap:6px;text-align:left}
+.auth-accts-t{font-size:13px;color:var(--text2);margin-bottom:2px}
+.auth-acct{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:10px;cursor:pointer;border:1px solid var(--border)}
+.auth-acct:hover{background:rgba(0,0,0,.04)}
+.auth-acct .acct-ava{width:34px;height:34px;font-size:13px}
+.auth-acct-n{font-size:14px;font-weight:500;color:var(--text)}
+.auth-acct-p{font-size:12px;color:var(--text2)}
+.auth-restore{display:block;margin:14px auto 0;background:none;border:0;color:var(--accent);font-size:14px;cursor:pointer;padding:6px}
+.rst-overlay{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:center;justify-content:center;z-index:9990;padding:16px}
+.rst-overlay.open{display:flex}
+.rst-box{background:var(--surface);color:var(--text);border-radius:14px;width:100%;max-width:360px;padding:22px 20px 12px;box-shadow:0 10px 40px rgba(0,0,0,.3);display:flex;flex-direction:column;box-sizing:border-box}
+.rst-title{font-size:18px;font-weight:600;margin-bottom:8px}
+.rst-sub{font-size:14px;color:var(--text2);line-height:1.45}
+.rst-input{width:100%;box-sizing:border-box;padding:11px 12px;border:1px solid var(--border);border-radius:10px;background:transparent;color:inherit;font-size:15px;outline:none;margin-top:10px}
+.rst-input:focus{border-color:var(--accent)}
+.rst-btn{margin-top:14px;width:100%;padding:12px;border:0;border-radius:10px;background:var(--accent);color:#fff;font-size:15px;font-weight:600;cursor:pointer}
+.rst-link{background:none;border:0;color:var(--accent);font-size:14px;padding:9px;cursor:pointer}
+.rst-err{color:#e53935;font-size:13px;margin-top:8px}
+.rst-err:empty{display:none}
 .conn-bar{position:fixed;top:0;left:0;right:0;background:#f39c12;color:white;text-align:center;font-size:13px;font-weight:500;padding:6px;z-index:9998;transform:translateY(-100%);transition:transform .3s}
 .conn-bar.vis{transform:translateY(0)}
 .conn-bar.ok{background:var(--online)}
@@ -4202,6 +4224,29 @@ html.dark .gb-b.wb-b{background:rgba(76,175,80,.2);color:#81c784}
     </div>
     <button class="auth-btn" onclick="stepPhone()">Далее</button>
     <div class="auth-note">Нажимая «Далее», вы соглашаетесь с <a href="#" style="color:var(--accent)">Условиями использования</a> Nethgram.</div>
+    <div class="auth-accts" id="authAccts"></div>
+    <button class="auth-restore" type="button" onclick="openRestore()">Восстановить аккаунт</button>
+  </div>
+</div>
+
+<!-- Восстановление аккаунта (вне экранов: открывается и со входа, и из настроек) -->
+<div class="rst-overlay" id="restoreOverlay" onclick="if(event.target===this)closeRestore()">
+  <div class="rst-box">
+    <div class="rst-title">Восстановить аккаунт</div>
+    <div id="rstStep1">
+      <div class="rst-sub">Введите номер аккаунта, который нужно восстановить. Код придёт администратору, и он передаст его вам лично.</div>
+      <input class="rst-input" id="rstPhone" type="tel" placeholder="Номер, например +7 999 123 45 67" autocomplete="off" onkeydown="if(event.key==='Enter')restoreSend()">
+      <button class="rst-btn" type="button" onclick="restoreSend()">Получить код</button>
+    </div>
+    <div id="rstStep2" style="display:none">
+      <div class="rst-sub" id="rstSub2"></div>
+      <input class="rst-input" id="rstCode" inputmode="numeric" maxlength="6" placeholder="Код из 6 цифр" autocomplete="one-time-code" onkeydown="if(event.key==='Enter')restoreVerify()">
+      <input class="rst-input" id="rstPwd" type="password" placeholder="Новый облачный пароль (необязательно)" autocomplete="new-password" onkeydown="if(event.key==='Enter')restoreVerify()">
+      <button class="rst-btn" type="button" onclick="restoreVerify()">Войти в аккаунт</button>
+      <button class="rst-link" type="button" onclick="restoreSend(true)">Запросить код ещё раз</button>
+    </div>
+    <div class="rst-err" id="rstErr"></div>
+    <button class="rst-link" type="button" onclick="closeRestore()">Отмена</button>
   </div>
 </div>
 
@@ -4978,8 +5023,8 @@ function handleWS(msg) {
 
     case 'login_required': {
       // Сервер не принял сессию (нет токена/пароля) — нужно войти заново с облачным паролем
-      try { localStorage.removeItem('ng_session'); } catch(e) {}
-      if (myUser) logout(); else showScreen('sPhone');
+      try { acctForget((JSON.parse(localStorage.getItem('ng_session') || 'null') || {}).phone); localStorage.removeItem('ng_session'); } catch(e) {}
+      if (myUser) logout(); else { showScreen('sPhone'); renderAuthAccts(); }
       showToast('Nethgram', 'Войдите заново: нужен код и облачный пароль.', '⚠️', '#e74c3c');
       break;
     }
@@ -5024,6 +5069,7 @@ function handleWS(msg) {
       // Welcome message comes from server via my_chats — no local push needed
       if (wasAlreadyLoggedIn) {
         if (msg.token) { try { const s2 = JSON.parse(localStorage.getItem('ng_session') || '{}'); s2.token = msg.token; localStorage.setItem('ng_session', JSON.stringify(s2)); } catch(e) {} }
+        acctRemember();
         console.log('[Nethgram] Reconnected:', myUser.name);
         break;
       }
@@ -5035,6 +5081,7 @@ function handleWS(msg) {
         const keepTok = (oldS.phone && String(oldS.phone).replace(/\D/g,'') === String(myUser.phone).replace(/\D/g,'')) ? oldS.token : null;
         localStorage.setItem('ng_session', JSON.stringify({phone: myUser.phone, name: myUser.name, initials: myUser.initials, avatarUrl: myAvatarUrl||null, username: myUsername||null, token: msg.token || keepTok || null}));
       } catch(e){}
+      acctRemember();
       renderChats();
       if (!fromCache) showToast('Nethgram', `Добро пожаловать, ${myUser.name}! 👋`, 'logo');
       ngCacheSaveSoon();
@@ -5472,6 +5519,30 @@ function handleWS(msg) {
         renderChats();
       }
       showToast('Nethgram', msg.text || 'Нельзя публиковать в этом канале', '⚠️', '#e74c3c');
+      break;
+    }
+
+    case 'restore_sent': {
+      document.getElementById('rstStep1').style.display = 'none';
+      document.getElementById('rstStep2').style.display = '';
+      document.getElementById('rstSub2').textContent = msg.again
+        ? 'Код уже отправлен администратору. Новый можно запросить через ' + (msg.wait || 60) + ' с.'
+        : 'Запрос отправлен администратору. Он передаст вам код лично. Код действует 30 минут.';
+      setTimeout(() => document.getElementById('rstCode').focus(), 100);
+      break;
+    }
+
+    case 'restore_error': {
+      rstErr(msg.text || 'Не получилось. Попробуйте ещё раз.');
+      break;
+    }
+
+    case 'restore_ok': {
+      const s = msg.session;
+      if (!s || !s.phone || !s.token) break;
+      closeRestore();
+      showToast('Nethgram', 'Аккаунт восстановлен. Входим…', 'logo');
+      acctSwitchTo(s);
       break;
     }
 
@@ -6522,7 +6593,91 @@ function stepPwd() {
   }
 }
 
+// ===== НЕСКОЛЬКО АККАУНТОВ =====
+// Сохранённые входы того же вида, что ng_session. Переключение: подставить сессию и перезапустить клиент.
+const NG_ACCT_LOCAL = ['ng_stars', 'ng_avatar', 'ng_name_badge', 'ng_worn_nft', 'ng_premium'];   // копии данных текущего аккаунта
+const acctDigits = p => String(p || '').replace(/\D/g, '');
+const acctEsc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' })[c]);
+const acctAvaOk = u => typeof u === 'string' && (/^https?:\/\/[^\s"'<>]+$/.test(u) || /^\/(media|assets)\/[\w.-]+$/.test(u));
+function acctList() {
+  try { const a = JSON.parse(localStorage.getItem('ng_accounts') || '[]'); return Array.isArray(a) ? a.filter(s => s && s.phone && s.token) : []; } catch (e) { return []; }
+}
+function acctStore(list) { try { localStorage.setItem('ng_accounts', JSON.stringify(list.slice(0, 10))); } catch (e) {} }
+/** Запомнить текущий вход в списке аккаунтов */
+function acctRemember() {
+  let s = null; try { s = JSON.parse(localStorage.getItem('ng_session') || 'null'); } catch (e) {}
+  if (!s || !s.phone || !s.token) return;
+  const d = acctDigits(s.phone);
+  const list = acctList().filter(a => acctDigits(a.phone) !== d);
+  const ava = acctAvaOk(myAvatarUrl) ? myAvatarUrl : (acctAvaOk(s.avatarUrl) ? s.avatarUrl : null);
+  list.unshift({ phone: s.phone, name: s.name || '', initials: s.initials || '', username: s.username || null, avatarUrl: ava, token: s.token });
+  acctStore(list);
+}
+function acctForget(phone) { const d = acctDigits(phone); if (d) acctStore(acctList().filter(a => acctDigits(a.phone) !== d)); }
+/** Перейти в другой аккаунт (session = null — на экран входа, чтобы добавить новый) */
+function acctSwitchTo(session) {
+  acctRemember();
+  window.__ngSwitching = true;
+  ngCacheClear();
+  try {
+    NG_ACCT_LOCAL.forEach(k => localStorage.removeItem(k));
+    if (session) localStorage.setItem('ng_session', JSON.stringify(session)); else localStorage.removeItem('ng_session');
+  } catch (e) {}
+  setTimeout(() => location.reload(), 150);
+}
+function acctSwitch(phone) { const a = acctList().find(x => acctDigits(x.phone) === acctDigits(phone)); if (a) acctSwitchTo(a); }
+function acctAdd() { try { closeSettings(); } catch (e) {} acctSwitchTo(null); }
+function acctAvaHtml(a) { return '<span class="acct-ava">' + (acctAvaOk(a.avatarUrl) ? '<img src="' + acctEsc(a.avatarUrl) + '" alt="">' : acctEsc(a.initials || String(a.name || '?').slice(0, 1))) + '</span>'; }
+/** Другие аккаунты в настройках */
+function renderAcctRows() {
+  const box = document.getElementById('stAccts'); if (!box) return;
+  const cur = acctDigits(myUser && myUser.phone);
+  box.innerHTML = acctList().filter(a => acctDigits(a.phone) !== cur).map(a =>
+    '<div class="st-row" data-phone="' + acctEsc(a.phone) + '" onclick="acctSwitch(this.dataset.phone)"><span class="st-ico">' + acctAvaHtml(a) +
+    '</span><span class="st-label">' + acctEsc(a.name || a.phone) + '<small class="st-sub">' + acctEsc(a.phone) + '</small></span></div>').join('');
+}
+/** Сохранённые аккаунты на экране входа */
+function renderAuthAccts() {
+  const box = document.getElementById('authAccts'); if (!box) return;
+  const list = acctList();
+  box.innerHTML = list.length ? '<div class="auth-accts-t">Сохранённые аккаунты</div>' + list.map(a =>
+    '<div class="auth-acct" data-phone="' + acctEsc(a.phone) + '" onclick="acctSwitch(this.dataset.phone)">' + acctAvaHtml(a) +
+    '<div><div class="auth-acct-n">' + acctEsc(a.name || a.phone) + '</div><div class="auth-acct-p">' + acctEsc(a.phone) + '</div></div></div>').join('') : '';
+}
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', renderAuthAccts); else setTimeout(renderAuthAccts, 0);
+
+// ===== ВОССТАНОВЛЕНИЕ АККАУНТА: код получает администратор и передаёт его лично =====
+let rstPhoneVal = '';
+function rstErr(t) { const e = document.getElementById('rstErr'); if (e) e.textContent = t || ''; }
+function openRestore() {
+  try { closeSettings(); } catch (e) {}
+  rstPhoneVal = ''; rstErr('');
+  document.getElementById('rstStep1').style.display = '';
+  document.getElementById('rstStep2').style.display = 'none';
+  ['rstPhone', 'rstCode', 'rstPwd'].forEach(id => { document.getElementById(id).value = ''; });
+  document.getElementById('restoreOverlay').classList.add('open');
+  setTimeout(() => document.getElementById('rstPhone').focus(), 100);
+}
+function closeRestore() { document.getElementById('restoreOverlay').classList.remove('open'); }
+function restoreSend(again) {
+  const v = again ? rstPhoneVal : document.getElementById('rstPhone').value.trim();
+  if (acctDigits(v).length < 3) { rstErr('Введите номер телефона.'); return; }
+  if (!ws || ws.readyState !== 1) { rstErr('Нет соединения с сервером. Попробуйте через пару секунд.'); return; }
+  rstPhoneVal = v; rstErr('');
+  wsSend({ type: 'restore_request', phone: v });
+}
+function restoreVerify() {
+  const code = document.getElementById('rstCode').value.replace(/\D/g, '');
+  const pwd = document.getElementById('rstPwd').value;
+  if (code.length !== 6) { rstErr('Введите код из 6 цифр.'); return; }
+  if (pwd && pwd.length < 4) { rstErr('Облачный пароль: минимум 4 символа.'); return; }
+  if (!ws || ws.readyState !== 1) { rstErr('Нет соединения с сервером. Попробуйте через пару секунд.'); return; }
+  rstErr('');
+  wsSend({ type: 'restore_verify', phone: rstPhoneVal, code, password: pwd || undefined });
+}
+
 function logout() {
+  acctForget(myUser && myUser.phone);
   ngCacheClear();
   if (window.__nethgramDevice) {
     wsSend({ type: 'revoke_push_token', deviceId: window.__nethgramDevice });
@@ -6536,8 +6691,9 @@ function logout() {
   starBalance = 0;
   starsHistory = [];
   lastDailyReward = null;
-  try { localStorage.removeItem('ng_session'); localStorage.removeItem('ng_stars'); localStorage.removeItem('ng_avatar'); } catch(e) {}  myAvatarUrl = null;
+  try { localStorage.removeItem('ng_session'); NG_ACCT_LOCAL.forEach(k => localStorage.removeItem(k)); } catch(e) {}  myAvatarUrl = null;
   showScreen('sPhone');
+  renderAuthAccts();
 }
 
 // ===== RENDER CHATS =====
@@ -7766,7 +7922,7 @@ function renderChannelGiftsGrid(channelId) {
   [...gifts].reverse().slice(0, 30).forEach((g, idx) => {
     const item = document.createElement('div');
     item.className = 'ch-gift-item' + (g.isNft ? ' is-nft' : '') + (g.hidden ? ' is-hidden-gift' : '');
-    if (g.isNft) item.style.background = g.nftGradient || 'linear-gradient(135deg,#4287f5,#edf0f5)';
+    if (g.isNft) { item.style.background = g.nftGradient || 'linear-gradient(135deg,#4287f5,#edf0f5)'; nftPatMark(item, g); }
     const lId = 'chgl_' + channelId + '_' + idx;
     item.innerHTML =
       (g.isNft ? '<div class="nft-badge-mini">NFT</div>' : '') +
@@ -8155,6 +8311,7 @@ const GIFTS = [
   { id:'perfume_bottle', name:'Perfume Bottle', price:25000, stock:5,  limited:true },
   { id:'redo',           name:'Redo',           price:5000,  stock:10, limited:true },
   { id:'keycap',         name:'Keycap',         price:1500,  stock:20, limited:true },
+  { id:'teddy_bear',     name:'Teddy Bear',     price:15,    stock:5,  limited:true },
   { id:'test_nft',     name:'Test NFT',     price:1500,  stock:50,   limited:true,  adminOnly:true },
   { id:'test_nft_1',   name:'Test NFT 1',   price:7777,  stock:5,    limited:true,  adminOnly:true },
   { id:'Shard_test',   name:'Shard test',   price:999,   stock:25,   limited:true,  adminOnly:true },
@@ -8223,7 +8380,7 @@ const GIFT_FALLBACK_EMOJI = {
   cake:'🍰', astral_shard:'🔮', plush_pepe:'🐸', duck:'🦆', durov_cap:'🧢', lime:'🍋',
   zombie:'🧟', facepalm:'🤦', medal:'🏅', peach:'🍑', rolex_watch:'⌚', signet_ring:'💍', cigarette:'🚬', light_sword:'⚔️', frog:'🐸', hat:'🎩', test_gift_1:'🎁', test_gift_2:'🎁', test_nft:'✨',
   test_nft_1:'✨', Shard_test:'💎', Test_flower:'🌸', mittens:'🧤', new_year_sock:'🧦', santa_hat:'🎅',
-  calendar:'📅', evil_eye:'🧿', electric_skull:'💀', toy_bear:'🧸', bonded_ring:'💍', nail_bracelet:'⛓️', heart_locket:'💝', perfume_bottle:'🧴', redo:'🔁', keycap:'⌨️'
+  calendar:'📅', evil_eye:'🧿', electric_skull:'💀', toy_bear:'🧸', bonded_ring:'💍', nail_bracelet:'⛓️', heart_locket:'💝', perfume_bottle:'🧴', redo:'🔁', keycap:'⌨️', teddy_bear:'🧸'
 };
 
 function getLottie() {
@@ -8708,7 +8865,7 @@ function renderNftTransferBubble(msg, isOut, c) {
     row.innerHTML = `
       <div class="gs-wrap">
         <div class="gs-pill">${pill}</div>
-        <div class="nt-card" style="background:${d.nftGradient || 'linear-gradient(160deg,#b06ad8,#7a4fd6)'}" onclick="openNftTransferMsg('${msg.id}')">
+        <div class="nt-card" style="background:${d.nftGradient || 'linear-gradient(160deg,#b06ad8,#7a4fd6)'}"${nftPatAttrs(d)} onclick="openNftTransferMsg('${msg.id}')">
           <div class="nt-ribbon">подарок</div>
           <div class="gb-lottie" id="${lid}"></div>
           <div class="nt-title">${title}</div>
@@ -8716,6 +8873,7 @@ function renderNftTransferBubble(msg, isOut, c) {
           <div class="nt-rows">
             ${d.nftModelName ? `<div><span>Модель</span> <b>${_ntEsc(d.nftModelName)}</b></div>` : ''}
             ${d.nftGradientName ? `<div><span>Фон</span> <b>${_ntEsc(d.nftGradientName)}</b></div>` : ''}
+            ${d.nftPatternName ? `<div><span>Узор</span> <b>${_ntEsc(d.nftPatternName)}</b></div>` : ''}
           </div>
           ${d.message ? `<div class="nt-msg">${_ntEsc(d.message)}</div>` : ''}
           <div class="nt-btn">Посмотреть</div>
@@ -8738,6 +8896,7 @@ function openNftTransferMsg(msgId) {
   let entry = (receivedGifts[myUser?.id] || []).find(g => g.isNft && String(g.ts) === String(d.nftTs));
   if (!entry) entry = { giftId:d.giftId, giftName:d.giftName, giftPrice:d.giftPrice, isNft:true, ts:d.nftTs, nftModel:d.nftModel,
     nftModelName:d.nftModelName, nftGradient:d.nftGradient, nftGradientName:d.nftGradientName, nftTag:d.nftTag, nftNumber:d.nftNumber,
+    nftPattern:d.nftPattern, nftPatternName:d.nftPatternName, nftPatternColor:d.nftPatternColor,
     nftSerial:d.nftSerial, fromName:d.fromName, msg:d.message || '', nftOwnerId:null };
   openGiftView(msgId, entry);
 }
@@ -8748,7 +8907,7 @@ let giftViewAnim = null;
 
 // ── NFT SYSTEM ──
 // Which gifts can be upgraded to NFT
-const NFT_UPGRADEABLE = new Set(['scared_cat', 'wine', 'plush_pepe', 'astral_shard', 'candy_cane', 'spy_agaric', 'rolex_watch', 'cigarette', 'duck', 'cake', 'peach', 'santa_hat', 'light_sword', 'heart_locket', 'redo', 'calendar']);
+const NFT_UPGRADEABLE = new Set(['scared_cat', 'wine', 'plush_pepe', 'astral_shard', 'candy_cane', 'spy_agaric', 'rolex_watch', 'cigarette', 'duck', 'cake', 'peach', 'santa_hat', 'light_sword', 'heart_locket', 'redo', 'calendar', 'hat', 'durov_cap', 'lollipop', 'toy_bear']);
 
 let giftViewCurrentGift = null; // the gift entry currently shown in view modal
 
@@ -8825,6 +8984,8 @@ function openGiftView(msgId, giftEntry, ctx) {
   }
   document.getElementById('gvmModelRow').style.display = isNft && g.nftModelName ? '' : 'none';
   document.getElementById('gvmBgRow').style.display = isNft && g.nftGradientName ? '' : 'none';
+  document.getElementById('gvmPatRow').style.display = isNft && g.nftPatternName ? '' : 'none';
+  document.getElementById('gvmPat').textContent = g.nftPatternName || '';
   document.getElementById('gvmModel').innerHTML = mxEsc(g.nftModelName || '') + (g.nftCraftTier ? ' <span class="craft-tier craft-' + mxEsc(g.nftCraftTier) + '">' + mxEsc(g.nftCraftTierName || g.nftCraftTier) + '</span>' : '');
   const ownerRow = document.getElementById('gvmOwnerRow'), ownerEl = document.getElementById('gvmOwner');
   ownerRow.style.display = giftViewOwner ? '' : 'none';
@@ -8853,7 +9014,8 @@ function openGiftView(msgId, giftEntry, ctx) {
   // NFT: стикер в рамке с фоном NFT
   const hero = document.getElementById('gvmHero');
   hero.classList.toggle('is-nft', isNft);
-  hero.style.setProperty('--gvm-nft-bg', isNft && g.nftGradient ? g.nftGradient : 'transparent');
+  hero.style.setProperty('--gvm-nft-bg', isNft && g.nftGradient ? nftBgCss(g) : 'transparent');
+  gvmPatGift = isNft ? g : null;
 
   // Action buttons — only show for own gifts
   const upgradeBtn  = document.getElementById('gvmUpgradeBtn');
@@ -9024,6 +9186,7 @@ function toggleWearNft() {
     showToast('NFT', 'Подарок снят', '👑');
   } else {
     wornNft = { giftId: g.giftId, nftModel: g.nftModel, nftGradient: g.nftGradient, nftTag: g.nftTag, ts: g.ts };
+    if (g.nftPattern) Object.assign(wornNft, { nftPattern: g.nftPattern, nftPatternColor: g.nftPatternColor });
     saveWornNft();
     applyWornNftUI();
     if (btn) btn.innerHTML = svgIc('check',18) + ' Носится';
@@ -9276,7 +9439,7 @@ const PROFILE_GRADIENTS = [
 ];
 // фон надетого NFT важнее выбранного градиента, а он важнее стандартного
 function heroBgFor(src) {
-  if (src && src.wornNft && src.wornNft.nftGradient) return src.wornNft.nftGradient;
+  if (src && src.wornNft && src.wornNft.nftGradient) return nftBgCss(src.wornNft);
   const g = src && src.profileBg ? PROFILE_GRADIENTS.find(x => x.id === src.profileBg) : null;
   return g ? g.css : DEFAULT_HERO_BG;
 }
@@ -9304,6 +9467,15 @@ function pickProfileBg(id) {
   applyWornNftUI(); renderBgPicker();
   wsSend({ type: 'set_profile_bg', profileBg: id });
 }
+let gvmPatGift = null;
+// узор загрузился — перерисовать открытую карточку подарка и шапки профилей
+(window.__nftPatHooks = window.__nftPatHooks || []).push(() => {
+  const gvm = document.getElementById('gvmHero');
+  if (gvm && gvmPatGift && gvmPatGift.nftGradient) gvm.style.setProperty('--gvm-nft-bg', nftBgCss(gvmPatGift));
+  if (typeof pfPaintHero === 'function') pfPaintHero();
+  const cp = document.getElementById('contactProfileOverlay');
+  if (cp && cp.classList.contains('open') && cp.dataset.userId) repaintContactHero(cp.dataset.userId);
+});
 function repaintContactHero(userId) {
   const ov = document.getElementById('contactProfileOverlay');
   if (!ov || !ov.classList.contains('open') || ov.dataset.userId !== userId) return;
@@ -9442,7 +9614,7 @@ function openNftTransfer() {
   const g = nftTransferGift;
   // Apply NFT gradient to hero
   const hero = document.getElementById('nftTransferHero');
-  if (hero) hero.style.background = g.nftGradient || 'linear-gradient(160deg,#1a0533,#2d1b69)';
+  if (hero) { hero.style.background = g.nftGradient || 'linear-gradient(160deg,#1a0533,#2d1b69)'; nftPatMark(hero, g); }
 
   // NFT name and tag
   const nameEl = document.getElementById('nftTransferName');
@@ -9563,6 +9735,95 @@ function rQJkdWSseE2mBwikUnnQ1gw5QpfGY2pyBh(userId) {
     }
   }
 }
+
+// ── УЗОР NFT ИЗ TELEGRAM ──
+// У новых NFT (nftTg) есть узор: один символ (/tgnft/<Коллекция>/p/<Узор>.svg), который рисуется кольцами
+// вокруг модели цветом nftPatternColor поверх фона. Картинка узора собирается один раз и кешируется.
+// Элементы с фоном NFT помечаются атрибутами data-nftpat/data-nftpc (nftPatAttrs/nftPatMark),
+// узор накладывается сам, как только загрузится.
+const NFT_PAT_OK = /^[A-Za-z0-9_-]+\/[A-Za-z0-9_-]+$/, NFT_PC_OK = /^#[0-9a-fA-F]{6}$/;
+// кольца: [радиус, сколько символов, размер, прозрачность, сдвиг угла] в координатах 0..100, центр — 50,50
+const NFT_PAT_RINGS = [[29, 6, 9, .5, 30], [40, 10, 7.4, .34, 18], [50, 13, 6.2, .22, 0], [60, 16, 5.2, .13, 11]];
+const nftPatCache = new Map();     // 'Коллекция/Узор|#цвет' -> dataURL | null
+const nftPatLoading = new Map();   // тот же ключ -> Promise
+const nftPatKey = g => g && g.nftPattern && NFT_PAT_OK.test(g.nftPattern) && NFT_PC_OK.test(g.nftPatternColor || '') ? g.nftPattern + '|' + g.nftPatternColor : '';
+function nftPatBuild(svg, color) {
+  const vb = (/viewBox="([\d.\s-]+)"/.exec(svg) || [])[1] || '0 0 512 512';
+  const inner = svg.replace(/^[\s\S]*?<svg[^>]*>/, '').replace(/<\/svg>\s*$/, '').replace(/<script[\s\S]*?<\/script>/gi, '');
+  let uses = '';
+  for (const [r, n, s, o, off] of NFT_PAT_RINGS) {
+    for (let i = 0; i < n; i++) {
+      const a = (off + i * 360 / n) * Math.PI / 180;
+      const x = 50 + r * Math.cos(a) - s / 2, y = 50 + r * Math.sin(a) - s / 2;
+      uses += '<use href="#s" x="' + x.toFixed(2) + '" y="' + y.toFixed(2) + '" width="' + s + '" height="' + s + '" opacity="' + o + '"/>';
+    }
+  }
+  const out = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" style="color:' + color + '"><defs><symbol id="s" viewBox="' + vb + '">' +
+    inner + '</symbol></defs>' + uses + '</svg>';
+  // скобки и кавычки тоже кодируем: строка вставляется в url('...') внутри атрибутов style
+  return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(out).replace(/[()'!*]/g, ch => '%' + ch.charCodeAt(0).toString(16).toUpperCase());
+}
+/** Картинка узора (dataURL) или null; если ещё не загружена — загружает и потом обновляет экран */
+function nftPatUrl(g) {
+  const key = nftPatKey(g); if (!key) return null;
+  if (nftPatCache.has(key)) return nftPatCache.get(key);
+  if (!nftPatLoading.has(key)) {
+    nftPatLoading.set(key, fetch('/tgnft/' + g.nftPattern.replace('/', '/p/') + '.svg')
+      .then(r => r.ok ? r.text() : Promise.reject(new Error('HTTP ' + r.status)))
+      .then(svg => { nftPatCache.set(key, nftPatBuild(svg, g.nftPatternColor)); })
+      .catch(() => { nftPatCache.set(key, null); })
+      .then(() => { nftPatLoading.delete(key); nftPatRefresh(); }));
+  }
+  return null;
+}
+/** Фон NFT для CSS background: узор поверх фона (если узор уже загружен) */
+function nftBgCss(g, fallback) {
+  const bg = (g && g.nftGradient) || fallback || '';
+  const url = nftPatUrl(g);
+  return url && bg ? "url('" + url + "') center/cover no-repeat," + bg : bg;
+}
+/** Атрибуты для HTML-шаблона элемента с фоном NFT */
+function nftPatAttrs(g) {
+  const key = nftPatKey(g);
+  return key ? ' data-nftpat="' + g.nftPattern + '" data-nftpc="' + g.nftPatternColor + '"' : '';
+}
+/** Пометить готовый элемент с фоном NFT */
+function nftPatMark(el, g) {
+  if (!el) return;
+  delete el.dataset.nftpatOn; delete el.dataset.nftbase;   // фон элемента только что задан заново
+  if (!nftPatKey(g)) { delete el.dataset.nftpat; delete el.dataset.nftpc; return; }
+  el.dataset.nftpat = g.nftPattern; el.dataset.nftpc = g.nftPatternColor;
+  nftPatApply(el);
+}
+function nftPatApply(el) {
+  const g = { nftPattern: el.dataset.nftpat, nftPatternColor: el.dataset.nftpc };
+  const key = nftPatKey(g), url = key && nftPatUrl(g);
+  if (!url || el.dataset.nftpatOn === key) return;
+  if (!el.dataset.nftbase) el.dataset.nftbase = el.style.backgroundImage || '';
+  const base = el.dataset.nftbase;
+  if (!base || base === 'none') return;
+  el.style.backgroundImage = "url('" + url + "')," + base;
+  el.style.backgroundSize = 'cover,100% 100%';
+  el.style.backgroundPosition = 'center,center';
+  el.style.backgroundRepeat = 'no-repeat,no-repeat';
+  el.dataset.nftpatOn = key;
+}
+const nftPatHooks = (window.__nftPatHooks = window.__nftPatHooks || []);   // перерисовка шапок профиля и т.п., когда узор загрузился
+let nftPatRaf = 0;
+function nftPatRefresh() {
+  if (nftPatRaf) return;
+  nftPatRaf = requestAnimationFrame(() => {
+    nftPatRaf = 0;
+    document.querySelectorAll('[data-nftpat]').forEach(el => { if (el.dataset.nftpatOn !== el.dataset.nftpat + '|' + el.dataset.nftpc) nftPatApply(el); });
+    for (const f of nftPatHooks) { try { f(); } catch (e) {} }
+  });
+}
+// новые элементы с узором (из HTML-шаблонов) подхватываются сами
+new MutationObserver(muts => {
+  for (const m of muts) for (const n of m.addedNodes) {
+    if (n.nodeType === 1 && (n.dataset && n.dataset.nftpat || n.querySelector && n.querySelector('[data-nftpat]'))) { nftPatRefresh(); return; }
+  }
+}).observe(document.documentElement, { childList: true, subtree: true });
 
 // ── СТАТИЧНЫЕ ПОДАРКИ ──
 // В сетках подарков нет живых Lottie-плееров: первый кадр рендерится один раз в картинку,
@@ -9710,7 +9971,7 @@ function renderProfileGifts(userId, container) {
     item.className = 'profile-gift-item is-nft' + (g.hidden ? ' is-hidden-gift' : '');
     const lId = 'pgift_nft_' + (idx++);
     item.innerHTML =
-      '<div class="nft-bg" style="background:' + (g.nftGradient || 'linear-gradient(135deg,#4287f5,#edf0f5)') + '"></div>' +
+      '<div class="nft-bg" style="background:' + (g.nftGradient || 'linear-gradient(135deg,#4287f5,#edf0f5)') + '"' + nftPatAttrs(g) + '></div>' +
       (g.nftCraftTier ? '<div class="nft-badge-mini craft-' + g.nftCraftTier + '">' + (g.nftCraftTierName || 'NFT') + '</div>' : '<div class="nft-badge-mini">NFT</div>') +
       (g.nftNumber ? '<div class="pg-ribbon"><span>#' + Number(g.nftNumber).toLocaleString('ru-RU') + '</span></div>' : '') +
       '<div class="profile-gift-lottie" id="' + lId + '" style="position:relative;z-index:1"></div>' +
@@ -11435,6 +11696,7 @@ function openSettings() {
     document.getElementById('stUser').textContent=myUsername?'@'+myUsername:'';
     document.getElementById('stStarsVal').textContent=(typeof isStarsUnlimited!=='undefined'&&isStarsUnlimited)?'∞':starBalance.toLocaleString();
     document.getElementById('stMore').classList.remove('open');
+    renderAcctRows();
     renderAutoSign();
     renderGiftSort();
     renderLiteToggle();
@@ -11600,6 +11862,7 @@ function ngCacheContact(c) {
   return o;
 }
 async function ngCacheSave() {
+  if (window.__ngSwitching) return;   // идёт переключение аккаунта: не записать чаты старого под номером нового
   try {
     const sess = JSON.parse(localStorage.getItem('ng_session') || 'null');
     if (!myUser || !sess || !sess.phone || !sess.token) return;
@@ -11703,7 +11966,7 @@ function craftRender() {
     const g = CRAFT.slots[Number(el.dataset.i)];
     el.classList.toggle('filled', !!g);
     if (!g) { el.innerHTML = '<span class="craft-plus">+</span>'; el.style.background = ''; return; }
-    el.style.background = g.nftGradient || '';
+    el.style.background = g.nftGradient || ''; nftPatMark(el, g);
     el.innerHTML = '<div class="craft-slot-gift"></div><span class="craft-slot-pct">' + (CRAFT.info[CRAFT.base] ? CRAFT.info[CRAFT.base].perGift : 22) + '%</span>';
     mountGiftStill(el.querySelector('.craft-slot-gift'), g.nftModel);
   });
@@ -11729,7 +11992,7 @@ function craftSlotClick(i) {
   const pick = document.getElementById('craftPick');
   pick.innerHTML = '<div class="craft-pick-h"><span>Выберите NFT</span><button type="button" onclick="this.closest(\'.craft-pick\').classList.remove(\'show\')">Готово</button></div>' +
     (list.length ? '<div class="craft-pick-grid">' + list.map(g =>
-      '<button type="button" class="craft-pick-item" data-ts="' + craftEsc(g.ts) + '" style="background:' + craftEsc(g.nftGradient || '') + '"><div class="craft-pick-gift"></div><span>' + craftEsc(g.nftModelName || '') + '<br>' + craftEsc(g.nftTag || '') + '</span></button>').join('') + '</div>'
+      '<button type="button" class="craft-pick-item" data-ts="' + craftEsc(g.ts) + '" style="background:' + craftEsc(g.nftGradient || '') + '"' + nftPatAttrs(g) + '><div class="craft-pick-gift"></div><span>' + craftEsc(g.nftModelName || '') + '<br>' + craftEsc(g.nftTag || '') + '</span></button>').join('') + '</div>'
       : '<div class="craft-pick-empty">Больше нет подходящих NFT этого подарка.<br>Улучшите ещё подарки или купите NFT на маркете.</div>');
   pick.querySelectorAll('.craft-pick-item').forEach(b => {
     const g = list.find(x => String(x.ts) === b.dataset.ts);
@@ -11774,7 +12037,7 @@ function craftOnResult(m) {
     const box = ov.querySelector('#craftResult');
     if (m.ok && m.gift) {
       const g = m.gift;
-      box.innerHTML = '<div class="craft-res-card" style="background:' + craftEsc(g.nftGradient || '') + '"><div class="craft-res-gift" id="craftResGift"></div></div>' +
+      box.innerHTML = '<div class="craft-res-card" style="background:' + craftEsc(g.nftGradient || '') + '"' + nftPatAttrs(g) + '><div class="craft-res-gift" id="craftResGift"></div></div>' +
         '<div class="craft-res-tier craft-tier craft-' + craftEsc(g.nftCraftTier) + '">' + craftEsc(g.nftCraftTierName || '') + '</div>' +
         '<div class="craft-res-h">' + craftEsc(g.nftModelName || '') + '</div>' +
         '<div class="craft-res-sub">' + craftEsc((g.giftName || '') + ' #' + (g.nftNumber || String(g.nftTag || '').replace(/^#?\D*/, ''))) + ' · фон ' + craftEsc(g.nftGradientName || '') + '</div>' +
@@ -12314,6 +12577,7 @@ function ngShowQr(username, seed) {
         <div class="gvm-trow" id="gvmModelRow" style="display:none"><div class="gvm-tl">Модель</div><div class="gvm-tv" id="gvmModel"></div></div>
         <div class="gvm-trow" id="gvmOwnerRow" style="display:none"><div class="gvm-tl">Владелец</div><div class="gvm-tv" id="gvmOwner"></div></div>
         <div class="gvm-trow" id="gvmBgRow" style="display:none"><div class="gvm-tl">Фон</div><div class="gvm-tv" id="gvmBg"></div></div>
+        <div class="gvm-trow" id="gvmPatRow" style="display:none"><div class="gvm-tl">Узор</div><div class="gvm-tv" id="gvmPat"></div></div>
       </div>
       <div class="gvm-hint" id="gvmHintHidden" style="display:none">Этот подарок скрыт. Видите его только вы.</div>
       <div class="gvm-hint" id="gvmHintSender" style="display:none">Имя отправителя видно только вам.</div>
@@ -12617,6 +12881,12 @@ function ngShowQr(username, seed) {
           <div class="st-pphone" id="stPhone"></div>
           <div class="st-puser" id="stUser"></div>
         </div>
+      </div>
+      <div class="st-gap"></div>
+      <div class="st-group">
+        <div id="stAccts"></div>
+        <div class="st-row" onclick="acctAdd()"><span class="st-ico"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg></span><span class="st-label">Добавить аккаунт</span></div>
+        <div class="st-row" onclick="openRestore()"><span class="st-ico"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 8v4l3 2"/></svg></span><span class="st-label">Восстановить аккаунт</span></div>
       </div>
       <div class="st-gap"></div>
       <div class="st-group">
@@ -13564,7 +13834,7 @@ function giftMarketCard(g, i) {
 function nftLotCard(l, i) {
   const n = l.nft, mine = myUser && l.sellerId === myUser.id;
   return `<div class="vx-nft${vIn()}"${vSt(i)}>
-    <div class="vx-nft-art" style="background:${vEsc(n.nftGradient || 'linear-gradient(135deg,#7a3cf0,#2aabee)')}">${vxStill(n.nftModel || n.giftId, GIFT_FALLBACK_EMOJI[n.giftId] || '✨')}</div>
+    <div class="vx-nft-art" style="background:${vEsc(n.nftGradient || 'linear-gradient(135deg,#7a3cf0,#2aabee)')}"${nftPatAttrs(n)}>${vxStill(n.nftModel || n.giftId, GIFT_FALLBACK_EMOJI[n.giftId] || '✨')}</div>
     <div class="vx-nft-info"><b>${vEsc(n.giftName)} <span>${vEsc(n.nftTag || '')}</span></b>
       <small>${n.nftModelName ? 'Модель ' + vEsc(n.nftModelName) : ''}${n.nftGradientName ? ' · Фон ' + vEsc(n.nftGradientName) : ''}</small>
       <small>Продавец: ${mine ? 'вы' : vEsc(l.sellerName)}</small>
@@ -13576,7 +13846,7 @@ function myNftRow(g) {
   const key = String(g.ts), val = (VLP.listDraft && VLP.listDraft[key]) || '';
   const worn = typeof wornNft !== 'undefined' && wornNft && String(wornNft.ts) === key;
   return `<div class="vx-nft vx-nft-mine">
-    <div class="vx-nft-art" style="background:${vEsc(g.nftGradient || 'linear-gradient(135deg,#7a3cf0,#2aabee)')}">${vxStill(g.nftModel || g.giftId, GIFT_FALLBACK_EMOJI[g.giftId] || '✨')}</div>
+    <div class="vx-nft-art" style="background:${vEsc(g.nftGradient || 'linear-gradient(135deg,#7a3cf0,#2aabee)')}"${nftPatAttrs(g)}>${vxStill(g.nftModel || g.giftId, GIFT_FALLBACK_EMOJI[g.giftId] || '✨')}</div>
     <div class="vx-nft-info"><b>${vEsc(g.giftName)} <span>${vEsc(g.nftTag || '')}</span></b><small>${g.nftModelName ? 'Модель ' + vEsc(g.nftModelName) : ''}${g.nftGradientName ? ' · Фон ' + vEsc(g.nftGradientName) : ''}</small>
       ${worn ? '<small>Сейчас носится — снимите, чтобы продать</small>' : `<div class="vx-nft-sell"><input type="number" min="1" inputmode="numeric" placeholder="Цена в ⭐" value="${vEsc(val)}" oninput="(VLP.listDraft=VLP.listDraft||{})['${key}']=this.value">
         <button class="vx-btn sell sm" onclick="nftList('${key}', this.previousElementSibling.value)">Выставить</button></div>`}</div></div>`;
@@ -15203,7 +15473,7 @@ function openPhotoViewer(imgId) {
   const esc = v => mxEsc(v);
   const fmt = n => Math.round(n).toLocaleString('ru-RU');
   const STAR = () => '<img src="' + STAR_IMG + '" alt="⭐">';
-  const GRAD_OK = /^linear-gradient\([#0-9a-zA-Z,.\s%()-]+\)$/;
+  const GRAD_OK = /^(linear|radial)-gradient\([#0-9a-zA-Z,.\s%()-]+\)$/;
   const NFT_BG = 'linear-gradient(135deg,#6a5acd,#4facfe)';
   const colorOk = c => /^#[0-9a-f]{3,8}$/i.test(c || '') ? c : '#3390ec';
   const P = () => (CZ.st && CZ.st.params) || { upEdge:.92, upMax:.8, upMin:.01, upMinStars:10, rocketK:.12, rocketMin:10, rocketMaxBet:100000 };
@@ -15214,7 +15484,7 @@ function openPhotoViewer(imgId) {
     if (it.kind === 'stars') return '<div class="cz-ic star ' + (cls || '') + '">' + STAR() + '<b>' + fmt(it.amount) + '</b></div>';
     const nft = it.kind === 'nft' || it.isNft;
     const bg = nft ? (GRAD_OK.test(it.nftGradient || '') ? it.nftGradient : NFT_BG) : '';
-    return '<div class="cz-ic ' + (cls || '') + '"' + (bg ? ' style="background:' + bg + '"' : '') + '><div class="cz-still" data-cz-model="' +
+    return '<div class="cz-ic ' + (cls || '') + '"' + (bg ? ' style="background:' + bg + '"' + nftPatAttrs(it) : '') + '><div class="cz-still" data-cz-model="' +
       esc(it.nftModel || it.giftId) + '"></div>' + (nft ? '<i>NFT</i>' : '') + (it.sold ? '<u>SOLD OUT</u>' : '') + '</div>';
   }
   function mount(root) {

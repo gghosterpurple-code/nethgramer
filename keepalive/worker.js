@@ -5,7 +5,7 @@
  *
  * Адрес можно поменять переменной TARGET_URL в настройках Worker.
  */
-const DEFAULT_URL = 'https://nethgram.onrender.com/healthz';
+const DEFAULT_URL = 'https://neth-7cke.onrender.com/healthz';
 const ATTEMPTS = 3;
 const TIMEOUT_MS = 90000; // если сервер всё же спал, он просыпается около минуты
 

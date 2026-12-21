@@ -22,7 +22,9 @@ const UP_MIN_STARS  = 10, MAX_STAKE = 5000000;
 // нельзя ставить, выиграть и получить в казино
 const BANNED        = new Set(['durov_cap',
   // подарки 14.12.2026 — только магазин и бот Gifts
-  'calendar', 'evil_eye', 'electric_skull', 'toy_bear', 'bonded_ring', 'nail_bracelet', 'heart_locket', 'perfume_bottle', 'redo', 'keycap']);
+  'calendar', 'evil_eye', 'electric_skull', 'toy_bear', 'bonded_ring', 'nail_bracelet', 'heart_locket', 'perfume_bottle', 'redo', 'keycap',
+  // 21.12.2026
+  'teddy_bear']);
 const MAX_OPEN      = 10;     // сколько кейсов можно открыть за раз
 const SOLD_MULT     = 300;    // подарок распродан в магазине — в казино он стоит в 300 раз дороже
 const FEED_SIZE     = 15;
@@ -85,6 +87,7 @@ const rnd = () => crypto.randomBytes(6).readUIntBE(0, 6) / 2 ** 48;
 
 module.exports = function createCasino(d) {
   const { users, userGifts, GIFT_DEFS, NFT_MODELS_BY_GIFT, NFT_GRADIENTS, loans, giftStock, giftMarket } = d;
+  const tgNftRoll = d.tgNftRoll || (() => null);
   const defOf = id => GIFT_DEFS.find(x => x.id === id);
   const playable = def => def && !def.hidden && !def.adminOnly && !BANNED.has(def.id);   // можно выиграть
   const stakeable = def => def && !BANNED.has(def.id) && def.price > 0;                    // можно поставить (любой, кроме BANNED)
@@ -153,8 +156,10 @@ module.exports = function createCasino(d) {
       const models = NFT_MODELS_BY_GIFT[def.id];
       const model = models[Math.floor(rnd() * models.length)];
       const gradient = NFT_GRADIENTS[Math.floor(rnd() * NFT_GRADIENTS.length)];
+      // подарки из коллекций Telegram — с настоящими моделью, фоном и узором
+      const look = tgNftRoll(def.id, rnd) || { nftModel:model.id, nftModelName:model.name, nftGradient:gradient.css, nftGradientName:gradient.name };
       const num = d.nextFreeNftNumber(def.id);
-      g = { ...g, isNft:true, nftModel:model.id, nftModelName:model.name, nftGradient:gradient.css, nftGradientName:gradient.name,
+      g = { ...g, isNft:true, ...look,
             nftNumber:num, nftTag:'#' + def.name.replace(/[^a-zA-Z0-9]/g, '') + num,
             nftSerial:'NFT-' + now.toString(36).toUpperCase() + '-' + Math.random().toString(36).slice(2, 6).toUpperCase(),
             nftOwnerId:uid, nftTs:now };

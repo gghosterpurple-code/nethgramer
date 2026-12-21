@@ -4,7 +4,7 @@ const { app, BrowserWindow, shell, Menu, Tray, nativeImage, session } = require(
 const path = require('path');
 const fs = require('fs');
 
-const SERVER_URL = process.env.NETHGRAM_URL || 'https://nethgram.onrender.com';
+const SERVER_URL = process.env.NETHGRAM_URL || 'https://neth-7cke.onrender.com';
 const ORIGIN = new URL(SERVER_URL).origin;
 const ICON = path.join(__dirname, 'build', 'icon.png');
 

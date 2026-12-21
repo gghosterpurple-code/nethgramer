@@ -22,7 +22,7 @@ Render засыпает через 15 минут без запросов. Это
 `keepalive.js` запускается где угодно, где есть Node.js 18+:
 
 ```bash
-TARGET_URL=https://nethgram.onrender.com/healthz node keepalive.js
+TARGET_URL=https://neth-7cke.onrender.com/healthz node keepalive.js
 ```
 
 Для системного cron: `*/14 * * * * node /путь/keepalive.js --once`

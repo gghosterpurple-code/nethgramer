@@ -1,7 +1,7 @@
 {
   "name": "nethgram-desktop",
   "productName": "Nethgram",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Nethgram для Windows",
   "author": "Nethgram",
   "main": "main.js",

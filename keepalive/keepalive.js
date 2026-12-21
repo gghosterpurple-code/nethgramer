@@ -8,7 +8,7 @@
  *
  * Адрес: переменная TARGET_URL. Интервал в минутах: INTERVAL_MIN.
  */
-const URL_TO_PING = process.env.TARGET_URL || 'https://nethgram.onrender.com/healthz';
+const URL_TO_PING = process.env.TARGET_URL || 'https://neth-7cke.onrender.com/healthz';
 const INTERVAL_MIN = Number(process.env.INTERVAL_MIN) || 14;
 
 async function ping() {

@@ -15,11 +15,11 @@ android {
         applicationId "com.nethgram.app"
         minSdk 26
         targetSdk 35
-        versionCode 2
-        versionName "1.1"
+        versionCode 3
+        versionName "1.2"
 
         // Адрес мессенджера. Если сайт переедет, поменяйте только эту строку.
-        buildConfigField "String", "SERVER_URL", '"https://nethgram.onrender.com"'
+        buildConfigField "String", "SERVER_URL", '"https://neth-7cke.onrender.com"'
     }
 
     buildFeatures {

@@ -33,6 +33,9 @@ const verifiedPhones = new Map();   // цифры номера -> до како�
 const pwdAttempts    = new Map();   // цифры номера -> { n, lockUntil }
 const CLOUD_PWD_MIN = 4, CLOUD_PWD_MAX = 128;
 const CODE_VALID_MS = 10 * 60 * 1000, PWD_MAX_TRIES = 5, PWD_LOCK_MS = 5 * 60 * 1000;
+// восстановление аккаунта через администратора: id аккаунта -> { code, exp, tries, sentAt }
+const restoreCodes = new Map();
+const RESTORE_VALID_MS = 30 * 60 * 1000, RESTORE_MAX_TRIES = 5, RESTORE_COOLDOWN_MS = 60 * 1000;
 function hashCloudPwd(pwd, saltHex) {
   return crypto.scryptSync(String(pwd), Buffer.from(saltHex, 'hex'), 32).toString('hex');
 }
@@ -140,6 +143,7 @@ const GIFT_DEFS = [
   { id:'perfume_bottle', name:'Perfume Bottle', price:25000, stock:5,  limited:true },
   { id:'redo',           name:'Redo',           price:5000,  stock:10, limited:true },
   { id:'keycap',         name:'Keycap',         price:1500,  stock:20, limited:true },
+  { id:'teddy_bear',     name:'Teddy Bear',     price:15,    stock:5,  limited:true },   // 21.12.2026: улучшения пока нет, в казино нет
   { id:'test_gift_1', name:'Test Gift 1', price:10,    stock:5,     limited:true,  adminOnly:true },
   { id:'test_gift_2', name:'Test Gift 2', price:15,    stock:10,    limited:true,  adminOnly:true },
   { id:'test_nft',    name:'Test NFT',    price:1500,  stock:50,    limited:true,  adminOnly:true },
@@ -147,6 +151,9 @@ const GIFT_DEFS = [
   { id:'Shard_test',  name:'Shard test',  price:999,   stock:25,    limited:true,  adminOnly:true },
   { id:'Test_flower', name:'Flower test', price:1200,  stock:25,    limited:true,  adminOnly:true },
 ];
+
+// подарки, которые пока нельзя превратить в NFT
+const NO_UPGRADE = new Set(['teddy_bear']);
 
 const GIFT_PRICES = {};
 const GIFT_NAMES  = {};
@@ -274,6 +281,55 @@ function craftInfo(giftId) {
   return { giftId, perGift: CRAFT_CHANCE_PER_GIFT, max: CRAFT_MAX_GIFTS,
            tiers: tiers.map(t => ({ id:t.id, name:t.name, ru:t.ru, chance: Math.round(t.w / sum * 1000) / 10 })), models };
 }
+
+// ── Настоящие NFT Telegram ──
+// static/tgnft — выгрузка коллекций Telegram (tools/import-tg-nft.js): модели (.tgs), узоры (.svg) и фоны с редкостью.
+// Новые NFT подарков из каталога получают модель, узор и фон оттуда; уже выданные NFT не меняются.
+const TG_NFT = (() => {
+  try {
+    const c = JSON.parse(fs.readFileSync(path.join(STATIC_DIR, 'tgnft', 'catalog.json'), 'utf8'));
+    const n = Object.keys(c.gifts || {}).length;
+    if (n) console.log('[tgnft] коллекций Telegram: ' + n);
+    return c.gifts || {};
+  } catch (e) { return {}; }
+})();
+const tgNftHas = giftId => !!(TG_NFT[giftId] && TG_NFT[giftId].models.length && TG_NFT[giftId].backdrops.length);
+const tgWeighted = (list, rnd) => {
+  let sum = 0; for (const x of list) sum += x.r;
+  let v = rnd() * sum;
+  for (const x of list) { if ((v -= x.r) < 0) return x; }
+  return list[list.length - 1];
+};
+const tgModel = (c, m) => ({ id: 'tg--' + c.c + '--' + m.f, name: m.n });
+const tgBackdrop = b => ({ css: 'radial-gradient(circle,' + b.c + ',' + b.e + ')', name: b.n, pattern: b.p });
+/** Модель, фон и узор Telegram для нового NFT (null — у подарка нет коллекции Telegram).
+ *  pick — заданные вручную (админом) модель/фон/узор: { model, backdrop, pattern } из списков tgNftLists */
+function tgNftRoll(giftId, rnd = Math.random, pick = {}) {
+  if (!tgNftHas(giftId)) return null;
+  const c = TG_NFT[giftId];
+  const m = pick.model || tgWeighted(c.models, rnd);
+  const b = pick.backdrop || tgWeighted(c.backdrops, rnd);
+  const p = pick.pattern || (c.patterns.length ? tgWeighted(c.patterns, rnd) : null);
+  const model = tgModel(c, m), bg = tgBackdrop(b);
+  return {
+    nftModel: model.id, nftModelName: model.name,
+    nftGradient: bg.css, nftGradientName: bg.name,
+    nftPattern: p ? c.c + '/' + p.f : null, nftPatternName: p ? p.n : null, nftPatternColor: p ? bg.pattern : null,
+    nftTg: true,
+  };
+}
+/** Для команды админа: списки, по которым ищутся названия модели, фона и узора */
+const tgNftLists = giftId => {
+  const c = TG_NFT[giftId];
+  if (!tgNftHas(giftId)) return null;
+  return {
+    models: c.models.map(m => ({ id: tgModel(c, m).id, name: m.n, raw: m })),
+    backdrops: c.backdrops.map(b => ({ name: b.n, raw: b })),
+    patterns: c.patterns.map(p => ({ name: p.n, raw: p })),
+  };
+};
+/** Поля NFT, которые описывают его вид (копируются вместе при крафте) */
+const NFT_LOOK_EXTRA = ['nftPattern', 'nftPatternName', 'nftPatternColor', 'nftTg'];
 
 const NFT_GRADIENTS = [
   {name:'Nethgram',   css:'linear-gradient(135deg,#4287f5,#edf0f5)'},
@@ -1140,7 +1196,7 @@ function processLoan(uid) {
   if (taken || pen || first) { scheduleSave(); loanSync(uid); }
 }
 // ── Решения администратора по просроченным кредитам ──
-// Права админа живут только в памяти, поэтому получателей сообщений помним отдельно (прав это не даёт).
+// Админы (кто вошёл через /l) сохраняются здесь и восстанавливаются при загрузке данных.
 // Метка привязана к паролю: после смены ADMIN_PASSWORD старые админы сообщений не получают.
 const loanAdmins = new Map(); // userId -> метка
 const loanAdminMark = uid => crypto.createHmac('sha256', ADMIN_PASSWORD).update('loan:' + uid).digest('hex').slice(0, 8);
@@ -1354,6 +1410,9 @@ function loadVelosipe(d) {
   for (const [k, v] of Object.entries(d.loans || {})) if (v && v.debt > 0) loans.set(k, v);
   for (const [k, v] of Object.entries(d.loanHistory || {})) if (v) loanHistory.set(k, v);
   for (const [k, v] of Object.entries(d.loanAdmins || {})) loanAdmins.set(k, v);
+  // Права админа переживают перезапуск сервера: кто вошёл через /l, остаётся админом,
+  // пока не сменится ADMIN_PASSWORD (метка привязана к паролю) или он не введёт /l с неверным паролем
+  for (const [uid, mark] of loanAdmins) if (mark === loanAdminMark(uid)) nethgramAdminUsers.add(uid);
   if (d.econ && typeof d.econ === 'object') for (const k of Object.keys(econ)) if (typeof d.econ[k] === typeof econ[k] && d.econ[k]) econ[k] = d.econ[k];
   if (Array.isArray(d.nftListings)) { nftListings.length = 0; nftListings.push(...d.nftListings); }
   if (d.giftsBot && typeof d.giftsBot === 'object') Object.assign(gbStore, d.giftsBot);
@@ -1853,7 +1912,7 @@ function unwearIfWorn(uid, ts) {
 }
 // ── Казино: кейсы, ракета, апгрейд (server/casino.js) ──
 const casino = require('./casino')({
-  users, userGifts, giftStock, giftMarket, GIFT_DEFS, NFT_MODELS_BY_GIFT, NFT_GRADIENTS, loans,
+  users, userGifts, giftStock, giftMarket, GIFT_DEFS, NFT_MODELS_BY_GIFT, NFT_GRADIENTS, loans, tgNftRoll, tgNftHas,
   starsOf, trySpendStars, addStarsTo, nextFreeNftNumber, pushGiftUnique, unwearIfWorn,
   scheduleSave: () => scheduleSave(), starsSyncMsg, econFor, safeSend: (ws, o) => safeSend(ws, o),
 });
@@ -2461,7 +2520,8 @@ function handleNethgramBot(text, userId, userAdminAuthorized) {
     if (!isAdmin) return { text: '🔒 Нет доступа.' };
     const NFT_USAGE = '⚠️ Использование: /nft #НазваниеНомер [модель] [фон] [подпись]\n\n' +
       'Примеры:\n/nft #ScaredCat1\n/nft #SpyAgaric7 Shrek Black\n/nft #SpyAgaric7 Prime Night Gold Rush С днём рождения!\n\n' +
-      'Модель и фон можно пропустить знаком «-»: /nft #SpyAgaric7 - Black Привет';
+      'Модель и фон можно пропустить знаком «-»: /nft #SpyAgaric7 - Black Привет\n' +
+      'У подарков из коллекций Telegram после фона можно указать узор: /nft #PlushPepe3 - - Acorn';
     const raw = t.substring(4).trim().replace(/^#/, '');
     // «#SpyAgaric7 модель фон подпись» или «spy agaric 7» (без доп. параметров)
     const m = raw.match(/^(\S*?\D)(\d+)(?:\s+([\s\S]*))?$/) || raw.match(/^(.+?)[\s#№-]*(\d+)$/);
@@ -2484,11 +2544,6 @@ function handleNethgramBot(text, userId, userAdminAuthorized) {
       }
       return null;
     };
-    const giftModels = NFT_MODELS_BY_GIFT[def.id] || [{ id: def.id, name: def.name }];
-    const pickedModel = takeNamed(giftModels);
-    const pickedGradient = takeNamed(NFT_GRADIENTS);
-    const caption = words.join(' ').slice(0, 255);
-
     // Ищем существующий NFT с таким номером у всех пользователей и каналов
     let src = null;
     const pools = [...userGifts.values(), ...channelGifts.values()];
@@ -2496,29 +2551,53 @@ function handleNethgramBot(text, userId, userAdminAuthorized) {
       src = (list || []).find(g => g.isNft && g.giftId === def.id && Number(g.nftNumber) === num);
       if (src) break;
     }
-    // Указанные вручную модель/фон важнее; иначе — как у существующего NFT; иначе — случайно
-    const model = pickedModel
-      || (src && src.nftModel ? { id: src.nftModel, name: src.nftModelName } : giftModels[Math.floor(Math.random() * giftModels.length)]);
-    const gradient = pickedGradient
-      || (src && src.nftGradient ? { css: src.nftGradient, name: src.nftGradientName } : NFT_GRADIENTS[Math.floor(Math.random() * NFT_GRADIENTS.length)]);
+    // Указанные вручную модель/фон(/узор) важнее; иначе — как у существующего NFT; иначе — случайно
+    const tgl = tgNftLists(def.id);
+    let look, pickedModel, pickedGradient, pickedPattern = null;
+    if (tgl) {
+      // коллекция Telegram: модель, фон и узор из выгрузки
+      pickedModel = takeNamed(tgl.models); pickedGradient = takeNamed(tgl.backdrops); pickedPattern = takeNamed(tgl.patterns);
+      const same = src && !pickedModel && !pickedGradient && !pickedPattern;
+      // что не указано — как у существующего NFT из Telegram, иначе случайно
+      const was = src && src.nftTg ? {
+        m: tgl.models.find(x => x.id === src.nftModel), b: tgl.backdrops.find(x => x.name === src.nftGradientName),
+        p: tgl.patterns.find(x => src.nftPattern && src.nftPattern.endsWith('/' + x.raw.f)),
+      } : {};
+      const raw = (picked, old) => (picked || old || {}).raw;
+      look = same ? null : tgNftRoll(def.id, Math.random,
+        { model: raw(pickedModel, was.m), backdrop: raw(pickedGradient, was.b), pattern: raw(pickedPattern, was.p) });
+    }
+    if (!look) {
+      const giftModels = NFT_MODELS_BY_GIFT[def.id] || [{ id: def.id, name: def.name }];
+      if (!tgl) { pickedModel = takeNamed(giftModels); pickedGradient = takeNamed(NFT_GRADIENTS); }
+      const model = pickedModel
+        || (src && src.nftModel ? { id: src.nftModel, name: src.nftModelName } : giftModels[Math.floor(Math.random() * giftModels.length)]);
+      const gradient = pickedGradient
+        || (src && src.nftGradient ? { css: src.nftGradient, name: src.nftGradientName } : NFT_GRADIENTS[Math.floor(Math.random() * NFT_GRADIENTS.length)]);
+      look = { nftModel: model.id, nftModelName: model.name, nftGradient: gradient.css, nftGradientName: gradient.name };
+      if (src && !pickedModel && !pickedGradient) for (const k of NFT_LOOK_EXTRA) if (src[k]) look[k] = src[k];
+    }
+    const caption = words.join(' ').slice(0, 255);
     const now = Date.now();
     const nft = {
       giftId: def.id, giftName: def.name, giftPrice: def.price,
       fromId: 'bot_nethgram', fromName: 'Nethgram Bot', msg: caption,
       ts: now, isNft: true,
-      nftModel: model.id, nftModelName: model.name,
-      nftGradient: gradient.css, nftGradientName: gradient.name,
+      ...look,
       nftNumber: num, nftTag: '#' + def.name.replace(/[^a-zA-Z0-9]/g, '') + num,
       nftSerial: 'NFT-' + now.toString(36).toUpperCase() + '-' + Math.random().toString(36).slice(2, 6).toUpperCase(),
       nftOwnerId: userId, nftTs: now,
     };
+    if (!nft.nftPattern) for (const k of NFT_LOOK_EXTRA) delete nft[k];
     if (!userGifts.has(userId)) userGifts.set(userId, []);
     userGifts.get(userId).push(nft);
     scheduleSave();
+    const how = picked => picked ? '' : src ? ' (как у существующего)' : ' (случайно)';
     return {
       text: '🎁 Отправлен NFT ' + def.name + ' ' + nft.nftTag + '\n' +
-        'Модель: ' + model.name + (pickedModel ? '' : src ? ' (как у существующего)' : ' (случайно)') + '\n' +
-        'Фон: ' + gradient.name + (pickedGradient ? '' : src ? ' (как у существующего)' : ' (случайно)') +
+        'Модель: ' + nft.nftModelName + how(pickedModel) + '\n' +
+        'Фон: ' + nft.nftGradientName + how(pickedGradient) +
+        (nft.nftPatternName ? '\nУзор: ' + nft.nftPatternName + how(pickedPattern) : '') +
         (caption ? '\nПодпись: ' + caption : ''),
       botNft: nft,
     };
@@ -3023,6 +3102,31 @@ const server = http.createServer((req, res) => {
     return;
   }
   if (reqPath.startsWith('/ustickers/') && stickers.serve(reqPath, res)) return;
+  // Модель NFT из Telegram: /gifts/tg--<Коллекция>--<Модель>.json. Файл .tgs — это уже сжатый gzip-ом JSON,
+  // поэтому он уходит как есть, с Content-Encoding: gzip (сервер ничего не распаковывает, трафик минимальный)
+  const tgm = /^\/gifts\/tg--([A-Za-z0-9_-]+?)--([A-Za-z0-9_-]+)\.json$/.exec(reqPath);
+  if (tgm) {
+    const file = path.join(STATIC_DIR, 'tgnft', tgm[1], 'm', tgm[2] + '.tgs');
+    fs.readFile(file, (e, data) => {
+      if (e) { res.writeHead(404); res.end('Not found'); return; }
+      const head = { 'Content-Type': 'application/json', 'Cache-Control': 'public,max-age=31536000,immutable', 'Vary': 'Accept-Encoding',
+        'ETag': '"tg' + data.length.toString(36) + '"', 'Access-Control-Allow-Origin': '*' };
+      if (req.headers['if-none-match'] === head.ETag) { res.writeHead(304, head); res.end(); return; }
+      if (/\bgzip\b/.test(req.headers['accept-encoding'] || '')) {
+        res.writeHead(200, { ...head, 'Content-Encoding': 'gzip', 'Content-Length': data.length }); res.end(req.method === 'HEAD' ? undefined : data); return;
+      }
+      zlib.gunzip(data, (e2, json) => {
+        if (e2) { res.writeHead(500); res.end(); return; }
+        res.writeHead(200, { ...head, 'Content-Length': json.length }); res.end(req.method === 'HEAD' ? undefined : json);
+      });
+    });
+    return;
+  }
+  // Узор NFT из Telegram (SVG одним цветом)
+  const tgp = /^\/tgnft\/([A-Za-z0-9_-]+)\/p\/([A-Za-z0-9_-]+\.svg)$/.exec(reqPath);
+  if (tgp) {
+    sendStaticFile(req, res, path.join(STATIC_DIR, 'tgnft', tgp[1], 'p'), tgp[2], 'image/svg+xml', 'public,max-age=31536000,immutable', 'tgnft/' + tgp[1] + '/p'); return;
+  }
   if (reqPath.startsWith('/gifts/')) {
     sendStaticFile(req, res, path.join(STATIC_DIR, 'gifts'), reqPath, 'application/json', STATIC_CC, 'gifts'); return;
   }
@@ -3285,6 +3389,50 @@ server.on('upgrade', (req, socket) => {
           break;
         }
         send({ type:'code_ok', existing: !!exUser, hasPassword: !!(exUser && exUser.cloudPwd) });
+        break;
+      }
+
+      // ── Восстановление аккаунта: код уходит администраторам в бот Nethgram, они передают его владельцу лично ──
+      case 'restore_request': {
+        const acc = findUserByPhone(msg.phone);
+        if (!acc) { send({ type:'restore_error', text:'Аккаунт с этим номером не найден.' }); break; }
+        const prev = restoreCodes.get(acc.id);
+        if (prev && prev.sentAt > Date.now() - RESTORE_COOLDOWN_MS) {
+          send({ type:'restore_sent', again:true, wait: Math.ceil((prev.sentAt + RESTORE_COOLDOWN_MS - Date.now()) / 1000) });
+          break;
+        }
+        const code = String(crypto.randomInt(100000, 1000000));
+        restoreCodes.set(acc.id, { code, exp: Date.now() + RESTORE_VALID_MS, tries: 0, sentAt: Date.now() });
+        const who = userId && users.get(userId);
+        const text = '🔑 ЗАПРОС НА ВОССТАНОВЛЕНИЕ АККАУНТА\n\nАккаунт: ' + loanName(acc.id) + '\nНомер: ' + (acc.phone || '—') +
+          '\nЗапросил: ' + (who ? loanName(who.id) + (who.phone ? ', ' + who.phone : '') : 'с экрана входа (без аккаунта)') +
+          '\n\nКод: ' + code + '\nДействует ' + Math.round(RESTORE_VALID_MS / 60000) + ' минут.\n\nПередайте код владельцу лично, только если уверены, что это он.';
+        const admins = loanAdminIds();
+        admins.forEach(a => botNotify(a, text));
+        console.log('[restore] код для ' + (acc.phone || acc.id) + ': ' + code + ' (админов получили: ' + admins.length + ')');
+        send({ type:'restore_sent' });
+        break;
+      }
+
+      case 'restore_verify': {
+        const acc = findUserByPhone(msg.phone);
+        const rec = acc && restoreCodes.get(acc.id);
+        if (!rec || rec.exp < Date.now()) { send({ type:'restore_error', text:'Код устарел или не запрашивался. Запросите новый.' }); break; }
+        if (String(msg.code || '').trim() !== rec.code) {
+          if (++rec.tries >= RESTORE_MAX_TRIES) { restoreCodes.delete(acc.id); send({ type:'restore_error', text:'Слишком много неверных попыток. Запросите новый код.' }); }
+          else send({ type:'restore_error', text:'Неверный код. Осталось попыток: ' + (RESTORE_MAX_TRIES - rec.tries) + '.' });
+          break;
+        }
+        if (msg.password && !validCloudPwd(msg.password)) {
+          send({ type:'restore_error', text:'Новый облачный пароль: от ' + CLOUD_PWD_MIN + ' символов.' });
+          break;
+        }
+        restoreCodes.delete(acc.id);
+        if (msg.password) { acc.cloudPwd = makeCloudPwd(msg.password); pwdAttempts.delete(phoneDigits(acc.phone)); }
+        const token = issueToken(acc);
+        scheduleSave();
+        loanAdminIds().forEach(a => botNotify(a, '✅ Аккаунт ' + loanName(acc.id) + ' (' + (acc.phone || '—') + ') восстановлен по коду' + (msg.password ? ', облачный пароль изменён.' : '.')));
+        send({ type:'restore_ok', session: { phone: acc.phone, name: acc.name || '', initials: acc.initials || '', username: acc.username || null, avatarUrl: null, token } });
         break;
       }
 
@@ -4165,6 +4313,7 @@ server.on('upgrade', (req, socket) => {
               const tData = { isNftTransfer:true, giftId:nft.giftId, giftName:nft.giftName, giftPrice:nft.giftPrice,
                 nftTs:nft.ts, nftTag:nft.nftTag, nftNumber:nft.nftNumber, nftSerial:nft.nftSerial, nftModel:nft.nftModel,
                 nftModelName:nft.nftModelName, nftGradient:nft.nftGradient, nftGradientName:nft.nftGradientName,
+                nftPattern:nft.nftPattern, nftPatternName:nft.nftPatternName, nftPatternColor:nft.nftPatternColor,
                 fromId:'bot_nethgram', fromName:'Nethgram Bot', toId:userId, toName:me ? me.name : '', message: nft.msg || '' };
               const nMsg = botReply('bot_nethgram', JSON.stringify(tData));
               const nKey = chatKey(userId, 'bot_nethgram');
@@ -4566,7 +4715,8 @@ server.on('upgrade', (req, socket) => {
         const idx = gifts.findIndex(g => g.ts == msg.giftTs && !g.isNft);
         if (idx === -1) { upFail('Подарок не найден'); break; }
         const g = gifts[idx];
-        if (upCh && !NFT_MODELS_BY_GIFT[g.giftId]) { upFail('Этот подарок нельзя улучшить'); break; }
+        if (NO_UPGRADE.has(g.giftId)) { upFail('Этот подарок пока нельзя улучшить'); break; }
+        if (upCh && !NFT_MODELS_BY_GIFT[g.giftId] && !tgNftHas(g.giftId)) { upFail('Этот подарок нельзя улучшить'); break; }
         // Deduct stars (при улучшении подарка канала платит админ, который нажал кнопку)
         const upgradeCost = Math.ceil((g.giftPrice || 0) * 0.15);
         if (!trySpendStars(userId, upgradeCost, 'upgrade')) { upFail('Недостаточно звёзд для улучшения!'); break; }
@@ -4577,14 +4727,15 @@ server.on('upgrade', (req, socket) => {
           const curStock = giftStock.get(g.giftId);
           if (curStock !== null && curStock > 0) giftStock.set(g.giftId, curStock - 1);
         }
+        // подарки из коллекций Telegram получают настоящие модель, фон и узор; остальные — как раньше
         const models = NFT_MODELS_BY_GIFT[g.giftId] || NFT_MODELS_BY_GIFT.scared_cat;
         const model = models[Math.floor(Math.random() * models.length)];
         const gradient = NFT_GRADIENTS[Math.floor(Math.random() * NFT_GRADIENTS.length)];
+        const look = tgNftRoll(g.giftId) || { nftModel:model.id, nftModelName:model.name, nftGradient:gradient.css, nftGradientName:gradient.name };
         const nftNumber = nextFreeNftNumber(g.giftId);
         const tagBase = (g.giftName || g.giftId).replace(/[^a-zA-Z0-9]/g, '');
         gifts[idx] = {
-          ...g, isNft:true, nftModel:model.id, nftModelName:model.name,
-          nftGradient:gradient.css, nftGradientName:gradient.name,
+          ...g, isNft:true, ...look,
           nftSerial:'NFT-' + Date.now().toString(36).toUpperCase() + '-' + Math.random().toString(36).slice(2,6).toUpperCase(),
           nftNumber, nftTag:'#' + tagBase + nftNumber, nftOwnerId: upCh ? upCh.id : userId, nftOwnerChannel: !!upCh, nftTs:Date.now(),
         };
@@ -4636,6 +4787,7 @@ server.on('upgrade', (req, socket) => {
           result = {
             ...first, nftModel: model.id, nftModelName: model.name,
             nftGradient: bgFrom.nftGradient, nftGradientName: bgFrom.nftGradientName,
+            ...Object.fromEntries(NFT_LOOK_EXTRA.map(k => [k, bgFrom[k] || undefined])),
             nftCraftTier: tier.id, nftCraftTierName: tier.name, nftCraftTs: Date.now(), nftCraftedFrom: picked.length,
             nftSerial: 'NFT-' + Date.now().toString(36).toUpperCase() + '-' + crypto.randomBytes(2).toString('hex').toUpperCase(),
             hidden: false,
@@ -4696,6 +4848,7 @@ server.on('upgrade', (req, socket) => {
             const tData = { isNftTransfer:true, giftId:nft.giftId, giftName:nft.giftName, giftPrice:nft.giftPrice,
               nftTs:nft.ts, nftTag:nft.nftTag, nftNumber:nft.nftNumber, nftSerial:nft.nftSerial, nftModel:nft.nftModel,
               nftModelName:nft.nftModelName, nftGradient:nft.nftGradient, nftGradientName:nft.nftGradientName,
+                nftPattern:nft.nftPattern, nftPatternName:nft.nftPatternName, nftPatternColor:nft.nftPatternColor,
               fromId:userId, fromName:srcName, toId, toName:targetUser.name };
             const tMsg = { id:genId(), from:userId, text:JSON.stringify(tData), time:timeNow(), ts:Date.now() };
             const tKey = chatKey(userId, toId);
