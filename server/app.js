@@ -147,6 +147,7 @@ const GIFT_DEFS = [
   { id:'redo',           name:'Redo',           price:5000,  stock:10, limited:true },
   { id:'keycap',         name:'Keycap',         price:1500,  stock:20, limited:true },
   { id:'teddy_bear',     name:'Teddy Bear',     price:15,    stock:5,  limited:true },   // 21.12.2026: улучшения пока нет, в казино нет
+  { id:'ion_gem',        name:'Ion Gem',        price:500,   stock:8,  limited:true },   // 21.12.2026: улучшение есть, в казино нет
   { id:'test_gift_1', name:'Test Gift 1', price:10,    stock:5,     limited:true,  adminOnly:true },
   { id:'test_gift_2', name:'Test Gift 2', price:15,    stock:10,    limited:true,  adminOnly:true },
   { id:'test_nft',    name:'Test NFT',    price:1500,  stock:50,    limited:true,  adminOnly:true },
@@ -250,6 +251,8 @@ const NFT_MODELS_BY_GIFT = {
     {id:'redo_satoshi',name:'Satoshi'},{id:'redo_supernova',name:'Supernova'},{id:'redo_tiger',name:'Tiger'},
     {id:'redo_turtle_ninja',name:'Turtle Ninja'},
   ],
+  // пока нет выгрузки коллекции Ion Gem из Telegram — модель сама анимация подарка, фоны обычные
+  ion_gem: [{id:'ion_gem',name:'Ion Gem'}],
   calendar: [
     {id:'calendar_anniversary',name:"Anniversary"},{id:'calendar_anno_domini',name:"Anno Domini"},{id:'calendar_april_fools',name:"April Fools"},
     {id:'calendar_black_suede',name:"Black Suede"},{id:'calendar_deadline',name:"Deadline"},{id:'calendar_fawkes_night',name:"Fawkes Night"},
