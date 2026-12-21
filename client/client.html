@@ -16301,36 +16301,9 @@ function stRingState(uid) {
 }
 
 // ── Лента над списком чатов ──
-function stEnsureBar() {
-  let bar = document.getElementById('storiesBar');
-  if (!bar) {
-    const list = document.getElementById('chatsList');
-    if (!list) return null;
-    bar = document.createElement('div');
-    bar.id = 'storiesBar'; bar.className = 'st-bar';
-    list.parentNode.insertBefore(bar, list);
-  }
-  return bar;
-}
 function stRenderBar() {
-  const bar = stEnsureBar(); if (!bar || !myUser) return;
-  const q = (document.getElementById('sSearch') || {}).value || '';
-  bar.hidden = !!q.trim();
-  const me = stMe(), groups = stLiveGroups();
-  const mine = groups.find(g => g.owner.id === me);
-  const others = groups.filter(g => g.owner.id !== me)
-    .sort((a, b) => (b.stories.some(s => !s.seen) - a.stories.some(s => !s.seen)) || (b.stories[b.stories.length - 1].ts - a.stories[a.stories.length - 1].ts));
-  let h = '<div class="st-item' + (mine ? '' : ' none') + '" data-uid="' + me + '" onclick="stMyClick(event)">' +
-    '<div class="st-ring ' + (mine ? 'seen' : 'none') + '"><div class="st-ava" style="background:' + stAvaBg({ id: me }) + '">' + stAvaHtml({ id: me }) + '</div></div>' +
-    '<span class="st-plus" onclick="event.stopPropagation();stPick()">+</span>' +
-    '<div class="st-name">' + (mine ? 'Ваша история' : 'Добавить') + '</div></div>';
-  for (const g of others) {
-    const uns = g.stories.some(s => !s.seen), o = stOwner(g.owner);
-    h += '<div class="st-item' + (uns ? ' unseen' : '') + '" data-uid="' + stEsc(o.id) + '" onclick="stOpenFeed(\'' + stEsc(o.id) + '\')">' +
-      '<div class="st-ring ' + (uns ? 'unseen' : 'seen') + '"><div class="st-ava" style="background:' + stAvaBg(o) + '">' + stAvaHtml(o) + '</div></div>' +
-      '<div class="st-name">' + stEsc(String(o.name || '').split(' ')[0]) + '</div></div>';
-  }
-  bar.innerHTML = h;
+  // Лента кружков над списком чатов убрана — остаются только кольца на аватарках
+  const old = document.getElementById('storiesBar'); if (old) old.remove();
   stRefreshRings();
 }
 function stMyClick() {
