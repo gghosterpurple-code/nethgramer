@@ -149,6 +149,7 @@ const GIFT_DEFS = [
   { id:'keycap',         name:'Keycap',         price:1500,  stock:20, limited:true },
   { id:'teddy_bear',     name:'Teddy Bear',     price:15,    stock:5,  limited:true },   // 21.12.2026: улучшения пока нет, в казино нет
   { id:'ion_gem',        name:'Ion Gem',        price:500,   stock:8,  limited:true },   // 21.12.2026: улучшение есть, в казино нет
+  { id:'new_year_snake', name:'New Year Snake', price:10,    stock:1,  limited:true },   // 22.12.2026: улучшения нет, в казино нет
   { id:'test_gift_1', name:'Test Gift 1', price:10,    stock:5,     limited:true,  adminOnly:true },
   { id:'test_gift_2', name:'Test Gift 2', price:15,    stock:10,    limited:true,  adminOnly:true },
   { id:'test_nft',    name:'Test NFT',    price:1500,  stock:50,    limited:true,  adminOnly:true },
@@ -476,6 +477,7 @@ const stickerPacks = new Map();   // uid -> [id] — «Мои стикеры»
 // Фото из переписки хранятся отдельно (server/media.js), в сообщении — ссылка /media/<id>
 const media = require('./media')({ storage, dataDir: path.dirname(storage.DATA_FILE) });
 const wordStore = {}; // бот «Угадай слово» (@word): игры, статистика (server/wordbot.js)
+const mineStore = {}; // бот «Шахта» (@mine): кликер и дуэли (server/minebot.js)
 const gbStore = {};   // бот Gifts: known — известные подарки, muted, daily (server/giftsbot.js)
 const marketStore = { listings:[], sold:[] }; // маркетплейс номеров и юзернеймов (server/market.js)
 const nftListings = [];            // [{id, sellerId, sellerName, price, ts, nft}]
@@ -1407,7 +1409,7 @@ function serializeVelosipe() {
   const mapObj = m => { const o = {}; for (const [k, v] of m) o[k] = v; return o; };
   const assets = {}; for (const [id, a] of assetsMarket) assets[id] = a;
   return { market:velosipe, users:mapObj(userVelosipe), trades:mapObj(velosipeTrades), positions:mapObj(userPositions), assets, news:marketNews,
-           giftMarket:mapObj(giftMarket), gmDropAt, econ, loans:mapObj(loans), loanHistory:mapObj(loanHistory), loanAdmins:mapObj(loanAdmins), nftListings, market2:marketStore, giftsBot:gbStore, wordBot:wordStore, assetScaleVer, nsc:mapObj(userNsc), walletTx:mapObj(walletTx), nscDeposits:mapObj(nscDeposits) };
+           giftMarket:mapObj(giftMarket), gmDropAt, econ, loans:mapObj(loans), loanHistory:mapObj(loanHistory), loanAdmins:mapObj(loanAdmins), nftListings, market2:marketStore, giftsBot:gbStore, wordBot:wordStore, mineBot:mineStore, assetScaleVer, nsc:mapObj(userNsc), walletTx:mapObj(walletTx), nscDeposits:mapObj(nscDeposits) };
 }
 function loadVelosipe(d) {
   if (!d) return;
@@ -1429,6 +1431,7 @@ function loadVelosipe(d) {
   if (Array.isArray(d.nftListings)) { nftListings.length = 0; nftListings.push(...d.nftListings); }
   if (d.giftsBot && typeof d.giftsBot === 'object') Object.assign(gbStore, d.giftsBot);
   if (d.wordBot && typeof d.wordBot === 'object') Object.assign(wordStore, d.wordBot);
+  if (d.mineBot && typeof d.mineBot === 'object') Object.assign(mineStore, d.mineBot);
   if (d.market2) { marketStore.listings = Array.isArray(d.market2.listings) ? d.market2.listings : []; marketStore.sold = Array.isArray(d.market2.sold) ? d.market2.sold : []; }
   for (const [k, v] of Object.entries(d.nsc || {})) { const n = Number(v); if (Number.isFinite(n) && n > 0) userNsc.set(k, Math.floor(n)); }
   for (const [k, v] of Object.entries(d.walletTx || {})) if (Array.isArray(v)) walletTx.set(k, v);
@@ -2030,6 +2033,19 @@ const giftsBot = require('./giftsbot')({ users, GIFT_DEFS, giftStock, userGifts,
 // Скрытый бот «Угадай слово»: +1111 / @word — только через поиск
 const wordBot = require('./wordbot')({ users, store:wordStore, botReply, pushBotMsg, chatKey, addStarsTo, econFor, starsSyncMsg,
   scheduleSave: () => scheduleSave(), safeSend: (ws, o) => safeSend(ws, o) });
+// Скрытый бот «Шахта»: кликер + дуэли (+2222 / @mine), открывается из каталога @bots
+const mineBot = require('./minebot')({ users, store:mineStore, messages, botReply, pushBotMsg, chatKey, addStarsTo, econFor, starsSyncMsg, genId, pushNotify,
+  findUser: q => { q = String(q || '').toLowerCase(); return [...users.values()].find(u => u.username && u.username.toLowerCase() === q) || findUserByPremiumUsername(q); },
+  scheduleSave: () => scheduleSave(), safeSend: (ws, o) => safeSend(ws, o), isSocketOpen: ws => isSocketOpen(ws) });
+// Каталог ботов @bots (виден всем в списке чатов)
+const botsBot = require('./botsbot')({ users, botReply, pushBotMsg, chatKey, scheduleSave: () => scheduleSave(), safeSend: (ws, o) => safeSend(ws, o),
+  list: () => [
+    { bot:mineBot.BOT, emoji:'⛏', about:'Кликер: копайте монеты, нанимайте шахтёров и вызывайте друзей на дуэли. Монеты меняются на ⭐.' },
+    { bot:wordBot.BOT, emoji:'🟩', about:'Игра «5 букв»: угадайте слово за 6 попыток и получите ⭐.' },
+    { bot:BOTS.gifts, emoji:'🎁', about:'Подарки оптом, новинки магазина и статистика подарков.' },
+    { bot:BOTS.random, emoji:'🎲', about:'Розыгрыши в каналах и рандомайзер.' },
+    { bot:BOTS.simpson, emoji:'🍩', about:'Цитаты Гомера Симпсона — напишите /commands.' },
+  ] });
 // Истории (server/stories.js): «контакт» — тот, с кем есть личная переписка
 const stories = require('./stories')({ users, store:storyStore, genId, scheduleSave: () => scheduleSave(),
   isContact: (a, b) => { const l = messages.get(chatKey(a, b)); return !!(l && l.length); },
@@ -3341,6 +3357,7 @@ server.on('upgrade', (req, socket) => {
     if (casino.handle(userId, msg, send)) return;
     if (market.handle(userId, msg, send)) return;
     if (wordBot.handle(userId, msg)) return;
+    if (mineBot.handle(userId, msg)) return;
     if (giftsBot.handle(userId, msg)) return;
     if (stories.handle(userId, msg, send)) return;
     if (channelBoosts.handle(userId, msg, send)) return;
@@ -3634,7 +3651,7 @@ server.on('upgrade', (req, socket) => {
           chatPeers.push({ id: peer, last: { text: last.text || '', time: last.time || '', ts: last.ts || 0, from: last.from, type: last.type || null } });
         }
         send({ type:'my_chats', channels: myChannels, users: allUsers, chatPeers, giftStock: stockObj, giftRestock: restockView(),
-          hiddenBots: wordBot.hasChat(userId, messages) ? [{ ...wordBot.BOT }] : [] });
+          hiddenBots: [wordBot.hasChat(userId, messages) && { ...wordBot.BOT }, mineBot.hasChat(userId) && { ...mineBot.BOT }].filter(Boolean) });
 
         // Legacy-compatible payload with channel messages
         const channelsWithMessages = myChannels.map(ch => ({
@@ -3696,6 +3713,7 @@ server.on('upgrade', (req, socket) => {
           }
         }
         if (wordBot.matches(qRaw)) results.unshift({ ...wordBot.BOT });
+        if (mineBot.matches(qRaw)) results.unshift({ ...mineBot.BOT });
         // Каналы
         const chResults = [...channels.values()]
           .filter(ch => !ch.isPrivate && (ch.name.toLowerCase().includes(q) || normUn(ch.username).includes(q)))
@@ -4230,6 +4248,11 @@ server.on('upgrade', (req, socket) => {
         if (toId === wordBot.BOT_ID) {
           pushBotMsg(chatKey(userId, wordBot.BOT_ID), newMsg);
           wordBot.onMessage(userId, msg.text);
+          break;
+        }
+        if (toId === mineBot.BOT_ID || toId === botsBot.BOT_ID) {
+          pushBotMsg(chatKey(userId, toId), newMsg);
+          (toId === mineBot.BOT_ID ? mineBot : botsBot).onMessage(userId, msg.text);
           break;
         }
 

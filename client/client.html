@@ -3816,6 +3816,12 @@ html.dark .gb-b{background:rgba(160,140,255,.16);color:#b3a4ff}
 .gb-b:hover{background:rgba(123,92,255,.2)}
 .gb-b:active{transform:scale(.95)}
 .gb-b.busy{opacity:.55}
+.gb-b.mb-b{background:rgba(255,179,0,.16);color:#a86400}
+html.dark .gb-b.mb-b{background:rgba(255,193,7,.16);color:#ffcc66}
+.gb-b.mb-b.mb-dig{padding:14px 8px;font-size:16px;font-weight:700;background:linear-gradient(135deg,#ffb300,#ff8f00);color:#fff;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+.gb-b.mb-b.mb-dig:active{transform:scale(.93)}
+.gb-b.bb-b{background:rgba(9,132,227,.12);color:#0984e3}
+html.dark .gb-b.bb-b{background:rgba(116,185,255,.16);color:#74b9ff}
 
 /* Apple-эмодзи */
 img.ae-emoji{display:inline-block;width:1.25em;height:1.25em;margin:0 .05em;vertical-align:-.27em;object-fit:contain;-webkit-user-drag:none}
@@ -4778,6 +4784,22 @@ const BOTS = [
     unread: 0,
     messages: [],
   },
+  {
+    id: 'bot_bots',
+    name: 'Боты Nethgram',
+    username: '@bots',
+    verifiedOrg: 'Nethgram',
+    desc: 'Каталог ботов: игры, подарки и розыгрыши',
+    type: 'bot',
+    initials: '🤖',
+    color: 'linear-gradient(135deg,#00b894,#0984e3)',
+    online: true,
+    status: 'бот',
+    lastMsg: '⛏ Новый бот «Шахта»: кликер и дуэли — нажмите /start',
+    time: '',
+    unread: 1,
+    messages: [],
+  },
 ];
 
 const SIMPSON_CMDS = {
@@ -5501,6 +5523,11 @@ function handleWS(msg) {
 
     case 'push_token': {
       try { if (window.NethgramNative) NethgramNative.postMessage(JSON.stringify({ type: 'push_token', token: msg.token })); } catch (e) {}
+      break;
+    }
+
+    case 'bot_msg_update': {
+      botMsgUpdate(msg);
       break;
     }
 
@@ -6882,6 +6909,7 @@ function appendMsg(area, msg, c, i) {
 
   const row = document.createElement('div');
   row.className = 'msg-row ' + (isOut ? 'out' : 'in');
+  if (msg.id) row.dataset.mid = msg.id;
 
   let avaHtml = '';
   if (!isOut && c.type !== 'user') {
@@ -6940,11 +6968,42 @@ function gbCard(msg) {
   return '<div class="gb-card"><div class="gb-still" data-gb="' + mxEsc(msg.gbGift) + '"></div>' +
     (g ? '<div class="gb-cap"><b>' + mxEsc(g.name) + '</b><span><img src="' + STAR_IMG + '" alt="">' + g.price.toLocaleString('ru-RU') + '</span></div>' : '') + '</div>';
 }
+const KB_BOTS = new Set(['bot_gifts', 'bot_word', 'bot_mine', 'bot_bots']);
 function gbButtons(msg) {
-  if ((msg.from !== 'bot_gifts' && msg.from !== 'bot_word') || !Array.isArray(msg.kb) || !msg.kb.length) return '';
-  return '<div class="gb-kb">' + msg.kb.map(row => '<div class="gb-kr">' + (Array.isArray(row) ? row : []).map(b =>
-    '<button type="button" class="gb-b' + (msg.from === 'bot_word' ? ' wb-b' : '') + '" data-b="' + mxEsc(msg.from) + '" data-d="' + mxEsc(b.data || '') + '"' + (b.confirm ? ' data-c="' + mxEsc(b.confirm) + '"' : '') +
+  if (!KB_BOTS.has(msg.from) || !Array.isArray(msg.kb) || !msg.kb.length) return '';
+  const cls = msg.from === 'bot_word' ? ' wb-b' : msg.from === 'bot_mine' ? ' mb-b' : msg.from === 'bot_bots' ? ' bb-b' : '';
+  return '<div class="gb-kb">' + msg.kb.map(row => '<div class="gb-kr">' + (Array.isArray(row) ? row : []).map(b => b.open
+    ? '<button type="button" class="gb-b' + cls + '" data-o="' + mxEsc(JSON.stringify(b.open)) + '" onclick="event.stopPropagation();gbOpenBot(this)">' + mxEsc(b.text || '') + '</button>'
+    : '<button type="button" class="gb-b' + cls + (/^m:(dig|dd:)/.test(b.data || '') ? ' mb-dig' : '') + '" data-b="' + mxEsc(msg.from) + '" data-m="' + mxEsc(msg.id || '') + '" data-d="' + mxEsc(b.data || '') + '"' + (b.confirm ? ' data-c="' + mxEsc(b.confirm) + '"' : '') +
     ' onclick="event.stopPropagation();gbPress(this)">' + mxEsc(b.text || '') + '</button>').join('') + '</div>').join('') + '</div>';
+}
+/** Кнопка каталога @bots: открыть чат с ботом (если его ещё нет в списке — добавить) */
+function gbOpenBot(btn) {
+  let b; try { b = JSON.parse(btn.dataset.o); } catch (e) { return; }
+  if (!b || !/^bot_[a-z0-9_]+$/.test(b.id)) return;
+  let c = contacts.get(b.id);
+  if (!c) { c = { ...b, online: true, messages: [], lastMsg: '', time: '', unread: 0, hasChat: true }; contacts.set(b.id, c); wsSend({ type:'get_history', withId:b.id }); }
+  c.hasChat = true;
+  openChat(b.id);
+  // у ботов-игр с пустым чатом сразу показываем меню
+  if (!(c.messages || []).length && (b.id === 'bot_mine' || b.id === 'bot_word')) setTimeout(() => {
+    if (!(c.messages || []).length) wsSend({ type:'send_message', toId:b.id, text:'/start' });
+  }, 700);
+}
+/** Бот обновил своё сообщение (кликер, дуэль) — меняем только эту строку, без перерисовки чата */
+function botMsgUpdate(msg) {
+  const c = contacts.get(msg.chatId); if (!c) return;
+  const m = (c.messages || []).find(x => x.id === msg.msgId); if (!m) return;
+  m.text = String(msg.text || ''); m.kb = Array.isArray(msg.kb) ? msg.kb : [];
+  c.lastMsg = previewCut(chatPreviewText(m.text));
+  if (activeId !== c.id) return;
+  const area = document.getElementById('msgsArea') || document.querySelector('.msgs-area');
+  const row = area && [...area.querySelectorAll('.msg-row[data-mid]')].find(r => r.dataset.mid === m.id);
+  const bub = row && row.querySelector('.bubble');
+  if (!bub) return;
+  const meta = bub.querySelector('.bmeta');
+  bub.innerHTML = linkifyText(m.text).replace(/\n/g, '<br>') + gbButtons(m);
+  if (meta) bub.appendChild(meta);
 }
 function gbMount(row) {
   row.querySelectorAll('.gb-still[data-gb]').forEach(el => {
@@ -6955,9 +7014,11 @@ function gbMount(row) {
 }
 function gbPress(btn) {
   if (btn.dataset.c && !confirm(btn.dataset.c)) return;
-  btn.classList.add('busy');
-  setTimeout(() => btn.classList.remove('busy'), 900);
-  if (!wsSend({ type:'gb_cb', data:btn.dataset.d, bot:btn.dataset.b || 'bot_gifts' })) showToast('Нет соединения', 'Попробуйте ещё раз', '⚠️', '#e74c3c');
+  if (!btn.classList.contains('mb-dig')) {
+    btn.classList.add('busy');
+    setTimeout(() => btn.classList.remove('busy'), 900);
+  }
+  if (!wsSend({ type:'gb_cb', data:btn.dataset.d, bot:btn.dataset.b || 'bot_gifts', mid:btn.dataset.m || '' })) showToast('Нет соединения', 'Попробуйте ещё раз', '⚠️', '#e74c3c');
 }
 
 // Кнопки решений по просроченному кредиту (видит только админ в чате с ботом)
@@ -7279,6 +7340,12 @@ const WORD_CMDS = [
   { name: '/stats', desc: 'Статистика' },
   { name: '/rules', desc: 'Правила' },
 ];
+const MINE_CMDS = [
+  { name: '/start', desc: 'Шахта: копать и улучшения' },
+  { name: '/duel', desc: 'Вызвать на дуэль: /duel @ник ставка' },
+  { name: '/duels', desc: 'Дуэли со случайным соперником' },
+  { name: '/top', desc: 'Лучшие шахтёры и дуэлянты' },
+];
 const NETHGRAM_CMDS = [
   { name: '/l', desc: 'Авторизация: /l [пароль]' },
   { name: '/mail', desc: '🔒 Рассылка всем: /mail [текст]' },
@@ -7294,7 +7361,7 @@ function handleCmdSuggest(val, c) {
   const panel = document.getElementById('cmdPanel');
   if (!panel) return;
   if (!val.startsWith('/')) { hideCmdPanel(); return; }
-  const cmds = c.id === 'bot_word' ? WORD_CMDS : c.id === 'bot_gifts' ? [] : c.type === 'bot' ? CMD_LIST : NETHGRAM_CMDS;
+  const cmds = c.id === 'bot_word' ? WORD_CMDS : c.id === 'bot_mine' ? MINE_CMDS : (c.id === 'bot_gifts' || c.id === 'bot_bots') ? [] : c.type === 'bot' ? CMD_LIST : NETHGRAM_CMDS;
   const filtered = cmds.filter(cmd => cmd.name.startsWith(val));
   if (!filtered.length) { hideCmdPanel(); return; }
   panel.innerHTML = filtered.map(cmd => `
@@ -8313,6 +8380,7 @@ const GIFTS = [
   { id:'keycap',         name:'Keycap',         price:1500,  stock:20, limited:true },
   { id:'teddy_bear',     name:'Teddy Bear',     price:15,    stock:5,  limited:true },
   { id:'ion_gem',        name:'Ion Gem',        price:500,   stock:8,  limited:true },
+  { id:'new_year_snake', name:'New Year Snake', price:10,    stock:1,  limited:true },
   { id:'test_nft',     name:'Test NFT',     price:1500,  stock:50,   limited:true,  adminOnly:true },
   { id:'test_nft_1',   name:'Test NFT 1',   price:7777,  stock:5,    limited:true,  adminOnly:true },
   { id:'Shard_test',   name:'Shard test',   price:999,   stock:25,   limited:true,  adminOnly:true },
@@ -8381,7 +8449,7 @@ const GIFT_FALLBACK_EMOJI = {
   cake:'🍰', astral_shard:'🔮', plush_pepe:'🐸', duck:'🦆', durov_cap:'🧢', lime:'🍋',
   zombie:'🧟', facepalm:'🤦', medal:'🏅', peach:'🍑', rolex_watch:'⌚', signet_ring:'💍', cigarette:'🚬', light_sword:'⚔️', frog:'🐸', hat:'🎩', test_gift_1:'🎁', test_gift_2:'🎁', test_nft:'✨',
   test_nft_1:'✨', Shard_test:'💎', Test_flower:'🌸', mittens:'🧤', new_year_sock:'🧦', santa_hat:'🎅',
-  calendar:'📅', evil_eye:'🧿', electric_skull:'💀', toy_bear:'🧸', bonded_ring:'💍', nail_bracelet:'⛓️', heart_locket:'💝', perfume_bottle:'🧴', redo:'🔁', keycap:'⌨️', teddy_bear:'🧸', ion_gem:'💎'
+  calendar:'📅', evil_eye:'🧿', electric_skull:'💀', toy_bear:'🧸', bonded_ring:'💍', nail_bracelet:'⛓️', heart_locket:'💝', perfume_bottle:'🧴', redo:'🔁', keycap:'⌨️', teddy_bear:'🧸', ion_gem:'💎', new_year_snake:'🐍'
 };
 
 function getLottie() {
