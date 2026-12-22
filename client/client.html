@@ -8290,7 +8290,7 @@ const GIFTS = [
   { id:'lime',         name:'Lime',         price:1000000, stock:15,  limited:true, hidden:true },
   { id:'zombie',       name:'Zombie',       price:9999999, stock:100, limited:true, hidden:true },
   { id:'facepalm',     name:'Facepalm',     price:3000,    stock:5,   limited:true  },
-  { id:'medal',        name:'Medal',        price:7777,    stock:66,  limited:true, hidden:true },
+  { id:'medal',        name:'Medal',        price:4000,    stock:66,  limited:true, hidden:true },
   { id:'peach',        name:'Peach',        price:5000,    stock:35,  limited:true  },
   { id:'rolex_watch',  name:'Watch',        price:2500,    stock:40,  limited:true  },
   { id:'signet_ring',  name:'Signet Ring',  price:10000,   stock:10,  limited:true  },
@@ -8910,7 +8910,7 @@ let giftViewAnim = null;
 // Which gifts can be upgraded to NFT
 const NFT_UPGRADEABLE = new Set(['scared_cat', 'wine', 'plush_pepe', 'astral_shard', 'candy_cane', 'spy_agaric', 'rolex_watch', 'cigarette', 'duck', 'cake', 'peach', 'santa_hat', 'light_sword', 'heart_locket', 'redo', 'calendar', 'hat', 'durov_cap', 'lollipop', 'toy_bear',
   'signet_ring', 'frog', 'evil_eye', 'bonded_ring', 'perfume_bottle', 'keycap', 'ion_gem',
-  'mittens', 'new_year_sock', 'electric_skull']);
+  'mittens', 'new_year_sock', 'electric_skull', 'nail_bracelet', 'teddy_bear']);
 
 let giftViewCurrentGift = null; // the gift entry currently shown in view modal
 
@@ -17236,6 +17236,296 @@ function chRefresh(id) {
   };
   // узор NFT загрузился — перерисовать шапку канала
   nftPatHooks.push(() => { const ov = document.getElementById('chInfoOverlay'); if (ov && ov.classList.contains('open') && ov.dataset.channelId) { const cu = chInfo(ov.dataset.channelId).custom; if (cu && cu.nft) chDecorateInfo(ov.dataset.channelId); } });
+})();
+
+// ══════════════════════════════════════════════════════════════════════════
+// АУКЦИОНЫ ПОДАРКОВ (как в Telegram). Сервер: server/auctions.js
+// auction_list → auctions{list}; auction_bid{id, amount} → auction_bid_ok / auction_error;
+// auction_started, auction_outbid, auction_won — уведомления.
+// ══════════════════════════════════════════════════════════════════════════
+const AUC = { list: [], openId: null, timer: null, anim: null, animFor: null, draft: {} };
+(function aucCss() {
+  const s = document.createElement('style');
+  s.textContent = `
+.auc-banner{display:flex;flex-direction:column;gap:8px;padding:10px 12px 0}
+.auc-banner:empty{display:none}
+.auc-card{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:14px;cursor:pointer;color:#fff;
+  background:linear-gradient(135deg,#7a3cf0,#2f7bf5);box-shadow:0 4px 14px rgba(70,60,200,.25);transition:transform .15s}
+.auc-card:active{transform:scale(.98)}
+.auc-card.done{background:linear-gradient(135deg,#5b6170,#3d4350)}
+.auc-card-art{width:46px;height:46px;flex-shrink:0;border-radius:12px;background:rgba(255,255,255,.16);overflow:hidden}
+.auc-card-body{flex:1;min-width:0}
+.auc-card-t{font-weight:700;font-size:15px;display:flex;align-items:center;gap:6px}
+.auc-card-s{font-size:12.5px;opacity:.9;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.auc-live{display:inline-block;width:7px;height:7px;border-radius:50%;background:#ff5a5a;box-shadow:0 0 0 0 rgba(255,90,90,.7);animation:aucPulse 1.6s infinite}
+@keyframes aucPulse{0%{box-shadow:0 0 0 0 rgba(255,90,90,.7)}70%{box-shadow:0 0 0 7px rgba(255,90,90,0)}100%{box-shadow:0 0 0 0 rgba(255,90,90,0)}}
+.auc-card-go{font-size:13px;font-weight:700;background:rgba(255,255,255,.22);padding:6px 11px;border-radius:12px;white-space:nowrap}
+.auc-overlay{display:none;position:fixed;inset:0;z-index:905;align-items:center;justify-content:center;background:rgba(0,0,0,.5)}
+.auc-overlay.open{display:flex}
+.auc-panel{background:var(--surface);color:var(--text);width:92%;max-width:440px;max-height:90vh;max-height:90dvh;border-radius:20px;
+  display:flex;flex-direction:column;overflow:hidden;box-shadow:0 16px 48px rgba(0,0,0,.35);animation:modalIn .25s cubic-bezier(.16,1,.3,1) both}
+@media(max-width:640px){.auc-overlay{align-items:flex-end}.auc-panel{width:100%;max-width:none;border-radius:22px 22px 0 0;max-height:92vh;max-height:92dvh;padding-bottom:env(safe-area-inset-bottom)}}
+.auc-scroll{overflow-y:auto;flex:1}
+.auc-hero{position:relative;padding:18px 16px 16px;text-align:center;color:#fff;background:radial-gradient(circle at 50% 35%,#8a5cff,#3a2a9a)}
+.auc-close{position:absolute;top:10px;right:10px;width:32px;height:32px;border-radius:50%;border:0;background:rgba(255,255,255,.18);color:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center}
+.auc-art{width:120px;height:120px;margin:0 auto}
+.auc-title{font-size:21px;font-weight:800;margin-top:6px}
+.auc-sub{font-size:13.5px;opacity:.88;margin-top:3px}
+.auc-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:12px 14px 0}
+.auc-stat{background:var(--bg2);border-radius:12px;padding:9px 6px;text-align:center}
+.auc-stat b{display:block;font-size:16px;font-variant-numeric:tabular-nums}
+.auc-stat span{font-size:11.5px;color:var(--text2)}
+.auc-stat.hot b{color:#e53935}
+.auc-need{margin:10px 14px 0;padding:10px 12px;border-radius:12px;background:var(--bg2);font-size:13.5px;color:var(--text2);display:flex;justify-content:space-between;align-items:center;gap:8px}
+.auc-need b{color:var(--text);font-size:15px;white-space:nowrap}
+.auc-star{width:16px;height:16px;vertical-align:-3px;object-fit:contain}
+.auc-me{margin:10px 14px 0;padding:10px 12px;border-radius:12px;font-size:13.5px;line-height:1.35}
+.auc-me.win{background:rgba(46,160,67,.12);color:#1e8a3a}
+.auc-me.lose{background:rgba(229,57,53,.1);color:#d32f2f}
+.auc-me.none{background:var(--bg2);color:var(--text2)}
+html.dark .auc-me.win{color:#5fd07a}html.dark .auc-me.lose{color:#ff6b6b}
+.auc-bid{padding:12px 14px 4px}
+.auc-bid-row{display:flex;gap:8px;align-items:center}
+.auc-input{flex:1;min-width:0;font-size:18px;font-weight:700;padding:10px 12px;border-radius:12px;border:1.5px solid var(--border);background:var(--bg);color:var(--text);outline:none}
+.auc-input:focus{border-color:var(--accent)}
+.auc-chips{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+.auc-chip{border:0;background:var(--bg2);color:var(--text);font-weight:600;font-size:13px;padding:6px 10px;border-radius:10px;cursor:pointer}
+.auc-btn{width:100%;margin-top:10px;border:0;border-radius:12px;padding:13px;font-size:15.5px;font-weight:700;color:#fff;background:var(--accent);cursor:pointer}
+.auc-btn:disabled{opacity:.5;cursor:default}
+.auc-bal{font-size:12.5px;color:var(--text2);margin-top:6px;text-align:center}
+.auc-sec{padding:14px 14px 4px;font-size:13px;font-weight:700;color:var(--text2);text-transform:uppercase;letter-spacing:.03em}
+.auc-row{display:flex;align-items:center;gap:10px;padding:8px 14px;font-size:14.5px}
+.auc-row .pl{width:26px;text-align:center;font-weight:700;color:var(--text2);font-variant-numeric:tabular-nums}
+.auc-row .nm{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.auc-row .am{font-weight:700;white-space:nowrap}
+.auc-row.win .pl{color:#2ea043}
+.auc-row.me{background:rgba(64,140,255,.1)}
+.auc-cut{margin:4px 14px;border-top:1.5px dashed var(--border);position:relative;height:0}
+.auc-cut span{position:absolute;left:50%;top:-9px;transform:translateX(-50%);background:var(--surface);padding:0 8px;font-size:11.5px;color:var(--text3)}
+.auc-empty{padding:6px 14px 10px;color:var(--text3);font-size:13.5px}
+.auc-info{padding:12px 14px 18px;font-size:12.5px;color:var(--text3);line-height:1.45}
+`;
+  document.head.appendChild(s);
+})();
+
+const aucFmt = n => Number(n || 0).toLocaleString('ru-RU');
+const aucStar = () => `<img class="auc-star" src="${STAR_IMG}" alt="⭐">`;
+function aucLeft(ms) {
+  ms = Math.max(0, ms); const s = Math.floor(ms / 1000), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), ss = s % 60;
+  const p = x => String(x).padStart(2, '0');
+  return h ? h + ':' + p(m) + ':' + p(ss) : p(m) + ':' + p(ss);
+}
+const aucGet = id => AUC.list.find(a => a.id === id);
+function aucPlural(n, one, few, many) { const a = n % 10, b = n % 100; return a === 1 && b !== 11 ? one : a >= 2 && a <= 4 && (b < 12 || b > 14) ? few : many; }
+
+// ── баннер в магазине подарков ──
+function aucRenderBanner() {
+  const grid = document.getElementById('giftGrid'); if (!grid) return;
+  let box = document.getElementById('aucBanner');
+  if (!box) { box = document.createElement('div'); box.id = 'aucBanner'; box.className = 'auc-banner'; grid.parentNode.insertBefore(box, grid); }
+  const list = AUC.list.filter(a => a.status !== 'done' || (a.myWins && a.myWins.length));
+  box.innerHTML = list.map(a => {
+    const sub = a.status === 'scheduled' ? 'Начнётся через ' + aucLeft(a.startAt - Date.now())
+      : a.status === 'done' ? 'Аукцион завершён'
+      : 'Раунд ' + a.round + ' из ' + a.rounds + ' · ' + aucLeft(a.roundEndAt - Date.now()) + ' · от ' + aucFmt(a.minToWin) + ' ⭐';
+    return `<div class="auc-card${a.status === 'done' ? ' done' : ''}" data-auc="${a.id}">
+      <div class="auc-card-art" id="aucArt_${a.id}"></div>
+      <div class="auc-card-body"><div class="auc-card-t">${a.status === 'active' ? '<span class="auc-live"></span>' : ''}Аукцион · ${a.giftName}</div>
+      <div class="auc-card-s" data-aucsub="${a.id}">${sub}</div></div>
+      <div class="auc-card-go">${a.status === 'done' ? 'Итоги' : 'Ставка'}</div></div>`;
+  }).join('');
+  box.querySelectorAll('[data-auc]').forEach(el => el.addEventListener('click', () => aucOpen(el.dataset.auc)));
+  list.forEach(a => { const el = document.getElementById('aucArt_' + a.id); if (el) renderGiftFallback(el, a.giftId); });
+}
+
+// ── окно аукциона ──
+function aucEnsureOverlay() {
+  let ov = document.getElementById('aucOverlay');
+  if (ov) return ov;
+  ov = document.createElement('div');
+  ov.id = 'aucOverlay'; ov.className = 'auc-overlay';
+  ov.innerHTML = '<div class="auc-panel"><div class="auc-scroll" id="aucBody"></div></div>';
+  ov.addEventListener('click', e => { if (e.target === ov) aucClose(); });
+  document.body.appendChild(ov);
+  return ov;
+}
+function aucOpen(id) {
+  AUC.openId = id;
+  aucEnsureOverlay().classList.add('open');
+  aucRender(true);
+  wsSend({ type: 'auction_list' });
+}
+function aucClose() {
+  const ov = document.getElementById('aucOverlay'); if (ov) ov.classList.remove('open');
+  AUC.openId = null;
+  if (AUC.anim) { try { AUC.anim.destroy(); } catch (e) {} AUC.anim = null; AUC.animFor = null; }
+}
+function aucSuggest(a) {
+  const need = a.minToWin || a.minBid;
+  return Math.max(need, a.myBid ? a.myBid + 1 : a.minBid);
+}
+function aucRender(fresh) {
+  const a = aucGet(AUC.openId), body = document.getElementById('aucBody');
+  if (!body) return;
+  if (!a) { body.innerHTML = '<div class="auc-hero"><button class="auc-close" onclick="aucClose()">✕</button><div class="auc-title">Аукцион</div><div class="auc-sub">Загрузка…</div></div>'; return; }
+  const input = document.getElementById('aucInput');
+  const typed = input && document.activeElement === input ? input.value : null;
+  const scroll = body.scrollTop;
+  const now = Date.now(), active = a.status === 'active', sched = a.status === 'scheduled', done = a.status === 'done';
+  const timeLeft = active ? a.roundEndAt - now : sched ? a.startAt - now : 0;
+  let me;
+  if (a.myWins && a.myWins.length) me = `<div class="auc-me win">🎉 Вы выиграли ${a.myWins.map(w => a.giftName + ' №' + w.num + ' за ' + aucFmt(w.amount) + ' ⭐').join(', ')}. Подарок уже в профиле.</div>`;
+  else me = '';
+  if (a.myBid) me += a.myWinning
+    ? `<div class="auc-me win">Ваша ставка ${aucFmt(a.myBid)} ⭐ — ${a.myPlace}-е место. Сейчас вы среди победителей раунда.</div>`
+    : `<div class="auc-me lose">Ваша ставка ${aucFmt(a.myBid)} ⭐ — ${a.myPlace}-е место. Её перебили: чтобы выиграть в этом раунде, поднимите до ${aucFmt(a.minToWin)} ⭐. Иначе ставка перейдёт в следующий раунд.</div>`;
+  else if (!done && !(a.myWins && a.myWins.length)) me += `<div class="auc-me none">У вас пока нет ставки. Если не выиграете, звёзды вернутся после окончания аукциона.</div>`;
+  const k = a.perRound;
+  let rows = '';
+  a.top.forEach((x, i) => {
+    if (i === k && active) rows += `<div class="auc-cut"><span>граница победителей раунда</span></div>`;
+    rows += `<div class="auc-row${x.win && active ? ' win' : ''}${x.me ? ' me' : ''}"><div class="pl">${x.place}</div><div class="nm">${x.name}${x.me ? ' (вы)' : ''}</div><div class="am">${aucFmt(x.amount)} ${aucStar()}</div></div>`;
+  });
+  const winners = a.winners.map(w => `<div class="auc-row${w.me ? ' me' : ''}"><div class="pl">№${w.num}</div><div class="nm">${w.name}${w.me ? ' (вы)' : ''} · раунд ${w.round}</div><div class="am">${aucFmt(w.amount)} ${aucStar()}</div></div>`).join('');
+  const val = typed !== null ? typed : (AUC.draft[a.id] || aucSuggest(a));
+  body.innerHTML = `
+    <div class="auc-hero"><button class="auc-close" onclick="aucClose()" aria-label="Закрыть">✕</button>
+      <div class="auc-art" id="aucHeroArt"></div>
+      <div class="auc-title">${a.giftName}</div>
+      <div class="auc-sub">${done ? 'Аукцион завершён' : 'Аукцион · ' + aucFmt(a.total) + ' ' + aucPlural(a.total, 'подарок', 'подарка', 'подарков') + ' · ставки от ' + aucFmt(a.minBid) + ' ⭐'}</div>
+    </div>
+    <div class="auc-stats">
+      <div class="auc-stat"><b>${done ? '—' : sched ? '0' : a.round} / ${a.rounds}</b><span>раунд</span></div>
+      <div class="auc-stat${active && timeLeft < 60e3 ? ' hot' : ''}"><b id="aucTimer">${done ? '—' : aucLeft(timeLeft)}</b><span>${sched ? 'до начала' : 'до конца раунда'}</span></div>
+      <div class="auc-stat"><b>${aucFmt(a.left)}</b><span>осталось из ${aucFmt(a.total)}</span></div>
+    </div>
+    ${done ? '' : `<div class="auc-need"><span>${sched ? 'В первом раунде получат' : 'В этом раунде получат'} <b>${k}</b> ${aucPlural(k, 'лучшая ставка', 'лучшие ставки', 'лучших ставок')}</span><span>от <b>${aucFmt(a.minToWin)} ${aucStar()}</b></span></div>`}
+    ${me}
+    ${active ? `<div class="auc-bid">
+      <div class="auc-bid-row"><input class="auc-input" id="aucInput" type="number" inputmode="numeric" min="${a.minBid}" step="1" value="${val}"></div>
+      <div class="auc-chips">
+        <button class="auc-chip" data-aucset="win">Мин. для победы</button>
+        <button class="auc-chip" data-aucadd="100">+100</button>
+        <button class="auc-chip" data-aucadd="1000">+1 000</button>
+        <button class="auc-chip" data-aucadd="10%">+10%</button>
+      </div>
+      <button class="auc-btn" id="aucBtn" onclick="aucPlaceBid()"></button>
+      <div class="auc-bal">Баланс: ${isStarsUnlimited ? '∞' : aucFmt(starBalance)} ⭐</div>
+    </div>` : ''}
+    <div class="auc-sec">${done ? 'Ставки' : 'Лучшие ставки'} · ${aucFmt(a.bidders)}</div>
+    ${rows || '<div class="auc-empty">Ставок пока нет — ваша может быть первой.</div>'}
+    <div class="auc-sec">Победители · ${aucFmt(a.winners.length)}</div>
+    ${winners || '<div class="auc-empty">Первые победители появятся после окончания раунда.</div>'}
+    <div class="auc-info">Подарки продаются раундами. В каждом раунде подарок получают самые большие ставки, остальные ставки сами переходят в следующий раунд. Ставку можно только повышать, звёзды списываются сразу. Если ставка в последнюю минуту попадает в победители, раунд продлевается на минуту. Если вы ничего не выиграете, звёзды вернутся после окончания аукциона.</div>`;
+  body.scrollTop = fresh ? 0 : scroll;
+  const inp = document.getElementById('aucInput');
+  if (inp) {
+    if (typed !== null) { inp.focus(); try { inp.setSelectionRange(inp.value.length, inp.value.length); } catch (e) {} }
+    inp.addEventListener('input', () => { AUC.draft[a.id] = inp.value; aucBtnText(); });
+    body.querySelectorAll('[data-aucadd]').forEach(b => b.addEventListener('click', () => {
+      const cur = Number(inp.value) || aucSuggest(a), add = b.dataset.aucadd;
+      inp.value = add === '10%' ? Math.ceil(cur * 1.1) : cur + Number(add);
+      AUC.draft[a.id] = inp.value; aucBtnText();
+    }));
+    body.querySelectorAll('[data-aucset]').forEach(b => b.addEventListener('click', () => { inp.value = aucSuggest(a); AUC.draft[a.id] = inp.value; aucBtnText(); }));
+    aucBtnText();
+  }
+  // анимация подарка: создаём один раз на открытие
+  const art = document.getElementById('aucHeroArt');
+  if (art) {
+    if (AUC.anim && AUC.animFor === a.id && AUC.anim.__host) { art.replaceWith(AUC.anim.__host); }
+    else {
+      if (AUC.anim) { try { AUC.anim.destroy(); } catch (e) {} AUC.anim = null; }
+      renderGiftFallback(art, a.giftId);
+      ensureLottie(() => {
+        if (AUC.openId !== a.id || !document.getElementById('aucHeroArt')) return;
+        const host = document.getElementById('aucHeroArt'); host.innerHTML = '';
+        try {
+          AUC.anim = lottie.loadAnimation({ container: host, renderer: 'svg', loop: true, autoplay: true, path: '/gifts/' + a.giftId + '.json' });
+          AUC.anim.__host = host; AUC.animFor = a.id;
+        } catch (e) { renderGiftFallback(host, a.giftId); }
+      });
+    }
+  }
+}
+function aucBtnText() {
+  const a = aucGet(AUC.openId), inp = document.getElementById('aucInput'), btn = document.getElementById('aucBtn');
+  if (!a || !inp || !btn) return;
+  const v = Math.floor(Number(inp.value) || 0), diff = v - (a.myBid || 0);
+  btn.disabled = !(v >= a.minBid && diff >= 1);
+  btn.textContent = a.myBid ? (diff >= 1 ? 'Повысить до ' + aucFmt(v) + ' ⭐ (+' + aucFmt(diff) + ')' : 'Ставка должна быть больше ' + aucFmt(a.myBid) + ' ⭐')
+    : (v >= a.minBid ? 'Сделать ставку ' + aucFmt(v) + ' ⭐' : 'Минимум ' + aucFmt(a.minBid) + ' ⭐');
+}
+function aucPlaceBid() {
+  const a = aucGet(AUC.openId), inp = document.getElementById('aucInput');
+  if (!a || !inp) return;
+  const v = Math.floor(Number(inp.value) || 0), diff = v - (a.myBid || 0);
+  if (!isStarsUnlimited && diff > starBalance) { showToast('Аукцион', 'Недостаточно звёзд: нужно ещё ' + aucFmt(diff) + ' ⭐', '⚠️', '#e74c3c'); return; }
+  const btn = document.getElementById('aucBtn'); if (btn) btn.disabled = true;
+  wsSend({ type: 'auction_bid', id: a.id, amount: v });
+}
+function aucTick() {
+  if (!AUC.list.length) return;
+  const now = Date.now();
+  // таймеры без полной перерисовки
+  AUC.list.forEach(a => {
+    const sub = document.querySelector('[data-aucsub="' + a.id + '"]');
+    if (sub && a.status !== 'done') sub.textContent = a.status === 'scheduled' ? 'Начнётся через ' + aucLeft(a.startAt - now)
+      : 'Раунд ' + a.round + ' из ' + a.rounds + ' · ' + aucLeft(a.roundEndAt - now) + ' · от ' + aucFmt(a.minToWin) + ' ⭐';
+  });
+  const a = aucGet(AUC.openId), t = document.getElementById('aucTimer');
+  if (a && t && a.status !== 'done') {
+    const left = a.status === 'active' ? a.roundEndAt - now : a.startAt - now;
+    t.textContent = aucLeft(left);
+    t.parentNode.classList.toggle('hot', a.status === 'active' && left < 60e3);
+    if (left <= -3000 && !AUC.asked) { AUC.asked = true; wsSend({ type: 'auction_list' }); setTimeout(() => { AUC.asked = false; }, 4000); }
+  }
+}
+setInterval(aucTick, 1000);
+
+function aucHandleWS(msg) {
+  switch (msg.type) {
+    case 'auctions': {
+      AUC.list = Array.isArray(msg.list) ? msg.list : [];
+      const grid = document.getElementById('giftGrid');
+      if (grid && grid.offsetParent) aucRenderBanner();
+      if (AUC.openId) aucRender(false);
+      return true;
+    }
+    case 'auction_bid_ok':
+      delete AUC.draft[msg.id];
+      showToast('Аукцион', msg.winning ? '✅ Ставка ' + aucFmt(msg.amount) + ' ⭐ принята — вы ' + msg.place + '-й и среди победителей' : 'Ставка ' + aucFmt(msg.amount) + ' ⭐ принята — вы ' + msg.place + '-й, пока не среди победителей', 'logo');
+      wsSend({ type: 'auction_list' });
+      return true;
+    case 'auction_error':
+      showToast('Аукцион', msg.text || 'Ошибка', '⚠️', '#e74c3c');
+      aucBtnText();
+      return true;
+    case 'auction_outbid':
+      showToast('Аукцион · ' + msg.giftName, 'Вашу ставку перебили. Чтобы выиграть в этом раунде, нужно от ' + aucFmt(msg.minToWin) + ' ⭐', '⚠️', '#f39c12');
+      return true;
+    case 'auction_won':
+      showToast('Аукцион · ' + msg.giftName, '🎉 Вы выиграли ' + msg.giftName + ' №' + msg.num + ' за ' + aucFmt(msg.amount) + ' ⭐!', 'logo');
+      return true;
+    case 'auction_started':
+      showToast('Аукцион', '🔨 Начался аукцион: ' + msg.giftName + ' × ' + msg.total + ', ставки от ' + aucFmt(msg.minBid) + ' ⭐. Откройте магазин подарков.', 'logo');
+      wsSend({ type: 'auction_list' });
+      return true;
+  }
+  return false;
+}
+(function aucHooks() {
+  const _handleWS = handleWS;
+  handleWS = function (msg) {
+    try { if (aucHandleWS(msg)) return; } catch (e) { console.error('auctions', e); }
+    const r = _handleWS(msg);
+    if (msg && msg.type === 'my_chats') wsSend({ type: 'auction_list' });
+    return r;
+  };
+  const _openGiftShop = openGiftShop;
+  openGiftShop = function () { const r = _openGiftShop.apply(this, arguments); try { aucRenderBanner(); } catch (e) {} wsSend({ type: 'auction_list' }); return r; };
+  const _renderGiftGrid = renderGiftGrid;
+  renderGiftGrid = function () { const r = _renderGiftGrid.apply(this, arguments); try { aucRenderBanner(); } catch (e) {} return r; };
 })();
 </script>
 

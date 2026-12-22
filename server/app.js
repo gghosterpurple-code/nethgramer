@@ -106,6 +106,7 @@ let   aLogsActive      = false;     // /alogs real-time mode
 const channelGifts   = new Map(); // channelId -> [{giftId, giftName, giftPrice, fromId, fromName, ts}]
 const storyStore     = new Map(); // storyId -> история (server/stories.js)
 const boostStore     = { list:[] }; // бусты каналов (server/boosts.js)
+const auctionStore   = { list:[], seeded:{} }; // аукционы подарков (server/auctions.js)
 const uploadTickets  = new Map(); // одноразовый пропуск на загрузку фото/видео истории -> { uid, exp }
 let   globalSoldOut  = false;
 
@@ -125,7 +126,7 @@ const GIFT_DEFS = [
   { id:'lime',        name:'Lime',        price:1000000, stock:15,  limited:true, hidden:true },
   { id:'zombie',      name:'Zombie',      price:9999999, stock:100, limited:true, hidden:true },
   { id:'facepalm',    name:'Facepalm',    price:3000,    stock:5,   limited:true  },
-  { id:'medal',       name:'Medal',       price:7777,    stock:66,  limited:true, hidden:true },
+  { id:'medal',       name:'Medal',       price:4000,    stock:66,  limited:true, hidden:true },
   { id:'peach',       name:'Peach',       price:5000,    stock:35,  limited:true  },
   { id:'rolex_watch', name:'Watch',       price:2500,    stock:40,  limited:true  },
   { id:'signet_ring', name:'Signet Ring', price:10000,   stock:10,  limited:true  },
@@ -156,8 +157,8 @@ const GIFT_DEFS = [
   { id:'Test_flower', name:'Flower test', price:1200,  stock:25,    limited:true,  adminOnly:true },
 ];
 
-// подарки, которые пока нельзя превратить в NFT
-const NO_UPGRADE = new Set(['teddy_bear']);
+// подарки, которые пока нельзя превратить в NFT (сейчас таких нет)
+const NO_UPGRADE = new Set([]);
 
 const GIFT_PRICES = {};
 const GIFT_NAMES  = {};
@@ -259,6 +260,11 @@ const NFT_MODELS_BY_GIFT = {
     {id:'calendar_groundhog',name:"Groundhog"},{id:'calendar_july',name:"July"},{id:'calendar_lilac_black',name:"Lilac Black"},
     {id:'calendar_new_year',name:"New Year"},{id:'calendar_sticky_note',name:"Sticky Note"},{id:'calendar_sunday',name:"Sunday"},
     {id:'calendar_treasure_map',name:"Treasure Map"},{id:'calendar_womens_day',name:"Women's Day"},
+  ],
+  // свой подарок Nethgram: модели из файлов пользователя, фон — обычные NFT_GRADIENTS
+  teddy_bear: [
+    {id:'teddy_lucky',name:'Lucky Bear'},{id:'teddy_april',name:'1 April Bear'},{id:'teddy_zombear',name:'Zombear'},
+    {id:'teddy_wobear',name:'Wobear'},{id:'teddy_t',name:'T Bear'},{id:'teddy_new_year',name:'New Year Bear'},
   ],
 };
 
@@ -1499,6 +1505,7 @@ function saveNow() {
       premiumUsers: [...premiumUsers],
       stories: Object.fromEntries(storyStore),
       boosts: boostStore,
+      auctions: auctionStore,
     };
     if (storage.usesDb) {
       const force = saveForce || shuttingDown;
@@ -1657,6 +1664,7 @@ function loadState() {
     if (data.giftRestock) Object.assign(giftRestock, { extra:{}, ...data.giftRestock });
     for (const [id, st] of Object.entries(data.stories||{})) if (st && st.uid && st.media) storyStore.set(id, st);
     if (data.boosts && Array.isArray(data.boosts.list)) boostStore.list = data.boosts.list;
+    if (data.auctions && Array.isArray(data.auctions.list)) Object.assign(auctionStore, { list:data.auctions.list, seeded:data.auctions.seeded || {} });
     restoreGiftStock();
     console.log('State loaded:', users.size, 'users,', channels.size, 'channels');
   } catch(e) { console.error('Load error:', e.message); }
@@ -2030,6 +2038,12 @@ const stories = require('./stories')({ users, store:storyStore, genId, scheduleS
 var channelBoosts = require('./boosts')({ users, channels, channelGifts, store:boostStore, PROFILE_BG_IDS,
   canManage: (ch, uid) => canManageChannelGifts(ch, uid), isPremium: uid => premiumUsers.has(uid), trySpendStars, starsSyncMsg, genId,
   scheduleSave: () => scheduleSave(), safeSend: (ws, o) => safeSend(ws, o), isSocketOpen: ws => isSocketOpen(ws) });
+// Аукционы подарков как в Telegram (server/auctions.js)
+const auctions = require('./auctions')({ users, userGifts, GIFT_DEFS, store:auctionStore, trySpendStars, addStarsTo, econFor, starsSyncMsg,
+  botNotify: (uid, text) => botNotify(uid, text), genId, scheduleSave: () => scheduleSave(),
+  safeSend: (ws, o) => safeSend(ws, o), isSocketOpen: ws => isSocketOpen(ws) });
+// Medal возвращается аукционом: 10 штук, ставки от 4000 ⭐, 2 раунда по 60 минут (заводится один раз)
+auctions.seedOnce('medal_2026_12', { giftId:'medal', total:10, minBid:4000, rounds:2, roundMin:60 });
 const market = require('./market')({ users, channels, premiumUsernames, BOTS, store:marketStore,
   trySpendStars, addStarsTo, econFor, starsSyncMsg, scheduleSave: () => scheduleSave(),
   safeSend: (ws, o) => safeSend(ws, o), broadcastAll: (ex, o) => broadcastAll(ex, o) });
@@ -2307,6 +2321,9 @@ function handleNethgramBot(text, userId, userAdminAuthorized) {
     console.log('🎁 /sgt: ' + def.name + ' ×' + count + ' → ' + (tu.username ? '@' + tu.username : tu.id));
     return { text: '✅ ' + (tu.name || tu.id) + (tu.username ? ' (@' + tu.username + ')' : '') + ' получил ' + def.name + ' ×' + count.toLocaleString('ru-RU') + '.\nБез уведомлений — подарки просто появились в профиле.' };
   }
+
+  // /auction, /auctions, /auction_stop — аукционы подарков (server/auctions.js)
+  { const ar = auctions.adminCommand(t, isAdmin); if (ar) return ar; }
 
   // /restock [подарок] [кол] — вернуть лимитированный подарок в магазин (добавить к остатку)
   if (t === '/restock' || t.startsWith('/restock ')) {
@@ -3324,6 +3341,7 @@ server.on('upgrade', (req, socket) => {
     if (giftsBot.handle(userId, msg)) return;
     if (stories.handle(userId, msg, send)) return;
     if (channelBoosts.handle(userId, msg, send)) return;
+    if (auctions.handle(userId, msg, send)) return;
     if (msg && msg.type === 'media_ticket') {   // пропуск на загрузку фото/видео истории через POST /media/upload
       if (!userId) { send({ type:'session_lost' }); return; }
       const now = Date.now();
