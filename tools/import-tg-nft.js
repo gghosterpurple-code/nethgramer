@@ -31,6 +31,7 @@ const MAP = {
   light_sword: 'Light_Sword', frog: 'Kissed_Frog', hat: 'Top_Hat', calendar: 'Desk_Calendar',
   evil_eye: 'Evil_Eye', toy_bear: 'Toy_Bear', bonded_ring: 'Bonded_Ring', heart_locket: 'Heart_Locket',
   perfume_bottle: 'Perfume_Bottle', keycap: 'Input_Key', ion_gem: 'Ion_Gem',
+  mittens: 'Snow_Mittens', new_year_sock: 'Xmas_Stocking', electric_skull: 'Electric_Skull',
 };
 
 const safeName = s => String(s).normalize('NFKD').replace(/[^\x20-\x7e]/g, '').replace(/[^A-Za-z0-9_-]+/g, '_').replace(/^_+|_+$/g, '') || 'x';
