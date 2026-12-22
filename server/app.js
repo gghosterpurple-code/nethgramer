@@ -2042,8 +2042,11 @@ var channelBoosts = require('./boosts')({ users, channels, channelGifts, store:b
 const auctions = require('./auctions')({ users, userGifts, GIFT_DEFS, store:auctionStore, trySpendStars, addStarsTo, econFor, starsSyncMsg,
   botNotify: (uid, text) => botNotify(uid, text), genId, scheduleSave: () => scheduleSave(),
   safeSend: (ws, o) => safeSend(ws, o), isSocketOpen: ws => isSocketOpen(ws) });
-// Medal возвращается аукционом: 10 штук, ставки от 4000 ⭐, 2 раунда по 60 минут (заводится один раз)
-auctions.seedOnce('medal_2026_12', { giftId:'medal', total:10, minBid:4000, rounds:2, roundMin:60 });
+// Medal возвращается аукционом: 10 штук с номерами №1–№10, ставки от 4000 ⭐,
+// каждые 5 минут одну медаль получает самая большая ставка (заводится один раз)
+auctions.seedOnce('medal_2026_12', { giftId:'medal', total:10, minBid:4000, roundMin:5 });
+// если Medal уже шёл по старым правилам (2 раунда по 60 мин) — переводим на раунды по 5 минут, ставки сохраняются
+auctions.migrateOnce('medal_2026_12_5min', 'medal', { roundMin:5 });
 const market = require('./market')({ users, channels, premiumUsernames, BOTS, store:marketStore,
   trySpendStars, addStarsTo, econFor, starsSyncMsg, scheduleSave: () => scheduleSave(),
   safeSend: (ws, o) => safeSend(ws, o), broadcastAll: (ex, o) => broadcastAll(ex, o) });

@@ -1,9 +1,9 @@
 /**
  * Аукционы подарков — как в Telegram.
  *
- * Лимитированный подарок продаётся раундами. В каждом раунде подарок получают N самых больших ставок
- * (N = сколько подарков осталось / сколько раундов осталось). Остальные ставки сами переходят в следующий
- * раунд. Ставку можно только повышать, звёзды списываются сразу. Если в последнюю минуту раунда ставка
+ * Лимитированный подарок продаётся раундами: один раунд — один подарок с номером (№1, №2, …).
+ * Его получает самая большая ставка раунда. Остальные ставки сами переходят в следующий раунд.
+ * Раундов столько же, сколько подарков. Ставку можно только повышать, звёзды списываются сразу. Если в последнюю минуту раунда ставка
  * попадает в число победителей, раунд продлевается (защита от «снайперов»). Кто так и не выиграл —
  * получает свои звёзды обратно после окончания аукциона.
  *
@@ -35,10 +35,13 @@ module.exports = function createAuctions(d) {
     return Object.entries(a.bids).map(([uid, b]) => ({ uid, amount:b.amount, ts:b.ts }))
       .sort((x, y) => y.amount - x.amount || x.ts - y.ts);
   }
-  /** Сколько подарков разыгрывается в текущем раунде */
-  function perRound(a) {
-    const roundsLeft = Math.max(1, a.rounds - a.round + 1);
-    return Math.max(0, Math.ceil(a.left / roundsLeft));
+  /** Сколько подарков разыгрывается в текущем раунде — всегда один, пока они не кончились */
+  const perRound = a => (a.left > 0 ? 1 : 0);
+  /** Раундов ровно столько, сколько подарков (старые аукционы с несколькими победителями за раунд приводим к этому) */
+  function fixRounds(a) {
+    if (!live(a)) return;
+    const r = (a.status === 'active' ? a.round - 1 : 0) + a.left;
+    if (a.rounds !== r) a.rounds = r;
   }
   /** Минимальная ставка, с которой сейчас попадаешь в победители раунда */
   function minToWin(a, list) {
@@ -54,7 +57,7 @@ module.exports = function createAuctions(d) {
     const mine = myIdx >= 0 ? list[myIdx] : null;
     return {
       id:a.id, giftId:a.giftId, giftName:a.giftName, total:a.total, left:a.left, rounds:a.rounds, round:a.round,
-      roundMs:a.roundMs, roundEndAt:a.roundEndAt, startAt:a.startAt, endedAt:a.endedAt || null, status:a.status,
+      roundMs:a.roundMs, roundEndAt:a.roundEndAt, nextNum:a.nextNum, startAt:a.startAt, endedAt:a.endedAt || null, status:a.status,
       minBid:a.minBid, perRound:k, minToWin:a.status === 'done' ? null : minToWin(a, list), bidders:list.length,
       top:list.slice(0, 20).map((x, i) => ({ place:i + 1, name:nameOf(x.uid), amount:x.amount, me:x.uid === uid, win:i < k })),
       myBid:mine ? mine.amount : 0, myPlace:mine ? myIdx + 1 : 0, myWinning:!!mine && myIdx < k,
@@ -76,11 +79,11 @@ module.exports = function createAuctions(d) {
   }
   function tell(uid, obj) { const u = users.get(uid); if (u && isSocketOpen(u.ws)) safeSend(u.ws, obj); }
 
-  function create({ giftId, total, minBid, rounds, roundMin, startAt }) {
+  function create({ giftId, total, minBid, roundMin, startAt }) {
     const def = defOf(giftId);
     if (!def) throw new Error('Подарок не найден');
     const a = {
-      id:genId(), giftId:def.id, giftName:def.name, total, left:total, rounds, roundMs:roundMin * 60e3, minBid,
+      id:genId(), giftId:def.id, giftName:def.name, total, left:total, rounds:total, roundMs:roundMin * 60e3, minBid,
       startAt:startAt || now(), status:'scheduled', round:0, roundEndAt:0, bids:{}, winners:[], nextNum:1,
     };
     store.list.push(a);
@@ -99,7 +102,7 @@ module.exports = function createAuctions(d) {
   function giveGift(a, w) {
     const ts = now() + (w.num || 0);
     const gift = { giftId:a.giftId, giftName:a.giftName, giftPrice:(defOf(a.giftId) || {}).price || a.minBid,
-      fromId:'auction', fromName:'Аукцион Nethgram', msg:'', ts, auctionNum:w.num, auctionPrice:w.amount };
+      fromId:'auction', fromName:'Аукцион Nethgram', msg:'', ts, auctionNum:w.num, auctionTotal:a.total, auctionPrice:w.amount };
     if (!userGifts.has(w.uid)) userGifts.set(w.uid, []);
     const list = userGifts.get(w.uid);
     while (list.some(x => String(x.ts) === String(gift.ts))) gift.ts++;
@@ -132,8 +135,9 @@ module.exports = function createAuctions(d) {
       a.left--;
       giveGift(a, w);
     }
-    if (a.left <= 0 || a.round >= a.rounds) { finish(a, 'done'); return; }
+    if (a.left <= 0) { finish(a, 'done'); return; }
     a.round++;
+    fixRounds(a); // раунд без ставок подарок не забирает — раундов становится на один больше
     // следующий раунд — полной длины, даже если сервер проспал конец прошлого
     a.roundEndAt = Math.max(a.roundEndAt, now()) + a.roundMs;
   }
@@ -142,6 +146,7 @@ module.exports = function createAuctions(d) {
     let changed = false;
     const t = now();
     for (const a of store.list) {
+      fixRounds(a);
       if (a.status === 'scheduled' && t >= a.startAt) { start(a); changed = true; }
       // сервер мог спать — догоняем все пропущенные раунды
       let guard = 0;
@@ -194,9 +199,9 @@ module.exports = function createAuctions(d) {
     const t = String(text || '').trim();
     if (!/^\/auction(s|_stop)?(\s|$)/i.test(t)) return null;
     if (!isAdmin) return { text:'🔒 Команда доступна только после авторизации.\n\nИспользуйте /l [пароль]' };
-    const USAGE = '⚠️ Использование: /auction [подарок] [сколько штук] [мин. ставка] [раундов] [минут на раунд]\n\n' +
-      'Пример: /auction medal 10 4000 2 60 — 10 медалей, ставки от 4000 ⭐, 2 раунда по 60 минут (по 5 штук в раунде).\n' +
-      'Раунды и минуты можно не писать: по умолчанию 1 раунд на каждые 5 штук, 60 минут.\n\n' +
+    const USAGE = '⚠️ Использование: /auction [подарок] [сколько штук] [мин. ставка] [минут на раунд]\n\n' +
+      'Пример: /auction medal 10 4000 5 — 10 медалей с номерами №1–№10, ставки от 4000 ⭐. Каждые 5 минут один подарок получает самая большая ставка.\n' +
+      'Минуты можно не писать: по умолчанию 5.\n\n' +
       '/auctions — список аукционов\n/auction_stop [подарок] — отменить аукцион и вернуть ставки';
     if (/^\/auctions$/i.test(t)) {
       const list = store.list.filter(live);
@@ -221,14 +226,14 @@ module.exports = function createAuctions(d) {
     const def = findDef(parts.join(' '));
     if (!def || nums.length < 2) return { text:def ? USAGE : (parts.length ? '⚠️ Подарок «' + parts.join(' ') + '» не найден.\n\n' : '') + USAGE };
     const [total, minBid] = nums;
-    const rounds = nums[2] || Math.max(1, Math.ceil(total / 5));
-    const roundMin = nums[3] || 60;
-    if (total < 1 || total > 10000 || minBid < 1 || minBid > MAX_BID || rounds < 1 || rounds > total || roundMin < 1 || roundMin > 7 * 1440)
-      return { text:'⚠️ Проверьте числа: штук 1–10 000, раундов не больше штук, минут на раунд 1–10 080.\n\n' + USAGE };
+    // старый формат «… [раундов] [минут]» тоже понимаем: минуты — всегда последнее число
+    const roundMin = nums.length > 2 ? nums[nums.length - 1] : 5;
+    if (total < 1 || total > 1000 || minBid < 1 || minBid > MAX_BID || roundMin < 1 || roundMin > 7 * 1440)
+      return { text:'⚠️ Проверьте числа: штук 1–1 000, минут на раунд 1–10 080.\n\n' + USAGE };
     if (store.list.some(x => live(x) && x.giftId === def.id)) return { text:'⚠️ Аукцион на ' + def.name + ' уже идёт. /auction_stop ' + def.id + ' — отменить.' };
-    const a = create({ giftId:def.id, total, minBid, rounds, roundMin });
-    return { text:'🔨 Аукцион запущен: ' + def.name + ' × ' + total + ', ставки от ' + fmt(minBid) + ' ⭐, ' + rounds + ' ' +
-      (rounds === 1 ? 'раунд' : rounds < 5 ? 'раунда' : 'раундов') + ' по ' + roundMin + ' мин. (в первом раунде — ' + perRound(a) + ' шт.).' };
+    create({ giftId:def.id, total, minBid, roundMin });
+    return { text:'🔨 Аукцион запущен: ' + def.name + ' №1–№' + total + ', ставки от ' + fmt(minBid) + ' ⭐. ' +
+      'Каждые ' + roundMin + ' мин. один подарок получает самая большая ставка (' + total + ' ' + (total % 10 === 1 && total % 100 !== 11 ? 'раунд' : [2, 3, 4].includes(total % 10) && ![12, 13, 14].includes(total % 100) ? 'раунда' : 'раундов') + ').' };
   }
 
   /** Аукцион, который один раз заводится из кода при первом запуске (например, Medal) */
@@ -239,5 +244,18 @@ module.exports = function createAuctions(d) {
     scheduleSave();
   }
 
-  return { handle, adminCommand, seedOnce, listFor, tick };
+  /** Разовая правка уже идущего аукциона (например, сменить длину раунда) — один раз на ключ */
+  function migrateOnce(key, giftId, { roundMin }) {
+    if (store.seeded[key]) return;
+    store.seeded[key] = true;
+    const ms = roundMin * 60e3;
+    for (const a of store.list) if (live(a) && a.giftId === giftId) {
+      a.roundMs = ms;
+      if (a.status === 'active') a.roundEndAt = Math.min(a.roundEndAt, now() + ms);
+      fixRounds(a);
+    }
+    scheduleSave(); pushAll();
+  }
+
+  return { handle, adminCommand, seedOnce, migrateOnce, listFor, tick };
 };

@@ -8949,7 +8949,7 @@ function openGiftView(msgId, giftEntry, ctx) {
   const mineEntry = (!giftViewChannelId && giftEntry && myUser)
     ? myList.find(rg => String(rg.ts) === String(g.ts) && rg.giftId === g.giftId) : null;
 
-  nameEl.textContent = isNft && g.nftTag ? (g.giftName || g.name || '') + ' ' + g.nftTag : (g.giftName || g.name || '');
+  nameEl.textContent = isNft && g.nftTag ? (g.giftName || g.name || '') + ' ' + g.nftTag : (g.giftName || g.name || '') + (g.auctionNum ? ' №' + Number(g.auctionNum) : '');
 
   // Описание (2 строки)
   const price = g.giftPrice || 0;
@@ -8959,6 +8959,10 @@ function openGiftView(msgId, giftEntry, ctx) {
   if (isNft) {
     descEl.innerHTML = 'Коллекционный подарок' + (g.nftNumber ? ' <b>№' + Number(g.nftNumber).toLocaleString('ru-RU') + '</b>' : '') +
       '. Его можно носить, передать или показать в профиле. ' + starsLink;
+  } else if (g.auctionNum) {
+    descEl.innerHTML = 'Подарок <b>№' + Number(g.auctionNum) + '</b>' + (g.auctionTotal ? ' из ' + Number(g.auctionTotal) : '') +
+      ', выигран на аукционе' + (g.auctionPrice ? ' за <b>' + Number(g.auctionPrice).toLocaleString('ru-RU') + '</b> звёзд' : '') + '. ' +
+      starsLink;
   } else if (mineEntry) {
     descEl.innerHTML = 'Вы можете оставить этот подарок в профиле или продать его за <b>' + sellVal.toLocaleString('ru-RU') + '</b> звёзд. ' + starsLink;
   } else {
@@ -9951,7 +9955,7 @@ function renderProfileGifts(userId, container) {
     item.className = 'profile-gift-item' + (g.hidden ? ' is-hidden-gift' : '');
     const lId = 'pgift_' + g.giftId + '_' + (idx++);
     item.innerHTML =
-      pgLimitRibbon(g.giftId) +
+      (g.auctionNum ? '<div class="pg-ribbon pg-lim"><span>№' + Number(g.auctionNum) + (g.auctionTotal ? ' из ' + Number(g.auctionTotal) : '') + '</span></div>' : pgLimitRibbon(g.giftId)) +
       '<div class="profile-gift-lottie" id="' + lId + '"></div>' +
       '<div class="profile-gift-name">' + (g.giftName || g.giftId) + '</div>';
     item.addEventListener('click', () => {
@@ -17301,7 +17305,7 @@ html.dark .auc-me.win{color:#5fd07a}html.dark .auc-me.lose{color:#ff6b6b}
 .auc-row.win .pl{color:#2ea043}
 .auc-row.me{background:rgba(64,140,255,.1)}
 .auc-cut{margin:4px 14px;border-top:1.5px dashed var(--border);position:relative;height:0}
-.auc-cut span{position:absolute;left:50%;top:-9px;transform:translateX(-50%);background:var(--surface);padding:0 8px;font-size:11.5px;color:var(--text3)}
+.auc-cut span{position:absolute;left:50%;top:-9px;transform:translateX(-50%);background:var(--surface);padding:0 8px;font-size:11.5px;color:var(--text3);white-space:nowrap}
 .auc-empty{padding:6px 14px 10px;color:var(--text3);font-size:13.5px}
 .auc-info{padding:12px 14px 18px;font-size:12.5px;color:var(--text3);line-height:1.45}
 `;
@@ -17377,13 +17381,13 @@ function aucRender(fresh) {
   if (a.myWins && a.myWins.length) me = `<div class="auc-me win">🎉 Вы выиграли ${a.myWins.map(w => a.giftName + ' №' + w.num + ' за ' + aucFmt(w.amount) + ' ⭐').join(', ')}. Подарок уже в профиле.</div>`;
   else me = '';
   if (a.myBid) me += a.myWinning
-    ? `<div class="auc-me win">Ваша ставка ${aucFmt(a.myBid)} ⭐ — ${a.myPlace}-е место. Сейчас вы среди победителей раунда.</div>`
-    : `<div class="auc-me lose">Ваша ставка ${aucFmt(a.myBid)} ⭐ — ${a.myPlace}-е место. Её перебили: чтобы выиграть в этом раунде, поднимите до ${aucFmt(a.minToWin)} ⭐. Иначе ставка перейдёт в следующий раунд.</div>`;
+    ? `<div class="auc-me win">Ваша ставка ${aucFmt(a.myBid)} ⭐ — сейчас она самая большая. Если её не перебьют до конца раунда, вы получите ${a.giftName} №${a.nextNum}.</div>`
+    : `<div class="auc-me lose">Ваша ставка ${aucFmt(a.myBid)} ⭐ — ${a.myPlace}-е место. Её перебили: чтобы забрать №${a.nextNum}, поднимите до ${aucFmt(a.minToWin)} ⭐. Иначе ставка перейдёт в следующий раунд.</div>`;
   else if (!done && !(a.myWins && a.myWins.length)) me += `<div class="auc-me none">У вас пока нет ставки. Если не выиграете, звёзды вернутся после окончания аукциона.</div>`;
   const k = a.perRound;
   let rows = '';
   a.top.forEach((x, i) => {
-    if (i === k && active) rows += `<div class="auc-cut"><span>граница победителей раунда</span></div>`;
+    if (i === k && active) rows += `<div class="auc-cut"><span>${k === 1 ? 'остальные — в следующий раунд' : 'граница победителей раунда'}</span></div>`;
     rows += `<div class="auc-row${x.win && active ? ' win' : ''}${x.me ? ' me' : ''}"><div class="pl">${x.place}</div><div class="nm">${x.name}${x.me ? ' (вы)' : ''}</div><div class="am">${aucFmt(x.amount)} ${aucStar()}</div></div>`;
   });
   const winners = a.winners.map(w => `<div class="auc-row${w.me ? ' me' : ''}"><div class="pl">№${w.num}</div><div class="nm">${w.name}${w.me ? ' (вы)' : ''} · раунд ${w.round}</div><div class="am">${aucFmt(w.amount)} ${aucStar()}</div></div>`).join('');
@@ -17399,7 +17403,7 @@ function aucRender(fresh) {
       <div class="auc-stat${active && timeLeft < 60e3 ? ' hot' : ''}"><b id="aucTimer">${done ? '—' : aucLeft(timeLeft)}</b><span>${sched ? 'до начала' : 'до конца раунда'}</span></div>
       <div class="auc-stat"><b>${aucFmt(a.left)}</b><span>осталось из ${aucFmt(a.total)}</span></div>
     </div>
-    ${done ? '' : `<div class="auc-need"><span>${sched ? 'В первом раунде получат' : 'В этом раунде получат'} <b>${k}</b> ${aucPlural(k, 'лучшая ставка', 'лучшие ставки', 'лучших ставок')}</span><span>от <b>${aucFmt(a.minToWin)} ${aucStar()}</b></span></div>`}
+    ${done ? '' : `<div class="auc-need"><span>${sched ? 'В первом раунде' : 'В этом раунде'} разыгрывается <b>№${a.nextNum}</b> — получит самая большая ставка</span><span>от <b>${aucFmt(a.minToWin)} ${aucStar()}</b></span></div>`}
     ${me}
     ${active ? `<div class="auc-bid">
       <div class="auc-bid-row"><input class="auc-input" id="aucInput" type="number" inputmode="numeric" min="${a.minBid}" step="1" value="${val}"></div>
@@ -17416,7 +17420,7 @@ function aucRender(fresh) {
     ${rows || '<div class="auc-empty">Ставок пока нет — ваша может быть первой.</div>'}
     <div class="auc-sec">Победители · ${aucFmt(a.winners.length)}</div>
     ${winners || '<div class="auc-empty">Первые победители появятся после окончания раунда.</div>'}
-    <div class="auc-info">Подарки продаются раундами. В каждом раунде подарок получают самые большие ставки, остальные ставки сами переходят в следующий раунд. Ставку можно только повышать, звёзды списываются сразу. Если ставка в последнюю минуту попадает в победители, раунд продлевается на минуту. Если вы ничего не выиграете, звёзды вернутся после окончания аукциона.</div>`;
+    <div class="auc-info">Подарки продаются по одному за раунд, у каждого свой номер: №1, №2 и дальше. Подарок раунда получает самая большая ставка, остальные ставки сами переходят в следующий раунд. Ставку можно только повышать, звёзды списываются сразу. Если ставка в последнюю минуту попадает в победители, раунд продлевается на минуту. Если вы ничего не выиграете, звёзды вернутся после окончания аукциона.</div>`;
   body.scrollTop = fresh ? 0 : scroll;
   const inp = document.getElementById('aucInput');
   if (inp) {
@@ -17494,7 +17498,7 @@ function aucHandleWS(msg) {
     }
     case 'auction_bid_ok':
       delete AUC.draft[msg.id];
-      showToast('Аукцион', msg.winning ? '✅ Ставка ' + aucFmt(msg.amount) + ' ⭐ принята — вы ' + msg.place + '-й и среди победителей' : 'Ставка ' + aucFmt(msg.amount) + ' ⭐ принята — вы ' + msg.place + '-й, пока не среди победителей', 'logo');
+      showToast('Аукцион', msg.winning ? '✅ Ставка ' + aucFmt(msg.amount) + ' ⭐ принята — она сейчас самая большая' : 'Ставка ' + aucFmt(msg.amount) + ' ⭐ принята — вы ' + msg.place + '-й, пока не выигрываете', 'logo');
       wsSend({ type: 'auction_list' });
       return true;
     case 'auction_error':
