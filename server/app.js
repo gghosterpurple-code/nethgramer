@@ -106,6 +106,7 @@ let   aLogsActive      = false;     // /alogs real-time mode
 const channelGifts   = new Map(); // channelId -> [{giftId, giftName, giftPrice, fromId, fromName, ts}]
 const storyStore     = new Map(); // storyId -> история (server/stories.js)
 const boostStore     = { list:[] }; // бусты каналов (server/boosts.js)
+const casinoStore    = { temp:{} };           // подарки, временно добавленные в казино (/addcasino)
 const auctionStore   = { list:[], seeded:{} }; // аукционы подарков (server/auctions.js)
 const uploadTickets  = new Map(); // одноразовый пропуск на загрузку фото/видео истории -> { uid, exp }
 let   globalSoldOut  = false;
@@ -150,6 +151,9 @@ const GIFT_DEFS = [
   { id:'teddy_bear',     name:'Teddy Bear',     price:15,    stock:5,  limited:true },   // 21.12.2026: улучшения пока нет, в казино нет
   { id:'ion_gem',        name:'Ion Gem',        price:500,   stock:8,  limited:true },   // 21.12.2026: улучшение есть, в казино нет
   { id:'new_year_snake', name:'New Year Snake', price:10,    stock:1,  limited:true },   // 22.12.2026: улучшения нет, в казино нет
+  // 23.12.2026: улучшения из коллекций Telegram, в казино — только через /addcasino
+  { id:'snoop_cigar',    name:'Snoop Cigar',    price:1000,  stock:20, limited:true },
+  { id:'hoarse_horse',   name:'Hoarse Horse',   price:500,   stock:20, limited:true },
   { id:'test_gift_1', name:'Test Gift 1', price:10,    stock:5,     limited:true,  adminOnly:true },
   { id:'test_gift_2', name:'Test Gift 2', price:15,    stock:10,    limited:true,  adminOnly:true },
   { id:'test_nft',    name:'Test NFT',    price:1500,  stock:50,    limited:true,  adminOnly:true },
@@ -253,8 +257,11 @@ const NFT_MODELS_BY_GIFT = {
     {id:'redo_satoshi',name:'Satoshi'},{id:'redo_supernova',name:'Supernova'},{id:'redo_tiger',name:'Tiger'},
     {id:'redo_turtle_ninja',name:'Turtle Ninja'},
   ],
-  // запасной вариант: новые NFT Ion Gem берут модель, фон и узор из static/tgnft (коллекция Ion_Gem)
+  // запасной вариант: новые NFT этих подарков берут модель, фон и узор из static/tgnft (коллекции Telegram)
   ion_gem: [{id:'ion_gem',name:'Ion Gem'}],
+  medal: [{id:'medal',name:'Medal'}],   // Victory Medal
+  snoop_cigar: [{id:'snoop_cigar',name:'Snoop Cigar'}],
+  hoarse_horse: [{id:'hoarse_horse',name:'Hoarse Horse'}],
   calendar: [
     {id:'calendar_anniversary',name:"Anniversary"},{id:'calendar_anno_domini',name:"Anno Domini"},{id:'calendar_april_fools',name:"April Fools"},
     {id:'calendar_black_suede',name:"Black Suede"},{id:'calendar_deadline',name:"Deadline"},{id:'calendar_fawkes_night',name:"Fawkes Night"},
@@ -1509,6 +1516,7 @@ function saveNow() {
       stories: Object.fromEntries(storyStore),
       boosts: boostStore,
       auctions: auctionStore,
+      casinoTemp: casinoStore.temp,
     };
     if (storage.usesDb) {
       const force = saveForce || shuttingDown;
@@ -1667,6 +1675,7 @@ function loadState() {
     if (data.giftRestock) Object.assign(giftRestock, { extra:{}, ...data.giftRestock });
     for (const [id, st] of Object.entries(data.stories||{})) if (st && st.uid && st.media) storyStore.set(id, st);
     if (data.boosts && Array.isArray(data.boosts.list)) boostStore.list = data.boosts.list;
+    if (data.casinoTemp && typeof data.casinoTemp === 'object') Object.assign(casinoStore.temp, data.casinoTemp);
     if (data.auctions && Array.isArray(data.auctions.list)) Object.assign(auctionStore, { list:data.auctions.list, seeded:data.auctions.seeded || {} });
     restoreGiftStock();
     console.log('State loaded:', users.size, 'users,', channels.size, 'channels');
@@ -1936,6 +1945,7 @@ function unwearIfWorn(uid, ts) {
 }
 // ── Казино: кейсы, ракета, апгрейд (server/casino.js) ──
 const casino = require('./casino')({
+  store:casinoStore,
   users, userGifts, giftStock, giftMarket, GIFT_DEFS, NFT_MODELS_BY_GIFT, NFT_GRADIENTS, loans, tgNftRoll, tgNftHas,
   starsOf, trySpendStars, addStarsTo, nextFreeNftNumber, pushGiftUnique, unwearIfWorn,
   scheduleSave: () => scheduleSave(), starsSyncMsg, econFor, safeSend: (ws, o) => safeSend(ws, o),
@@ -2122,7 +2132,7 @@ function handleNethgramBot(text, userId, userAdminAuthorized) {
       console.log('\x1b[33m' + logLine + '\x1b[0m');
       if (aLogsActive) process.stdout.write(logLine + '\n');
       return {
-        text: '✅ Авторизация успешна! Вы вошли как администратор.\n\nДоступные команды:\n/mail [текст] — разослать всем\n/unlim [кол] — накрутить звёзды\n/unlimited — бесконечные звёзды\n/sub @канал [кол] — накрутить подписчиков\n/autosend [подарок] [кол] — отправить себе подарки\n/memb @чат [кол] [имя] — добавить участников\n/addus [юзернейм] [цена] — добавить коллекционный юзернейм\n/restock [подарок] [кол] — вернуть подарки в магазин\n/sold true/false — режим sold out\n/setphone [номер] — изменить свой номер\n/gives [кол-во] [пользователь] — подарить звёзды\n/sgt @юзернейм [подарок] [кол] — тихо выдать подарки (даже sold out)\n/giftlimit off/on/[число]/@юзер off — дневной лимит покупки подарков\n/sets [кол-во] — установить свой баланс\n/stats — подробная статистика\n/loans — кредиты и должники\n/logs — список пользователей\n/alogs — список админов\n/support — контакт поддержки',
+        text: '✅ Авторизация успешна! Вы вошли как администратор.\n\nДоступные команды:\n/mail [текст] — разослать всем\n/unlim [кол] — накрутить звёзды\n/unlimited — бесконечные звёзды\n/sub @канал [кол] — накрутить подписчиков\n/autosend [подарок] [кол] — отправить себе подарки\n/memb @чат [кол] [имя] — добавить участников\n/addus [юзернейм] [цена] — добавить коллекционный юзернейм\n/restock [подарок] [кол] — вернуть подарки в магазин\n/addcasino [подарок] [минут] — подарок на время в казино\n/delcasino [подарок] — убрать его раньше\n/sold true/false — режим sold out\n/setphone [номер] — изменить свой номер\n/gives [кол-во] [пользователь] — подарить звёзды\n/sgt @юзернейм [подарок] [кол] — тихо выдать подарки (даже sold out)\n/giftlimit off/on/[число]/@юзер off — дневной лимит покупки подарков\n/sets [кол-во] — установить свой баланс\n/stats — подробная статистика\n/loans — кредиты и должники\n/logs — список пользователей\n/alogs — список админов\n/support — контакт поддержки',
         admin: true
       };
     }
@@ -2343,6 +2353,8 @@ function handleNethgramBot(text, userId, userAdminAuthorized) {
 
   // /auction, /auctions, /auction_stop — аукционы подарков (server/auctions.js)
   { const ar = auctions.adminCommand(t, isAdmin); if (ar) return ar; }
+  // /addcasino [подарок] [минут], /delcasino [подарок] — подарок на время в казино (server/casino.js)
+  { const cr = casino.adminCommand(t, isAdmin); if (cr) return cr; }
 
   // /restock [подарок] [кол] — вернуть лимитированный подарок в магазин (добавить к остатку)
   if (t === '/restock' || t.startsWith('/restock ')) {

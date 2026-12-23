@@ -3755,7 +3755,12 @@ html.dark .cz-seg button.on{background:#2b3a4a}
 .cz-gauge{position:relative;flex:none;width:170px;height:170px}
 .cz-gauge svg{width:100%;height:100%;transform:rotate(-90deg)}
 .cz-gauge .trk{fill:none;stroke:rgba(127,127,127,.16);stroke-width:14}
-.cz-gauge .arc{fill:none;stroke:url(#czGrad);stroke-width:14;stroke-linecap:round;transition:stroke-dasharray .6s var(--smooth)}
+.cz-gauge .arc{fill:url(#czGrad)}
+.cz-lock .cz-seg,.cz-lock .cz-row,.cz-lock .cz-chips,.cz-lock .cz-pick,.cz-lock .cz-targets{pointer-events:none;opacity:.55;transition:opacity .2s}
+.cz-v{white-space:nowrap}
+.cz-tmp{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}
+.cz-tmp span{padding:6px 11px;border-radius:12px;background:rgba(255,149,0,.14);color:var(--text);font-size:12.5px;font-weight:500}
+.cz-ic s{position:absolute;left:4px;top:4px;padding:1px 4px;border-radius:6px;background:rgba(255,149,0,.92);font-size:9px;line-height:1.35;text-decoration:none}
 .cz-needle{position:absolute;left:50%;top:6px;bottom:50%;width:4px;margin-left:-2px;transform-origin:50% 100%;will-change:transform}
 .cz-needle::before{content:'';position:absolute;left:-5px;top:-4px;border:7px solid transparent;border-top:12px solid var(--text);border-bottom:0}
 .cz-gc{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none}
@@ -5991,7 +5996,7 @@ function handleWS(msg) {
     }
 
     case 'casino_state': case 'casino_error': case 'casino_case_result': case 'casino_upgrade_result':
-    case 'casino_rocket_start': case 'casino_rocket_end':
+    case 'casino_rocket_start': case 'casino_rocket_end': case 'casino_changed':
       if (window.czHandle) window.czHandle(msg); break;
 
     case 'stickers_mine': case 'sticker_created': case 'sticker_added': case 'sticker_error':
@@ -7350,6 +7355,8 @@ const NETHGRAM_CMDS = [
   { name: '/l', desc: 'Авторизация: /l [пароль]' },
   { name: '/mail', desc: '🔒 Рассылка всем: /mail [текст]' },
   { name: '/unlim', desc: '🔒 Накрутить ⭐ звёзды: /unlim [число]' },
+  { name: '/addcasino', desc: '🔒 Подарок на время в казино: /addcasino [подарок] [минут]' },
+  { name: '/delcasino', desc: '🔒 Убрать временный подарок из казино' },
   { name: '/loans', desc: '🔒 Кредиты и должники' },
   { name: '/stats', desc: '🔒 Подробная статистика Nethgram' },
   { name: '/sub', desc: '🔒 Накрутить подписчиков: /sub @канал [число]' },
@@ -8381,6 +8388,8 @@ const GIFTS = [
   { id:'teddy_bear',     name:'Teddy Bear',     price:15,    stock:5,  limited:true },
   { id:'ion_gem',        name:'Ion Gem',        price:500,   stock:8,  limited:true },
   { id:'new_year_snake', name:'New Year Snake', price:10,    stock:1,  limited:true },
+  { id:'snoop_cigar',    name:'Snoop Cigar',    price:1000,  stock:20, limited:true },
+  { id:'hoarse_horse',   name:'Hoarse Horse',   price:500,   stock:20, limited:true },
   { id:'test_nft',     name:'Test NFT',     price:1500,  stock:50,   limited:true,  adminOnly:true },
   { id:'test_nft_1',   name:'Test NFT 1',   price:7777,  stock:5,    limited:true,  adminOnly:true },
   { id:'Shard_test',   name:'Shard test',   price:999,   stock:25,   limited:true,  adminOnly:true },
@@ -8449,7 +8458,7 @@ const GIFT_FALLBACK_EMOJI = {
   cake:'🍰', astral_shard:'🔮', plush_pepe:'🐸', duck:'🦆', durov_cap:'🧢', lime:'🍋',
   zombie:'🧟', facepalm:'🤦', medal:'🏅', peach:'🍑', rolex_watch:'⌚', signet_ring:'💍', cigarette:'🚬', light_sword:'⚔️', frog:'🐸', hat:'🎩', test_gift_1:'🎁', test_gift_2:'🎁', test_nft:'✨',
   test_nft_1:'✨', Shard_test:'💎', Test_flower:'🌸', mittens:'🧤', new_year_sock:'🧦', santa_hat:'🎅',
-  calendar:'📅', evil_eye:'🧿', electric_skull:'💀', toy_bear:'🧸', bonded_ring:'💍', nail_bracelet:'⛓️', heart_locket:'💝', perfume_bottle:'🧴', redo:'🔁', keycap:'⌨️', teddy_bear:'🧸', ion_gem:'💎', new_year_snake:'🐍'
+  calendar:'📅', evil_eye:'🧿', electric_skull:'💀', toy_bear:'🧸', bonded_ring:'💍', nail_bracelet:'⛓️', heart_locket:'💝', perfume_bottle:'🧴', redo:'🔁', keycap:'⌨️', teddy_bear:'🧸', ion_gem:'💎', new_year_snake:'🐍', snoop_cigar:'🚬', hoarse_horse:'🐴'
 };
 
 function getLottie() {
@@ -8978,7 +8987,8 @@ let giftViewAnim = null;
 // Which gifts can be upgraded to NFT
 const NFT_UPGRADEABLE = new Set(['scared_cat', 'wine', 'plush_pepe', 'astral_shard', 'candy_cane', 'spy_agaric', 'rolex_watch', 'cigarette', 'duck', 'cake', 'peach', 'santa_hat', 'light_sword', 'heart_locket', 'redo', 'calendar', 'hat', 'durov_cap', 'lollipop', 'toy_bear',
   'signet_ring', 'frog', 'evil_eye', 'bonded_ring', 'perfume_bottle', 'keycap', 'ion_gem',
-  'mittens', 'new_year_sock', 'electric_skull', 'nail_bracelet', 'teddy_bear']);
+  'mittens', 'new_year_sock', 'electric_skull', 'nail_bracelet', 'teddy_bear',
+  'medal', 'snoop_cigar', 'hoarse_horse']);
 
 let giftViewCurrentGift = null; // the gift entry currently shown in view modal
 
@@ -15560,7 +15570,7 @@ function openPhotoViewer(imgId) {
     const nft = it.kind === 'nft' || it.isNft;
     const bg = nft ? (GRAD_OK.test(it.nftGradient || '') ? it.nftGradient : NFT_BG) : '';
     return '<div class="cz-ic ' + (cls || '') + '"' + (bg ? ' style="background:' + bg + '"' + nftPatAttrs(it) : '') + '><div class="cz-still" data-cz-model="' +
-      esc(it.nftModel || it.giftId) + '"></div>' + (nft ? '<i>NFT</i>' : '') + (it.sold ? '<u>SOLD OUT</u>' : '') + '</div>';
+      esc(it.nftModel || it.giftId) + '"></div>' + (nft ? '<i>NFT</i>' : '') + (it.sold ? '<u>SOLD OUT</u>' : '') + (it.until ? '<s>⏳</s>' : '') + '</div>';
   }
   function mount(root) {
     root.querySelectorAll('.cz-still[data-cz-model]').forEach(el => {
@@ -15634,6 +15644,31 @@ function openPhotoViewer(imgId) {
   const feedHtml = () => (CZ.st.feed || []).length ? '<div class="cz-feed">' + CZ.st.feed.map(f =>
     '<span><b>' + esc(f.name) + '</b> ' + esc(f.what) + (f.mult ? ' ×' + esc(f.mult) : '') + '</span>').join('') + '</div>' : '';
 
+  /** Подарки, которые админ добавил в казино на время */
+  const leftTxt = until => {
+    const m = Math.max(1, Math.ceil((until - Date.now() - CZ.offset) / 60e3)), dd = Math.floor(m / 1440), h = Math.floor(m % 1440 / 60), mm = m % 60;
+    return [dd && dd + ' д', h && h + ' ч', !dd && mm && mm + ' мин'].filter(Boolean).join(' ');
+  };
+  const tempHtml = () => (CZ.st.temp || []).length ? '<div class="cz-tmp">' + CZ.st.temp.map(t =>
+    '<span>⏳ ' + esc(t.name) + ' — ещё ' + leftTxt(t.until) + '</span>').join('') + '</div>' : '';
+
+  // Пока крутится колесо или лента, ставку и цель менять нельзя. Если сервер не ответил — отпускаем через 10 с
+  let waitTimer = 0;
+  function lockStake(on) {
+    CZ.spinning = on;
+    const b = document.getElementById('czBody'); if (b) b.classList.toggle('cz-lock', on);
+    const i = document.getElementById('upAmt'); if (i) i.disabled = on;
+  }
+  function waitReply() {
+    clearTimeout(waitTimer);
+    waitTimer = setTimeout(() => {
+      CZ.spin = null; lockStake(false);
+      showToast('Казино', 'Сервер не ответил. Проверьте соединение', 'logo', '#ff5c5c');
+      if (CZ.open) render();
+      wsSend({ type:'casino_get' });
+    }, 10000);
+  }
+
   /** Окно результата поверх казино */
   function showResult(ic, title, text, good) {
     const panel = document.querySelector('#czOv .cz-panel'); if (!panel) return;
@@ -15656,7 +15691,7 @@ function openPhotoViewer(imgId) {
   }
   function renderCases(body) {
     const st = CZ.st;
-    let h = blockedHtml() + feedHtml();
+    let h = blockedHtml() + feedHtml() + (CZ.caseId ? '' : tempHtml());
     const c = st.cases.find(x => x.id === CZ.caseId);
     if (!c) {
       h += '<div class="cz-cases">' + st.cases.map(cs => {
@@ -15664,7 +15699,7 @@ function openPhotoViewer(imgId) {
         const g = cs.items.filter(x => x.kind !== 'stars').sort((a, b) => b.value - a.value);
         const art = (g.length ? g : cs.items.slice().sort((a, b) => b.value - a.value)).slice(0, 3);
         return '<button class="cz-case" type="button" data-c="' + esc(cs.id) + '" style="--cc:' + colorOk(cs.color) + '"><div class="cz-art">' +
-          art.map(x => icon(Object.assign({}, x, { sold:false }))).join('') + '</div><div class="cz-meta"><h4>' + esc(cs.name) + '</h4><div class="cz-price">' + STAR() + fmt(cs.price) + '</div></div></button>';
+          art.map(x => icon(Object.assign({}, x, { sold:false, until:0 }))).join('') + '</div><div class="cz-meta"><h4>' + esc(cs.name) + '</h4><div class="cz-price">' + STAR() + fmt(cs.price) + '</div></div></button>';
       }).join('') + '</div>';
       body.innerHTML = h;
       body.querySelectorAll('.cz-case').forEach(b => b.onclick = () => { CZ.caseId = b.dataset.c; render(); });
@@ -15691,11 +15726,13 @@ function openPhotoViewer(imgId) {
       CZ.spinning = true;
       body.querySelector('#czOpen').disabled = true;
       wsSend({ type:'casino_open_case', caseId:c.id, count:n });
+      waitReply();
     };
   }
   // размеры клетки: одна лента — крупная, несколько — компактные
   function geo(n) { return n > 1 ? { step:58, half:26 } : { step:CELL, half:48 }; }
   function spinCase(msg) {
+    clearTimeout(waitTimer);
     const c = CZ.st && CZ.st.cases.find(x => x.id === msg.caseId);
     const list = (msg.results || [{ prize:msg.prize, gift:msg.gift }]).map(r =>
       Object.assign({}, r.prize, r.gift && r.gift.isNft ? { nftModel:r.gift.nftModel, nftGradient:r.gift.nftGradient } : {}));
@@ -15749,7 +15786,7 @@ function openPhotoViewer(imgId) {
       h += '<div class="cz-empty">У вас нет подарков, которые можно поставить</div>';
     } else {
       h += '<div class="cz-pick" data-pick="' + prefix + '">' + mine.map(g =>
-        '<div class="cz-item' + (String(g.ts) === String(selTs) ? ' on' : '') + '" data-ts="' + esc(g.ts) + '">' + icon(g) + '<b>' + esc(mineLabel(g)) + '</b>' + fmt(g.value) + ' ⭐</div>').join('') + '</div>';
+        '<div class="cz-item' + (String(g.ts) === String(selTs) ? ' on' : '') + '" data-ts="' + esc(g.ts) + '">' + icon(g) + '<b>' + esc(mineLabel(g)) + '</b><span class="cz-v">' + fmt(g.value) + ' ⭐</span></div>').join('') + '</div>';
     }
     return h;
   }
@@ -15884,40 +15921,67 @@ function openPhotoViewer(imgId) {
   const tKey = t => t.kind + ':' + t.giftId;
   function upChance(vin, t) {
     const p = P(); if (!vin || !t || t.value <= vin * 1.05) return 0;
+    if (CZ.upFrom === 'stars' && (vin < p.upMinStars || vin > (p.maxStake || Infinity))) return 0;
     const c = Math.min(p.upMax, p.upEdge * vin / t.value); return c < p.upMin ? 0 : c;
+  }
+  // Зелёная дуга — ровно зона выигрыша: скруглённые уголки лежат внутри неё, а не торчат наружу (иначе стрелка на краю дуги была бы «мимо»)
+  const AR = { ro:49, ri:35, cr:4 };
+  function arcPath(ch) {
+    if (!(ch > 0)) return '';
+    const A = Math.min(ch, .999) * 2 * Math.PI, sn = Math.sin(Math.min(A, Math.PI) / 2);
+    const r = Math.min(AR.cr, sn < .9 ? AR.ri * sn / (1 - sn) * .98 : AR.cr);
+    const to = Math.asin(r / (AR.ro - r)), ti = Math.asin(r / (AR.ri + r)), lo = (AR.ro - r) * Math.cos(to), li = (AR.ri + r) * Math.cos(ti);
+    const p = (rad, a) => (50 + rad * Math.cos(a)).toFixed(3) + ' ' + (50 + rad * Math.sin(a)).toFixed(3), c = 'A' + r.toFixed(3) + ' ' + r.toFixed(3) + ' 0 0 1 ';
+    return 'M' + p(AR.ro, to) + 'A' + AR.ro + ' ' + AR.ro + ' 0 ' + (A - 2 * to > Math.PI ? 1 : 0) + ' 1 ' + p(AR.ro, A - to) + c + p(lo, A) + 'L' + p(li, A) +
+      c + p(AR.ri, A - ti) + 'A' + AR.ri + ' ' + AR.ri + ' 0 ' + (A - 2 * ti > Math.PI ? 1 : 0) + ' 0 ' + p(AR.ri, ti) + c + p(li, 0) + 'L' + p(lo, 0) + c + p(AR.ro, to) + 'Z';
+  }
+  let arcRaf = 0;
+  function setArc(ch, now) {
+    cancelAnimationFrame(arcRaf);
+    const from = CZ.arc || 0, t0 = performance.now(), draw = v => { CZ.arc = v; const a = document.getElementById('czArc'); if (a) a.setAttribute('d', arcPath(v)); };
+    if (now || !motionOK() || Math.abs(from - ch) < .0005) return draw(ch);
+    const step = t => { const k = Math.min(1, Math.max(0, (t - t0) / 450)); draw(from + (ch - from) * (1 - Math.pow(1 - k, 3))); if (k < 1) arcRaf = requestAnimationFrame(step); };
+    draw(from); arcRaf = requestAnimationFrame(step);
+  }
+  /** Где остановится стрелка (градусы). Исход уже решил сервер; у самой границы чуть отодвигаем, чтобы было видно, какая сторона */
+  function landAngle(roll, chance, win) {
+    const e = chance * 360, m = Math.min(3, (win ? e : 360 - e) * .3), a = roll * 360;
+    return win ? Math.min(e - m, Math.max(m, a)) : Math.min(360 - m, Math.max(e + m, a));
   }
   function renderUpgrade(body) {
     const st = CZ.st;
-    body.innerHTML = blockedHtml() + stakeControls('up', CZ.upFrom, CZ.upAmt, CZ.upItem) +
+    body.innerHTML = blockedHtml() + tempHtml() + stakeControls('up', CZ.upFrom, CZ.upAmt, CZ.upItem) +
       '<div class="cz-up"><div class="cz-slot" id="czSlotIn"></div>' +
       '<div class="cz-gauge" id="czGauge"><svg viewBox="0 0 100 100"><defs><linearGradient id="czGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#34c759"/><stop offset="1" stop-color="#30b0c7"/></linearGradient></defs>' +
-      '<circle class="trk" cx="50" cy="50" r="42"/><circle class="arc" id="czArc" cx="50" cy="50" r="42" stroke-dasharray="0 264"/></svg>' +
+      '<circle class="trk" cx="50" cy="50" r="42"/><path class="arc" id="czArc" d="' + arcPath(CZ.arc) + '"/></svg>' +
       '<div class="cz-needle" id="czNeedle" style="transform:rotate(' + (CZ.upRot % 360) + 'deg)"></div><div class="cz-gc"><b id="czPct">0%</b><small id="czX">шанс</small></div></div>' +
       '<div class="cz-slot" id="czSlotOut"></div></div>' +
       '<button class="cz-btn" type="button" id="czUp" disabled>Выберите цель</button>' +
       '<div class="cz-h">Цель</div><div class="cz-targets" id="czTargets"></div>';
-    wireStake(body, 'up', k => k === 'amt' ? CZ.upAmt : null, (k, v) => { if (k === 'from') CZ.upFrom = v; else if (k === 'amt') CZ.upAmt = v; else CZ.upItem = v; }, updateUp);
+    wireStake(body, 'up', k => k === 'amt' ? CZ.upAmt : null, (k, v) => { if (k === 'from') CZ.upFrom = v; else if (k === 'amt') CZ.upAmt = v; else CZ.upItem = v; }, () => updateUp(true));
     body.querySelector('#czUp').onclick = doUpgrade;
     updateUp();
   }
-  function updateUp() {
-    const st = CZ.st, inp = upInput(), C = 2 * Math.PI * 42;
+  function updateUp(changed) {
+    if (CZ.spin && !CZ.spinning) CZ.spin = null;
+    const st = CZ.st, inp = CZ.spin ? CZ.spin.inp : upInput();
     const tgt = (st.targets || []).find(t => tKey(t) === CZ.upTarget) || null;
-    const ch = upChance(inp.v, tgt);
+    const ch = CZ.spin ? CZ.spin.chance : upChance(inp.v, tgt);   // пока крутится — шанс, с которым играет сервер
+    if (changed === true) { const g = document.getElementById('czGauge'); if (g) g.classList.remove('win', 'lose'); }
     const slotIn = document.getElementById('czSlotIn'); if (!slotIn) return;
-    slotIn.innerHTML = (inp.v ? inp.ic : icon(null)) + '<b>' + (inp.v ? esc(inp.name) : 'Ставка') + '</b>' + (inp.v ? fmt(inp.v) + ' ⭐' : '');
-    document.getElementById('czSlotOut').innerHTML = icon(tgt) + '<b>' + (tgt ? esc(label(tgt)) : 'Цель') + '</b>' + (tgt ? fmt(tgt.value) + ' ⭐' : '');
-    document.getElementById('czArc').setAttribute('stroke-dasharray', (ch * C).toFixed(1) + ' ' + C.toFixed(1));
+    slotIn.innerHTML = (inp.v ? inp.ic : icon(null)) + '<b>' + (inp.v ? esc(inp.name) : 'Ставка') + '</b>' + (inp.v && CZ.upFrom === 'item' ? '<span class="cz-v">' + fmt(inp.v) + ' ⭐</span>' : '');
+    document.getElementById('czSlotOut').innerHTML = icon(tgt) + '<b>' + (tgt ? esc(label(tgt)) : 'Цель') + '</b>' + (tgt ? '<span class="cz-v">' + fmt(tgt.value) + ' ⭐</span>' : '');
+    setArc(ch);
     document.getElementById('czPct').textContent = ch ? pct(ch) : '—';
     document.getElementById('czX').textContent = tgt && inp.v ? '×' + (tgt.value / inp.v).toFixed(2) : 'шанс';
     const btn = document.getElementById('czUp');
     btn.disabled = !ch || CZ.spinning || !!st.blocked;
-    btn.textContent = !inp.v ? 'Выберите ставку' : !tgt ? 'Выберите цель' : !ch ? 'Цель должна быть дороже ставки' : 'Апгрейд · шанс ' + pct(ch);
+    btn.textContent = !inp.v ? 'Выберите ставку' : CZ.upFrom === 'stars' && inp.v < P().upMinStars ? 'Минимум ' + P().upMinStars + ' ⭐' : !tgt ? 'Выберите цель' : !ch ? (tgt.value <= inp.v * 1.05 ? 'Цель должна быть дороже ставки' : 'Шанс меньше 1% — выберите цель дешевле') : 'Апгрейд · шанс ' + pct(ch);
     const list = (st.targets || []).filter(t => !inp.v || upChance(inp.v, t) > 0);
     const box = document.getElementById('czTargets');
     box.innerHTML = list.length ? list.map(t => '<div class="cz-item' + (tKey(t) === CZ.upTarget ? ' on' : '') + '" data-k="' + esc(tKey(t)) + '" style="--rc:' + rc(t.value, inp.v || t.value) + '">' +
-      icon(t) + '<b>' + esc(label(t)) + '</b>' + fmt(t.value) + ' ⭐' + (inp.v ? ' · ' + pct(upChance(inp.v, t)) : '') + '</div>').join('') : '<div class="cz-empty">Для такой ставки целей нет</div>';
-    box.querySelectorAll('.cz-item').forEach(el => el.onclick = () => { if (CZ.spinning) return; CZ.upTarget = el.dataset.k; updateUp(); });
+      icon(t) + '<b>' + esc(label(t)) + '</b><span class="cz-v">' + fmt(t.value) + ' ⭐</span>' + (inp.v ? '<span class="cz-v">' + pct(upChance(inp.v, t)) + '</span>' : '') + '</div>').join('') : '<div class="cz-empty">Для такой ставки целей нет</div>';
+    box.querySelectorAll('.cz-item').forEach(el => el.onclick = () => { if (CZ.spinning) return; CZ.upTarget = el.dataset.k; updateUp(true); });
     mount(document.getElementById('czOv'));
   }
   function doUpgrade() {
@@ -15926,26 +15990,30 @@ function openPhotoViewer(imgId) {
     if (!tgt || !upChance(inp.v, tgt)) return;
     if (CZ.upFrom === 'item' && !confirm('Поставить «' + inp.name + '»? При неудаче подарок пропадёт.')) return;
     if (CZ.upFrom === 'stars' && !isStarsUnlimited && (starBalance || 0) < inp.v) { showToast('Казино', 'Недостаточно звёзд', 'logo', '#ff5c5c'); return; }
-    CZ.spinning = true;
+    const chance = upChance(inp.v, tgt);
+    CZ.spin = { inp, chance, from:CZ.upFrom };
+    lockStake(true); waitReply();
     document.getElementById('czUp').disabled = true;
     document.getElementById('czGauge').classList.remove('win', 'lose');
-    wsSend({ type:'casino_upgrade', from: CZ.upFrom === 'item' ? { kind:'item', giftTs:inp.g.ts } : { kind:'stars', amount:inp.v }, to:{ kind:tgt.kind, giftId:tgt.giftId } });
+    wsSend({ type:'casino_upgrade', from: CZ.upFrom === 'item' ? { kind:'item', giftTs:inp.g.ts } : { kind:'stars', amount:inp.v }, to:{ kind:tgt.kind, giftId:tgt.giftId }, chance });
   }
   function spinUpgrade(msg) {
+    clearTimeout(waitTimer);
     if (msg.lostTs != null) removeLocalGift(msg.lostTs);
-    const needle = document.getElementById('czNeedle'), gauge = document.getElementById('czGauge');
+    const needle = document.getElementById('czNeedle');
+    if (CZ.spin) { CZ.spin.chance = msg.chance; const el = document.getElementById('czPct'); if (el) el.textContent = pct(msg.chance); setArc(msg.chance); }
     const prize = Object.assign({}, msg.prize, msg.gift && msg.gift.isNft ? { nftModel:msg.gift.nftModel, nftGradient:msg.gift.nftGradient } : {});
     const finish = () => {
-      CZ.spinning = false;
+      const gauge = document.getElementById('czGauge');
       if (gauge) gauge.classList.add(msg.win ? 'win' : 'lose');
-      if (CZ.upFrom === 'item') CZ.upItem = null;
+      if (msg.lostTs != null) CZ.upItem = null;
+      CZ.spin = null; lockStake(false);
       if (msg.win) showResult(icon(prize), esc(label(prize)), fmt(prize.value) + ' ⭐ · в профиле', true);
       else showResult(icon(prize), 'Мимо', 'Шанс был ' + pct(msg.chance), false);
       wsSend({ type:'casino_get' });
     };
-    if (!needle || !motionOK()) { finish(); return; }
-    const base = Math.ceil(CZ.upRot / 360) * 360;
-    CZ.upRot = base + 360 * 5 + msg.roll * 360;
+    CZ.upRot = Math.ceil(CZ.upRot / 360) * 360 + 360 * 5 + landAngle(msg.roll, msg.chance, msg.win);
+    if (!needle || !motionOK()) { if (needle) needle.style.transform = 'rotate(' + CZ.upRot + 'deg)'; finish(); return; }
     needle.style.transition = 'transform 4.6s cubic-bezier(.15,.85,.2,1)';
     needle.style.transform = 'rotate(' + CZ.upRot + 'deg)';
     let done = false;
@@ -15962,10 +16030,25 @@ function openPhotoViewer(imgId) {
         if (msg.rocket && !CZ.rocket) { CZ.rocket = { id:msg.rocket.id, start:msg.rocket.start, bet:msg.rocket.bet, auto:msg.rocket.auto, item:msg.rocket.item }; startLoop(); }
         // не перерисовываем открытый кейс и летящую ракету — иначе собьётся анимация
         if (CZ.open && !CZ.spinning && !(CZ.tab === 'rocket' && CZ.rocket) && !(CZ.tab === 'cases' && CZ.caseId) && CZ.tab !== 'upgrade') render();
-        if (CZ.open && CZ.tab === 'upgrade' && !CZ.spinning) updateUp();
+        if (CZ.open && CZ.dirty && !CZ.spinning && CZ.tab === 'cases' && CZ.caseId) render();
+        if (CZ.open && CZ.tab === 'upgrade' && !CZ.spinning) {
+          // список своих подарков и плашка меняются — перерисовываем вкладку, сохраняя прокрутку и цвет итога
+          if (CZ.upFrom === 'item' || CZ.dirty || !document.getElementById('czGauge')) {
+            const b = document.getElementById('czBody'), top = b.scrollTop, pk = b.querySelector('.cz-pick'), sl = pk ? pk.scrollLeft : 0;
+            const g = document.getElementById('czGauge'), cls = g ? g.className : 'cz-gauge';
+            render();
+            const pk2 = b.querySelector('.cz-pick'), g2 = document.getElementById('czGauge');
+            if (g2) g2.className = cls; if (pk2) pk2.scrollLeft = sl; b.scrollTop = top;
+          } else updateUp();
+        }
+        CZ.dirty = false;
+        break;
+      case 'casino_changed': // админ добавил или убрал временный подарок
+        CZ.dirty = true;
+        if (CZ.open) wsSend({ type:'casino_get' });
         break;
       case 'casino_error':
-        CZ.spinning = false;
+        clearTimeout(waitTimer); CZ.spin = null; lockStake(false);
         showToast('Казино', msg.text || 'Ошибка', 'logo', '#ff5c5c');
         if (CZ.open && !CZ.rocket) render();
         break;

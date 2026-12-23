@@ -26,10 +26,13 @@ const BANNED        = new Set(['durov_cap',
   // 21.12.2026
   'teddy_bear', 'ion_gem',
   // 22.12.2026
-  'new_year_snake']);
+  'new_year_snake',
+  // 23.12.2026
+  'snoop_cigar', 'hoarse_horse']);
 const MAX_OPEN      = 10;     // сколько кейсов можно открыть за раз
 const SOLD_MULT     = 300;    // подарок распродан в магазине — в казино он стоит в 300 раз дороже
 const FEED_SIZE     = 15;
+const MAX_TEMP_MIN  = 30 * 1440;   // /addcasino — не дольше 30 дней
 
 // Кейсы: содержимое. Вероятности подбираются автоматически так, чтобы средний выигрыш был CASE_RTP от цены
 const CASE_DEFS = [
@@ -91,8 +94,12 @@ module.exports = function createCasino(d) {
   const { users, userGifts, GIFT_DEFS, NFT_MODELS_BY_GIFT, NFT_GRADIENTS, loans, giftStock, giftMarket } = d;
   const tgNftRoll = d.tgNftRoll || (() => null);
   const defOf = id => GIFT_DEFS.find(x => x.id === id);
-  const playable = def => def && !def.hidden && !def.adminOnly && !BANNED.has(def.id);   // можно выиграть
-  const stakeable = def => def && !BANNED.has(def.id) && def.price > 0;                    // можно поставить (любой, кроме BANNED)
+  // Подарки, добавленные админом на время (/addcasino): giftId -> до какого момента. На это время запрет BANNED не действует
+  const temp = d.store.temp;
+  const tempUntil = id => (temp[id] > Date.now() ? temp[id] : 0);
+  const alwaysIn = def => !!def && !def.hidden && !def.adminOnly && !BANNED.has(def.id);
+  const playable = def => !!def && (alwaysIn(def) || (!def.adminOnly && tempUntil(def.id) > 0));    // можно выиграть
+  const stakeable = def => def && def.price > 0 && (!BANNED.has(def.id) || tempUntil(def.id) > 0);  // можно поставить (любой, кроме BANNED)
   // распродан = лимитированный подарок, которого больше нет в магазине
   const soldOut = def => !!(def && def.limited && giftStock && !(giftStock.get(def.id) > 0));
   // Цена подарка — как на бирже VELO$IPE (текущий курс); распроданный в магазине — цена ×300;
@@ -109,14 +116,29 @@ module.exports = function createCasino(d) {
   const prizeView = p => {
     const v = { kind:p.kind, value:prizeValue(p) };
     if (p.kind === 'stars') v.amount = p.amount;
-    else { v.giftId = p.giftId; v.name = (defOf(p.giftId) || {}).name || p.giftId; if (soldOut(defOf(p.giftId))) v.sold = true; }
+    else { v.giftId = p.giftId; v.name = (defOf(p.giftId) || {}).name || p.giftId; if (soldOut(defOf(p.giftId))) v.sold = true; if (tempUntil(p.giftId)) v.until = tempUntil(p.giftId); }
     return v;
   };
 
   // ── Кейсы: веса w = value^(−α); α подбираем бинарным поиском под нужный RTP ──
   // ценность распроданных подарков меняется — шансы пересчитываем, когда меняется набор распроданных
-  function buildCase(c) {
-    const items = c.items.filter(p => p.kind === 'stars' || (playable(defOf(p.giftId)) && (p.kind !== 'nft' || NFT_MODELS_BY_GIFT[p.giftId])));
+  /** Временный подарок кладём в 3 кейса, цена которых ближе всего к его ценности (и его NFT, если он улучшается) */
+  function tempItemsByCase() {
+    const out = {};
+    for (const id of Object.keys(temp)) {
+      const def = defOf(id);
+      if (!def || !tempUntil(id) || !playable(def)) continue;
+      const v = giftValue(id, false), far = c => Math.abs(Math.log(v / (c.price * 2)));
+      CASE_DEFS.filter(c => !c.items.some(p => p.giftId === id) && (c.id !== 'nftonly' || NFT_MODELS_BY_GIFT[id])).sort((a, b) => far(a) - far(b)).slice(0, 3).forEach(c => {
+        const list = out[c.id] = out[c.id] || [];
+        if (c.id !== 'nftonly') list.push({ kind:'gift', giftId:id });
+        if (NFT_MODELS_BY_GIFT[id]) list.push({ kind:'nft', giftId:id });
+      });
+    }
+    return out;
+  }
+  function buildCase(c, extra) {
+    const items = c.items.concat(extra || []).filter(p => p.kind === 'stars' || (playable(defOf(p.giftId)) && (p.kind !== 'nft' || NFT_MODELS_BY_GIFT[p.giftId])));
     const vals = items.map(prizeValue);
     const target = c.price * CASE_RTP;
     const ev = a => { let s = 0, w = 0; vals.forEach(v => { const x = Math.pow(v, -a); s += v * x; w += x; }); return s / w; };
@@ -128,8 +150,8 @@ module.exports = function createCasino(d) {
   }
   let caseCache = { sig:null, list:[] };
   function cases() {
-    const sig = GIFT_DEFS.map(x => x.id + (soldOut(x) ? '!' : '') + Math.round(baseValue(x))).join(',');
-    if (sig !== caseCache.sig) caseCache = { sig, list:CASE_DEFS.map(buildCase) };
+    const sig = GIFT_DEFS.map(x => x.id + (soldOut(x) ? '!' : '') + Math.round(baseValue(x)) + (tempUntil(x.id) ? 't' : '')).join(',');
+    if (sig !== caseCache.sig) { const extra = tempItemsByCase(); caseCache = { sig, list:CASE_DEFS.map(c => buildCase(c, extra[c.id])) }; }
     return caseCache.list;
   }
 
@@ -189,6 +211,7 @@ module.exports = function createCasino(d) {
   const itemLabel = g => (g.isNft ? 'NFT ' : '') + (g.giftName || g.giftId) + (g.nftTag ? ' ' + g.nftTag : '');
   const prizeLabel = p => p.kind === 'stars' ? p.amount.toLocaleString('ru-RU') + ' ⭐' : (p.kind === 'nft' ? 'NFT ' : '') + ((defOf(p.giftId) || {}).name || p.giftId);
 
+  const tempList = () => Object.keys(temp).map(id => ({ def:defOf(id), until:tempUntil(id) })).filter(x => x.def && x.until).sort((a, b) => a.until - b.until);
   function stateView(uid) {
     const mine = (userGifts.get(uid) || []).map(g => ({ g, value:itemValue(g) })).filter(x => x.value > 0)
       .sort((a, b) => b.value - a.value).slice(0, 200)
@@ -197,8 +220,8 @@ module.exports = function createCasino(d) {
     const targets = [];
     GIFT_DEFS.filter(playable).forEach(def => {
       const sold = soldOut(def) || undefined;
-      targets.push({ kind:'gift', giftId:def.id, name:def.name, value:giftValue(def.id, false), sold });
-      if (NFT_MODELS_BY_GIFT[def.id]) targets.push({ kind:'nft', giftId:def.id, name:def.name, value:giftValue(def.id, true), sold });
+      targets.push({ kind:'gift', giftId:def.id, name:def.name, value:giftValue(def.id, false), sold, until:tempUntil(def.id) || undefined });
+      if (NFT_MODELS_BY_GIFT[def.id]) targets.push({ kind:'nft', giftId:def.id, name:def.name, value:giftValue(def.id, true), sold, until:tempUntil(def.id) || undefined });
     });
     targets.sort((a, b) => a.value - b.value);
     const r = rockets.get(uid);
@@ -206,6 +229,7 @@ module.exports = function createCasino(d) {
       type:'casino_state', now:Date.now(),
       cases:cases().map(c => ({ id:c.id, name:c.name, price:c.price, color:c.color, rtp:Math.round(c.rtp * 1000) / 10,
                               items:c.items.map((p, i) => ({ ...prizeView(p), chance:c.probs[i] })) })),
+      temp:tempList().map(x => ({ giftId:x.def.id, name:x.def.name, until:x.until })),
       targets, mine, feed, crashes:myCrashes.get(uid) || [],
       params:{ upEdge:UP_EDGE, upMax:UP_MAX_CHANCE, upMin:UP_MIN_CHANCE, upMinStars:UP_MIN_STARS, maxStake:MAX_STAKE,
                rocketK:ROCKET_K, rocketMin:ROCKET_MIN, rocketMaxBet:ROCKET_MAX_BET, rocketMax:ROCKET_MAX, nftMult:NFT_MULT, maxOpen:MAX_OPEN },
@@ -276,7 +300,8 @@ module.exports = function createCasino(d) {
   function upgrade(uid, msg, send) {
     const to = msg.to || {};
     const def = defOf(to.giftId);
-    if (!playable(def) || (to.kind !== 'gift' && to.kind !== 'nft') || (to.kind === 'nft' && !NFT_MODELS_BY_GIFT[def.id]))
+    if (def && !playable(def)) { send({ type:'casino_error', text:def.name + ' сейчас нет в казино' }); send(stateView(uid)); return; }
+    if (!def || (to.kind !== 'gift' && to.kind !== 'nft') || (to.kind === 'nft' && !NFT_MODELS_BY_GIFT[def.id]))
       return send({ type:'casino_error', text:'Цель не найдена' });
     const target = { kind:to.kind, giftId:def.id }, vt = prizeValue(target);
     // считаем шанс до списания ставки
@@ -293,6 +318,12 @@ module.exports = function createCasino(d) {
     if (vt <= vin * 1.05) return send({ type:'casino_error', text:'Выберите цель дороже ставки' });
     const chance = Math.min(UP_MAX_CHANCE, UP_EDGE * vin / vt);
     if (chance < UP_MIN_CHANCE) return send({ type:'casino_error', text:'Шанс меньше 1% — выберите цель дешевле' });
+    // курс подарка успел измениться, и шанс стал заметно ниже показанного — ставку не берём, показываем новый шанс
+    if (Number(msg.chance) > 0 && chance < Number(msg.chance) - 0.005) {
+      send({ type:'casino_error', text:'Цены изменились, шанс теперь ' + (chance * 100).toFixed(1) + '%. Нажмите ещё раз, если согласны' });
+      send(stateView(uid));
+      return;
+    }
     let lost = null;
     if (msg.from.kind === 'item') {
       const t = takeItem(uid, msg.from.giftTs);
@@ -351,5 +382,51 @@ module.exports = function createCasino(d) {
     rockets.clear();
   }
 
-  return { handle, refundAll, cases, _test:{ crashPoint, multAt } };
+  // ── Временные подарки: команды админа /addcasino и /delcasino ──
+  /** Открытое у игроков казино само запросит новый список */
+  const notifyChanged = () => { for (const u of users.values()) if (u && u.ws) d.safeSend(u.ws, { type:'casino_changed' }); };
+  const left = until => {
+    const m = Math.max(1, Math.ceil((until - Date.now()) / 60e3)), dd = Math.floor(m / 1440), h = Math.floor(m % 1440 / 60), mm = m % 60;
+    return [dd && dd + ' д', h && h + ' ч', mm && mm + ' мин'].filter(Boolean).join(' ');
+  };
+  function sweepTemp() {
+    let gone = false;
+    for (const id of Object.keys(temp)) if (!tempUntil(id)) { delete temp[id]; gone = true; }
+    if (gone) { d.scheduleSave(); notifyChanged(); }
+  }
+  setInterval(sweepTemp, 5000).unref();
+
+  function adminCommand(text, isAdmin) {
+    const t = String(text || '').trim(), m = /^\/(addcasino|delcasino)(?:\s+([\s\S]*))?$/i.exec(t);
+    if (!m) return null;
+    if (!isAdmin) return { text:'🔒 Команда доступна только после авторизации.\n\nИспользуйте /l [пароль]' };
+    const now = tempList(), LIST = now.length ? '\n\nСейчас временно в казино:\n' + now.map(x => '• ' + x.def.name + ' — ещё ' + left(x.until)).join('\n') : '';
+    const USAGE = '⚠️ Использование: /addcasino [подарок] [минут]\n\nПример: /addcasino new year snake 60 — на час добавить New Year Snake в казино.\n/delcasino [подарок] — убрать раньше срока' + LIST;
+    const norm = s => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+    const find = q => norm(q) && GIFT_DEFS.find(x => !x.adminOnly && (norm(x.id) === norm(q) || norm(x.name) === norm(q)));
+    const parts = (m[2] || '').trim().split(/\s+/).filter(Boolean);
+    if (/^del/i.test(m[1])) {
+      const def = find(parts.join(' '));
+      if (!def || !tempUntil(def.id)) return { text:'⚠️ Такого временного подарка в казино нет.' + (LIST || '\n\nСейчас временных подарков нет.') };
+      delete temp[def.id];
+      d.scheduleSave(); notifyChanged();
+      return { text:'🛑 ' + def.name + (alwaysIn(def) ? ' больше не выпадает из дополнительных кейсов.' : ' убран из казино.') };
+    }
+    if (parts.length < 2 || !/^\d+$/.test(parts[parts.length - 1])) return { text:USAGE };
+    const min = Number(parts.pop()), q = parts.join(' '), def = find(q);
+    if (!def) return { text:'⚠️ Подарок «' + q + '» не найден.\n\n' + USAGE };
+    if (min < 1 || min > MAX_TEMP_MIN) return { text:'⚠️ Время — от 1 до ' + MAX_TEMP_MIN.toLocaleString('ru-RU') + ' минут (30 дней).' };
+    if (alwaysIn(def) && CASE_DEFS.some(c => c.items.some(p => p.giftId === def.id))) return { text:'ℹ️ ' + def.name + ' и так всегда есть в казино.' };
+    const again = tempUntil(def.id) > 0;
+    temp[def.id] = Date.now() + min * 60e3;
+    d.scheduleSave(); notifyChanged();
+    const inCases = cases().filter(c => c.items.some(p => p.giftId === def.id)).map(c => '«' + c.name + '»');
+    console.log('🎰 /addcasino: ' + def.name + ' на ' + min + ' мин.');
+    return { text:'🎰 ' + def.name + (again ? ': новый срок в казино — ' : ' добавлен в казино на ') + left(temp[def.id]) + '.\n\n' +
+      '• Апгрейд: можно выиграть' + (NFT_MODELS_BY_GIFT[def.id] ? ' (и его NFT)' : '') + '\n• Кейсы: ' + inCases.join(', ') + '\n• Можно ставить в апгрейде и ракете\n' +
+      '• Ценность: ' + giftValue(def.id, false).toLocaleString('ru-RU') + ' ⭐' + (soldOut(def) ? ' (распродан, ×' + SOLD_MULT + ')' : '') +
+      '\n\nПотом уйдёт сам. Убрать раньше: /delcasino ' + def.id };
+  }
+
+  return { handle, refundAll, cases, adminCommand, _test:{ crashPoint, multAt } };
 };
