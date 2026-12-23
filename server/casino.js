@@ -252,8 +252,9 @@ module.exports = function createCasino(d) {
     rockets.delete(uid);
     let payout = 0;
     if (win) {
-      if (r.gift) { returnItem(uid, r.gift); payout = Math.floor(r.value * (mult - 1)); }
-      else payout = Math.floor(r.value * mult);
+      // Подарок при ставке конвертируется в звёзды по показанной цене казино.
+      // Формула выплаты одинакова для подарка и ставки звёздами.
+      payout = Math.floor(r.value * mult);
       if (payout > 0) { d.addStarsTo(uid, payout); d.econFor(uid, 'got', 'casino', payout); }
       if (mult >= 5) addFeed(uid, 'ракета · ' + (r.gift ? itemLabel(r.gift) : r.value.toLocaleString('ru-RU') + ' ⭐'), mult);
     }

@@ -3736,12 +3736,12 @@ html.dark .cz-tabpill{background:#2b3a4a;box-shadow:0 2px 8px rgba(0,0,0,.3),ins
 .cz-seg button{flex:1;height:34px;border:0;border-radius:11px;background:none;color:var(--text2);font:600 13px "Roboto",sans-serif;cursor:pointer;transition:background .25s,color .25s}
 .cz-seg button.on{background:var(--surface);color:var(--text);box-shadow:0 1px 4px rgba(0,0,0,.12)}
 html.dark .cz-seg button.on{background:#2b3a4a}
-.cz-row{display:flex;gap:8px;align-items:center;margin-bottom:10px}
-.cz-in{flex:1;min-width:0;height:46px;padding:0 14px;border:1.5px solid transparent;border-radius:14px;background:rgba(127,127,127,.1);color:var(--text);font:500 16px "Roboto",sans-serif;outline:none;transition:border-color .2s}
+.cz-row{display:flex;gap:7px;align-items:center;max-width:calc(100% - 8px);margin:0 auto 8px}
+.cz-in{flex:1;min-width:0;height:42px;padding:0 12px;border:1.5px solid transparent;border-radius:12px;background:rgba(127,127,127,.1);color:var(--text);font:500 15px "Roboto",sans-serif;outline:none;transition:border-color .2s}
 .cz-in:focus{border-color:var(--tg-blue)}
-.cz-chip{flex:none;height:34px;padding:0 12px;border:0;border-radius:11px;background:rgba(127,127,127,.12);color:var(--text);font:600 13px "Roboto",sans-serif;cursor:pointer;transition:transform .3s var(--spring)}
+.cz-chip{flex:none;height:32px;padding:0 10px;border:0;border-radius:10px;background:rgba(127,127,127,.12);color:var(--text);font:600 12px "Roboto",sans-serif;cursor:pointer;transition:transform .3s var(--spring)}
 .cz-chip:active{transform:scale(.9)}
-.cz-chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.cz-chips{display:flex;gap:5px;flex-wrap:wrap;margin-bottom:8px}
 .cz-pick{display:flex;gap:8px;overflow-x:auto;scrollbar-width:thin;padding:2px 2px 8px;margin-bottom:6px}
 .cz-pick .cz-item{flex:none;width:92px;cursor:pointer;border:2px solid transparent;transition:border-color .2s,transform .3s var(--spring)}
 .cz-pick .cz-item.on{border-color:var(--tg-blue);transform:translateY(-2px)}
@@ -15828,7 +15828,7 @@ function openPhotoViewer(imgId) {
         if (CZ.stake === 'item') {
           const g = (st.mine || []).find(x => String(x.ts) === String(CZ.rkItem));
           if (!g) { showToast('Казино', 'Выберите подарок для ставки', 'logo', '#ff5c5c'); return; }
-          if (!confirm('Поставить «' + mineLabel(g) + '»? Если ракета взорвётся раньше, чем вы заберёте, подарок пропадёт.')) return;
+          if (!confirm('Поставить «' + mineLabel(g) + '» стоимостью ' + fmt(g.value) + ' ⭐? При выводе подарок конвертируется в звёзды по цене казино; если ракета взорвётся раньше, подарок пропадёт.')) return;
           m.stake = 'item'; m.giftTs = g.ts;
         } else {
           if (!(CZ.amt >= P().rocketMin)) { showToast('Казино', 'Минимальная ставка — ' + P().rocketMin + ' ⭐', 'logo', '#ff5c5c'); return; }
@@ -15844,7 +15844,7 @@ function openPhotoViewer(imgId) {
     }
     drawRocket();
   }
-  function rocketPayout(R, m) { return R.item ? Math.floor(R.bet * (m - 1)) : Math.floor(R.bet * m); }
+  function rocketPayout(R, m) { return Math.floor(R.bet * m); }
   function drawRocket() {
     const R = CZ.rocket, cv = document.getElementById('czCv'), stage = document.getElementById('czStage');
     if (!cv || !stage) return null;
@@ -15883,10 +15883,10 @@ function openPhotoViewer(imgId) {
     if (t < 0) sub = 'Старт через ' + Math.ceil(-t) + '…';
     else if (R.end && R.end.win) sub = 'Вы забрали на ×' + R.cashMult.toFixed(2) + ' · +' + fmt(R.end.payout) + ' ⭐' + (crashed ? ' · взрыв на ×' + R.end.crash.toFixed(2) : '');
     else if (boom) sub = 'Взрыв! ' + (R.item ? 'Подарок сгорел' : 'Ставка сгорела');
-    else sub = (R.item ? R.item + ' + ' : '') + fmt(rocketPayout(R, m)) + ' ⭐' + (R.auto ? ' · автовывод ×' + R.auto : '');
+    else sub = fmt(rocketPayout(R, m)) + ' ⭐' + (R.auto ? ' · автовывод ×' + R.auto : '');
     mult.innerHTML = '×' + (boom ? R.end.crash : R.end && R.end.win && !crashed ? m : m).toFixed(2) + '<small>' + esc(sub) + '</small>';
     const cash = document.getElementById('czCash');
-    if (cash && !R.end) cash.textContent = t < 0 ? 'Отменить ставку' : 'Забрать ×' + m.toFixed(2) + ' · ' + (R.item ? 'подарок + ' : '') + fmt(rocketPayout(R, m)) + ' ⭐';
+    if (cash && !R.end) cash.textContent = t < 0 ? 'Отменить ставку' : 'Забрать ×' + m.toFixed(2) + ' · ' + fmt(rocketPayout(R, m)) + ' ⭐';
     return { crashed };
   }
   function rocketLoop() {
