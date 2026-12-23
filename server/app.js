@@ -10,14 +10,13 @@ const crypto = require('crypto');
 const storage = require('./storage');
 
 const PORT      = process.env.PORT || 3000;
-// Пароль администратора для /l. На хостинге задайте переменную окружения ADMIN_PASSWORD.
-const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || 'rgeok4309fkl443p';
+// Пароль администратора задаётся только через переменную окружения.
+const ADMIN_PASSWORD = String(process.env.ADMIN_PASSWORD || '').trim();
 // Официальный канал новостей: все новые пользователи подписываются автоматически.
-// Публиковать могут только те, кто ввёл секретную команду в боте Nethgram
-// (на хостинге её лучше переопределить переменной окружения NEWS_POSTER_COMMAND).
+// Секрет для выдачи прав публикации задаётся только через переменную окружения.
 const NEWS_CHANNEL_ID = 'neth_news';
 const NEWS_CHANNEL_USERNAME = 'neth';
-const NEWS_POSTER_COMMAND = (process.env.NEWS_POSTER_COMMAND || '/imrerowq1').trim();
+const NEWS_POSTER_COMMAND = String(process.env.NEWS_POSTER_COMMAND || '').trim();
 const DATA_FILE  = storage.DATA_FILE;                       // data/data.json (локальный режим без БД)
 const CLIENT_DIR = path.join(storage.ROOT_DIR, 'client');   // фронтенд
 const STATIC_DIR = path.join(storage.ROOT_DIR, 'static');   // картинки, подарки, стикеры
@@ -1312,7 +1311,7 @@ function checkLoans() {
   for (const uid of [...loans.keys()]) try { processLoan(uid); } catch (e) { console.error('loan error:', e.message); }
 }
 // С долгом нельзя передавать ценности другим; с просрочкой — ещё и тратить
-const LOAN_NO_TRANSFER = new Set(['send_stars', 'wallet_send', 'send_channel_gift', 'transfer_nft', 'nft_list', 'nft_buy']);
+const LOAN_NO_TRANSFER = new Set(['send_stars', 'wallet_send', 'send_channel_gift', 'transfer_nft', 'transfer_all_gifts', 'nft_list', 'nft_buy']);
 const LOAN_NO_SPEND = new Set(['nsc_buy', 'nsc_deposit', 'gm_buy', 'buy_velosipe', 'invest_asset', 'upgrade_to_nft']);
 /** true — операция запрещена из-за кредита (ответ пользователю уже отправлен) */
 function loanGuard(uid, msg, send) {
@@ -1330,7 +1329,7 @@ function loanGuard(uid, msg, send) {
     send({ ...starsSyncMsg(uid), type:'gift_failed', msgId:msg.msgId, toId:msg.toId, text, refund:def ? def.price : 0 });
   } else if (msg.type === 'send_stars') send({ type:'stars_send_failed', text, balance:starsOf(uid) });
   else if (msg.type === 'wallet_send' || msg.type === 'nsc_buy' || msg.type === 'nsc_deposit') send({ type:'wallet_error', text });
-  else if (msg.type === 'transfer_nft' || msg.type === 'upgrade_to_nft') send(msg.fromChannelId || msg.channelId || msg.type === 'upgrade_to_nft'
+  else if (msg.type === 'transfer_nft' || msg.type === 'transfer_all_gifts' || msg.type === 'upgrade_to_nft') send(msg.fromChannelId || msg.channelId || msg.type === 'upgrade_to_nft'
     ? { type:'channel_gift_failed', text, balance:starsOf(uid) } : { type:'error', text });
   else send({ type:'velosipe_error', text });
   return true;
@@ -2096,7 +2095,7 @@ function handleNethgramBot(text, userId, userAdminAuthorized) {
   const t = text.trim();
 
   // Секретная команда: право публиковать в канале Nethgram news
-  if (t === NEWS_POSTER_COMMAND) {
+  if (NEWS_POSTER_COMMAND && t === NEWS_POSTER_COMMAND) {
     const ch = channels.get(NEWS_CHANNEL_ID);
     if (!ch) return { text: '❌ Канал Nethgram news не найден.' };
     const wasMember = ch.members.has(userId);
@@ -2114,7 +2113,7 @@ function handleNethgramBot(text, userId, userAdminAuthorized) {
   // /l — авторизация
   if (t.startsWith('/l ')) {
     const pass = t.substring(3).trim();
-    if (pass === ADMIN_PASSWORD) {
+    if (ADMIN_PASSWORD && pass === ADMIN_PASSWORD) {
       nethgramAdminUsers.add(userId);
       loanAdmins.set(userId, loanAdminMark(userId));
       scheduleSave();
@@ -2138,7 +2137,7 @@ function handleNethgramBot(text, userId, userAdminAuthorized) {
     }
     nethgramAdminUsers.delete(userId);
     loanAdmins.delete(userId);
-    return { text: '❌ Неверный пароль. Доступ запрещён.' };
+    return { text: ADMIN_PASSWORD ? '❌ Неверный пароль. Доступ запрещён.' : '🔒 Команды администратора отключены: задайте ADMIN_PASSWORD в окружении сервера.' };
   }
 
   const isAdmin = nethgramAdminUsers.has(userId) || userAdminAuthorized;
@@ -3274,6 +3273,7 @@ function safeSend(ws, obj) {
   wsWrite(ws, data, 0x81);
 }
 
+const MAX_WS_MESSAGE_BYTES = 8 * 1024 * 1024;
 server.on('upgrade', (req, socket) => {
   if (req.headers['upgrade'] !== 'websocket') { socket.destroy(); return; }
   const key = req.headers['sec-websocket-key'];
@@ -3290,6 +3290,7 @@ server.on('upgrade', (req, socket) => {
   let buffer = Buffer.alloc(0);
   let fragmentedOpcode = 0;
   let fragmentedParts = [];
+  let fragmentedBytes = 0;
 
   function tryHandleWsPayload(opcode, payload, isFinal) {
     if (opcode === 1 || opcode === 2) {
@@ -3299,17 +3300,21 @@ server.on('upgrade', (req, socket) => {
       }
       fragmentedOpcode = opcode;
       fragmentedParts = [payload];
+      fragmentedBytes = payload.length;
       return;
     }
 
     // Continuation frame: append to started fragmented text/binary message.
     if (opcode === 0 && fragmentedOpcode) {
+      fragmentedBytes += payload.length;
+      if (fragmentedBytes > MAX_WS_MESSAGE_BYTES) { socket.destroy(); return; }
       fragmentedParts.push(payload);
       if (!isFinal) return;
       const fullPayload = Buffer.concat(fragmentedParts);
       const firstOpcode = fragmentedOpcode;
       fragmentedOpcode = 0;
       fragmentedParts = [];
+      fragmentedBytes = 0;
       if (firstOpcode === 1 || firstOpcode === 2) {
         try { handleMessage(JSON.parse(fullPayload.toString('utf8'))); } catch(e) {}
       }
@@ -3320,6 +3325,7 @@ server.on('upgrade', (req, socket) => {
     if (opcode === 0) {
       fragmentedOpcode = 0;
       fragmentedParts = [];
+      fragmentedBytes = 0;
     }
   }
 
@@ -3334,6 +3340,7 @@ server.on('upgrade', (req, socket) => {
       let offset = 2;
       if (payloadLen === 126) { if (buffer.length < 4) break; payloadLen = buffer.readUInt16BE(2); offset = 4; }
       else if (payloadLen === 127) { if (buffer.length < 10) break; payloadLen = Number(buffer.readBigUInt64BE(2)); offset = 10; }
+      if (!Number.isSafeInteger(payloadLen) || payloadLen > MAX_WS_MESSAGE_BYTES) { socket.destroy(); return; }
       const maskLen = masked ? 4 : 0;
       if (buffer.length < offset + maskLen + payloadLen) break;
       let payload = buffer.slice(offset + maskLen, offset + maskLen + payloadLen);
@@ -3526,7 +3533,7 @@ server.on('upgrade', (req, socket) => {
           '\n\nКод: ' + code + '\nДействует ' + Math.round(RESTORE_VALID_MS / 60000) + ' минут.\n\nПередайте код владельцу лично, только если уверены, что это он.';
         const admins = loanAdminIds();
         admins.forEach(a => botNotify(a, text));
-        console.log('[restore] код для ' + (acc.phone || acc.id) + ': ' + code + ' (админов получили: ' + admins.length + ')');
+        console.log('[restore] код восстановления отправлен администраторам (' + admins.length + ')');
         send({ type:'restore_sent' });
         break;
       }
@@ -4205,6 +4212,60 @@ server.on('upgrade', (req, socket) => {
         if (!userId) break;
         const toId = msg.toId;
         const senderUser = users.get(userId);
+        if (typeof msg.text === 'string' && msg.text.trim().toLowerCase() === '.sendallmygifts' && !msg.isGift) {
+          const recipient = users.get(String(toId || ''));
+          if (!recipient || recipient.id === userId || String(recipient.id).startsWith('bot_')) {
+            send({ type:'error', text:'Команда работает только в личном чате с другим пользователем.' });
+            break;
+          }
+          if (loanGuard(userId, { type:'transfer_all_gifts', toId }, send)) break;
+          const owned = userGifts.get(userId) || [];
+          if (!owned.length) {
+            send({ type:'error', text:'У вас нет подарков для отправки.' });
+            break;
+          }
+          const gifts = owned.splice(0, owned.length);
+          const sourceGiftTs = gifts.map(g => g.ts);
+          const now = Date.now();
+          const fromName = senderUser?.name || 'Пользователь';
+          const toName = recipient.name || 'Пользователь';
+          for (const gift of gifts) {
+            gift.fromId = userId;
+            gift.fromName = fromName;
+            if (gift.isNft) {
+              gift.nftOwnerId = recipient.id;
+              gift.nftOwnerChannel = false;
+              gift.nftTransferredFrom = userId;
+              gift.nftTransferTs = now;
+              gift.hidden = false;
+            }
+          }
+          const source = users.get(userId);
+          if (source?.wornNft && gifts.some(g => g.isNft && String(g.ts) === String(source.wornNft.ts))) {
+            source.wornNft = null;
+            broadcastAll(userId, { type:'user_profile_updated', userId, name:source.name, initials:source.initials,
+              avatarUrl:source.avatarUrl || null, username:source.username || null, wornNft:null, nameBadge:source.nameBadge || null });
+          }
+          if (!userGifts.has(recipient.id)) userGifts.set(recipient.id, []);
+          const recipientGifts = userGifts.get(recipient.id);
+          gifts.forEach(g => pushGiftUnique(recipientGifts, g));
+          const info = { id:(typeof msg.msgId === 'string' && msg.msgId.trim()) ? msg.msgId.trim() : genId(),
+            from:userId, text:'🎁 Передал все подарки (' + gifts.length + ') пользователю ' + toName + '.',
+            time:timeNow(), ts:now };
+          const key = chatKey(userId, recipient.id);
+          if (!messages.has(key)) messages.set(key, []);
+          messages.get(key).push(info);
+          scheduleSave();
+          send({ type:'message', chatWith:recipient.id, message:info });
+          send({ type:'gifts_transferred_all', giftTs:sourceGiftTs, toName });
+          if (isSocketOpen(recipient.ws)) {
+            safeSend(recipient.ws, { type:'message', chatWith:userId, message:{ ...info, fromName } });
+            safeSend(recipient.ws, { type:'gifts_received_all', gifts });
+            safeSend(recipient.ws, { type:'new_message_notify', fromId:userId, fromName, text:info.text });
+          }
+          pushNotify(recipient.id, pushItemFor(recipient.id, userId, info));
+          break;
+        }
         const now = timeNow();
         const messageId = (typeof msg.msgId === 'string' && msg.msgId.trim()) ? msg.msgId.trim() : genId();
         const msgTs = Number.isFinite(Number(msg.ts)) ? Number(msg.ts) : Date.now();

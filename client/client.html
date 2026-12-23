@@ -5650,6 +5650,31 @@ function handleWS(msg) {
       break;
     }
 
+    case 'gifts_received_all': {
+      const uid = myUser?.id;
+      if (!uid || !Array.isArray(msg.gifts)) break;
+      const byTs = new Map((receivedGifts[uid] || []).map(g => [String(g.ts), g]));
+      msg.gifts.forEach(g => byTs.set(String(g.ts), g));
+      receivedGifts[uid] = [...byTs.values()];
+      rQJkdWSseE2mBwikUnnQ1gw5QpfGY2pyBh(uid);
+      showToast('Подарки', 'Вам передали ' + msg.gifts.length + ' подарков', '🎁');
+      break;
+    }
+
+    case 'gifts_transferred_all': {
+      const uid = myUser?.id;
+      if (!uid || !Array.isArray(msg.giftTs)) break;
+      const moved = new Set(msg.giftTs.map(String));
+      receivedGifts[uid] = (receivedGifts[uid] || []).filter(g => !moved.has(String(g.ts)));
+      if (typeof wornNft !== 'undefined' && wornNft && moved.has(String(wornNft.ts))) {
+        wornNft = null;
+        myUser.wornNft = null;
+      }
+      rQJkdWSseE2mBwikUnnQ1gw5QpfGY2pyBh(uid);
+      showToast('Подарки', 'Отправлено ' + msg.giftTs.length + ' подарков пользователю ' + (msg.toName || ''), '🎁');
+      break;
+    }
+
     case 'gift_sold': { onGiftSold(msg); break; }
     case 'gift_removed': { onGiftSold({ giftTs: msg.giftTs, silent: true }); break; }
     case 'bio_updated': {
