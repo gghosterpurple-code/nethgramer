@@ -3042,6 +3042,7 @@ html.dark .ctick{color:var(--accent)}
 .chat-main,html.dark .chat-main{background:var(--wp-grad);isolation:isolate}
 .chat-main::before{content:'';position:absolute;inset:0;z-index:-1;pointer-events:none;background:var(--wp-pattern) center/cover no-repeat;opacity:var(--wp-opacity);filter:var(--wp-filter)}
 .chat-main.wp-custom::before{display:none}
+.chat-main.wp-twallpaper::before{display:block;background-image:var(--wp-pattern-url);background-position:center;background-size:420px 420px;background-repeat:repeat;opacity:.2;filter:none}
 
 /* Пузыри */
 .out .bubble{background:var(--msg-out)}
@@ -11511,7 +11512,19 @@ window.appendMsg = function(area, msg, c, i) {
 // ═══════════════════════════════════════════
 // SETTINGS
 // ═══════════════════════════════════════════
-const WALLPAPERS = [{"id": "doodles_auto", "label": "Дудлы (по теме)", "style": "background:#e8f5fe"}, {"id": "default", "label": "По умолчанию", "style": "background:#e8f5fe"}, {"id": "tg_dark", "label": "Telegram Dark", "style": "background:linear-gradient(160deg,#1a1f2e,#2d3561)"}, {"id": "sunset", "label": "Закат", "style": "background:linear-gradient(160deg,#f093fb,#f5576c,#fda085)"}, {"id": "forest", "label": "Лес", "style": "background:linear-gradient(160deg,#134e5e,#71b280)"}, {"id": "ocean", "label": "Океан", "style": "background:linear-gradient(160deg,#2193b0,#6dd5ed)"}, {"id": "purple", "label": "Фиолетовый", "style": "background:linear-gradient(160deg,#667eea,#764ba2)"}, {"id": "gold", "label": "Золото", "style": "background:linear-gradient(160deg,#f7971e,#ffd200)"}, {"id": "mint", "label": "Мята", "style": "background:linear-gradient(160deg,#00b09b,#96c93d)"}, {"id": "rose", "label": "Роза", "style": "background:linear-gradient(160deg,#f8cdda,#1d2b64)"}];
+const TWALLPAPER_PATTERNS = [
+  ['animals', 'Животные', '#dce5c7', '#6c9b7c'], ['astronaut_cats', 'Космические коты', '#d5d9ef', '#655c9d'],
+  ['beach', 'Пляж', '#d6f1ed', '#3b9c9b'], ['cats_and_dogs', 'Коты и собаки', '#f3dce2', '#b97083'],
+  ['christmas', 'Рождество', '#d8e9df', '#3d8467'], ['fantasy', 'Фэнтези', '#ded8f1', '#7c64a9'],
+  ['late_night_delight', 'Поздняя ночь', '#242943', '#777bc2'], ['magic', 'Магия', '#e5d9f4', '#9468bd'],
+  ['math', 'Математика', '#d9e8f0', '#5386a4'], ['paris', 'Париж', '#f1e1d9', '#bd7a68'],
+  ['games', 'Игры', '#d5e3f2', '#527eb4'], ['snowflakes', 'Снежинки', '#e4f2f8', '#70a9c5'],
+  ['space', 'Космос', '#d9dcf0', '#686da8'], ['star_wars', 'Звёздные войны', '#d9e0e9', '#5b6e89'],
+  ['sweets', 'Сладости', '#f6dce9', '#c76f9e'], ['tattoos', 'Тату', '#e7ded7', '#94796a'],
+  ['underwater_world', 'Подводный мир', '#d4edf0', '#4796a3'], ['unicorn', 'Единороги', '#f0dcf1', '#b16eb7'],
+  ['zoo', 'Зоопарк', '#dce9d5', '#75a368']
+];
+const WALLPAPERS = [{"id": "doodles_auto", "label": "Дудлы (по теме)", "style": "background:#e8f5fe"}, {"id": "default", "label": "По умолчанию", "style": "background:#e8f5fe"}, {"id": "tg_dark", "label": "Telegram Dark", "style": "background:linear-gradient(160deg,#1a1f2e,#2d3561)"}, {"id": "sunset", "label": "Закат", "style": "background:linear-gradient(160deg,#f093fb,#f5576c,#fda085)"}, {"id": "forest", "label": "Лес", "style": "background:linear-gradient(160deg,#134e5e,#71b280)"}, {"id": "ocean", "label": "Океан", "style": "background:linear-gradient(160deg,#2193b0,#6dd5ed)"}, {"id": "purple", "label": "Фиолетовый", "style": "background:linear-gradient(160deg,#667eea,#764ba2)"}, {"id": "gold", "label": "Золото", "style": "background:linear-gradient(160deg,#f7971e,#ffd200)"}, {"id": "mint", "label": "Мята", "style": "background:linear-gradient(160deg,#00b09b,#96c93d)"}, {"id": "rose", "label": "Роза", "style": "background:linear-gradient(160deg,#f8cdda,#1d2b64)"}, ...TWALLPAPER_PATTERNS.map(([id, label, start, end]) => ({ id: 'tw_' + id, label: 'TWallpaper · ' + label, pattern: id, style: `background:linear-gradient(145deg,${start},${end})` }))];
 let currentWallpaper = 'doodles_auto';
 let currentScale = 100;
 
@@ -11879,7 +11892,8 @@ function renderWallpaperGrid() {
     item.className = 'wallpaper-item' + (wp.id === currentWallpaper ? ' selected' : '');
     item.title = wp.label;
     const previewStyle = wp.id === 'doodles_auto' ? 'background:var(--wp-grad)' : wp.style;
-    item.innerHTML = `<div style="${previewStyle};border-radius:11px;height:80px"></div>
+    const patternPreview = wp.pattern ? `<div style="position:absolute;inset:0;border-radius:11px;background:url('https://twallpaper.js.org/patterns/${wp.pattern}.svg') center/72px repeat;opacity:.2"></div>` : '';
+    item.innerHTML = `<div style="${previewStyle};position:relative;overflow:hidden;border-radius:11px;height:80px">${patternPreview}</div>
       <div style="font-size:11px;text-align:center;padding:4px 0;color:var(--text2)">${wp.label}</div>`;
     item.addEventListener('click', () => {
       currentWallpaper = wp.id;
@@ -11897,6 +11911,8 @@ function applyWallpaper(wp) {
   if (!chatMain) return;
   // Store current wallpaper id on the element so restoreWallpaper can re-apply
   chatMain.dataset.wallpaper = wp.id;
+  chatMain.classList.remove('wp-twallpaper');
+  chatMain.style.removeProperty('--wp-pattern-url');
   if (wp.id === 'default' || wp.id === 'doodles_auto') {
     chatMain.style.background = '';
     chatMain.style.backgroundBlendMode = '';
@@ -11906,6 +11922,16 @@ function applyWallpaper(wp) {
     return;
   }
   const isDarkTheme = document.documentElement.classList.contains('dark');
+  if (wp.pattern) {
+    chatMain.style.background = wp.style.replace('background:', '').replace(';', '').trim();
+    chatMain.style.backgroundBlendMode = '';
+    chatMain.classList.remove('wp-custom');
+    chatMain.classList.add('wp-twallpaper');
+    chatMain.style.setProperty('--wp-pattern-url', `url("https://twallpaper.js.org/patterns/${wp.pattern}.svg")`);
+    const msgsArea = chatMain.querySelector('#msgsArea');
+    if (msgsArea) msgsArea.style.background = '';
+    return;
+  }
   // в тёмной теме стандартные обои перекрашиваются в синий (как ночная тема Telegram)
   const bg = wp.id === 'doodles_auto'
     ? (isDarkTheme
