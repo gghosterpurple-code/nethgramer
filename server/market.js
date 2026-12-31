@@ -146,7 +146,10 @@ module.exports = function createMarket(d) {
 
   function notifyProfile(u, phoneChanged) {
     d.safeSend(u.ws, { type:'profile_updated', username:u.username || null });
-    if (phoneChanged) d.safeSend(u.ws, { type:'phone_changed', phone:u.phone });
+    if (phoneChanged) {
+      d.safeSend(u.ws, { type:'phone_changed', phone:u.phone });
+      d.refreshPhoneVisibility(u.id);
+    }
     d.safeSend(u.ws, { type:'premium_usernames_list', usernames:premiumUsernames.get(u.id) || [] });
     d.safeSend(u.ws, { type:'user_premium_usernames', userId:u.id, usernames:premiumUsernames.get(u.id) || [] });
     d.broadcastAll(u.id, { type:'user_profile_updated', userId:u.id, name:u.name, initials:u.initials, avatarUrl:u.avatarUrl || null,

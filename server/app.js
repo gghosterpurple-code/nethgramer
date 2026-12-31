@@ -8,6 +8,8 @@ const fs   = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const storage = require('./storage');
+const { sendJson, historyPage } = require('./sync');
+const { starTap } = require('./taps');
 
 const PORT      = process.env.PORT || 3000;
 // Пароль администратора задаётся только через переменную окружения.
@@ -25,6 +27,7 @@ const STATIC_DIR = path.join(storage.ROOT_DIR, 'static');   // картинки,
 const users          = new Map();
 const messages       = new Map();
 const channels       = new Map();
+const profileViews   = new Map(); // соединение -> открытый профиль
 const pendingCodes   = new Map();
 // ── ОБЛАЧНЫЙ ПАРОЛЬ ──
 const tgApproved = new Map();       // цифры номера -> до какого времени действует подтверждение входа в Telegram
@@ -68,6 +71,7 @@ const nftCounters    = new Map();
 const fakeMembers    = new Map();
 const userStars      = new Map();
 const dailyRewards   = new Map();   // userId -> время последней ежедневной награды
+let tapStars = 0; // общий счётчик отдельно от больших графиков velosipe, чтобы не пересылать их при каждом начислении
 const UNLIMITED_STARS = 999999999;   // баланс-метка режима /unlimited
 const GIFT_SELL_RATE = 0.6;          // продажа подарка: 60% от цены (то же число в client.html)
 // Лимит покупок: не больше GIFT_DAY_LIMIT подарков одного вида в сутки на человека (магазин + биржа)
@@ -147,9 +151,9 @@ const GIFT_DEFS = [
   { id:'perfume_bottle', name:'Perfume Bottle', price:25000, stock:5,  limited:true },
   { id:'redo',           name:'Redo',           price:5000,  stock:10, limited:true },
   { id:'keycap',         name:'Keycap',         price:1500,  stock:20, limited:true },
-  { id:'teddy_bear',     name:'Teddy Bear',     price:15,    stock:5,  limited:true },   // 21.12.2026: улучшения пока нет, в казино нет
+  { id:'teddy_bear',     name:'Teddy Bear',     price:15,    stock:5,  limited:true },
   { id:'ion_gem',        name:'Ion Gem',        price:500,   stock:8,  limited:true },   // 21.12.2026: улучшение есть, в казино нет
-  { id:'new_year_snake', name:'New Year Snake', price:10,    stock:1,  limited:true },   // 22.12.2026: улучшения нет, в казино нет
+  { id:'new_year_snake', name:'New Year Snake', price:10,    stock:1,  limited:true },
   // 23.12.2026: улучшения из коллекций Telegram, в казино — только через /addcasino
   { id:'snoop_cigar',    name:'Snoop Cigar',    price:1000,  stock:20, limited:true },
   { id:'hoarse_horse',   name:'Hoarse Horse',   price:500,   stock:20, limited:true },
@@ -160,9 +164,6 @@ const GIFT_DEFS = [
   { id:'Shard_test',  name:'Shard test',  price:999,   stock:25,    limited:true,  adminOnly:true },
   { id:'Test_flower', name:'Flower test', price:1200,  stock:25,    limited:true,  adminOnly:true },
 ];
-
-// подарки, которые пока нельзя превратить в NFT (сейчас таких нет)
-const NO_UPGRADE = new Set([]);
 
 const GIFT_PRICES = {};
 const GIFT_NAMES  = {};
@@ -268,7 +269,7 @@ const NFT_MODELS_BY_GIFT = {
     {id:'calendar_new_year',name:"New Year"},{id:'calendar_sticky_note',name:"Sticky Note"},{id:'calendar_sunday',name:"Sunday"},
     {id:'calendar_treasure_map',name:"Treasure Map"},{id:'calendar_womens_day',name:"Women's Day"},
   ],
-  // свой подарок Nethgram: модели из файлов пользователя, фон — обычные NFT_GRADIENTS
+  // Собственные модели Nethgram. Фоны и узоры подключаются отдельно.
   teddy_bear: [
     {id:'teddy_lucky',name:'Lucky Bear'},{id:'teddy_april',name:'1 April Bear'},{id:'teddy_zombear',name:'Zombear'},
     {id:'teddy_wobear',name:'Wobear'},{id:'teddy_t',name:'T Bear'},{id:'teddy_new_year',name:'New Year Bear'},
@@ -301,25 +302,45 @@ function craftInfo(giftId) {
            tiers: tiers.map(t => ({ id:t.id, name:t.name, ru:t.ru, chance: Math.round(t.w / sum * 1000) / 10 })), models };
 }
 
-// ── Настоящие NFT Telegram ──
+// ── Модели, фоны и узоры NFT ──
 // static/tgnft — выгрузка коллекций Telegram (tools/import-tg-nft.js): модели (.tgs), узоры (.svg) и фоны с редкостью.
 // Новые NFT подарков из каталога получают модель, узор и фон оттуда; уже выданные NFT не меняются.
 const TG_NFT = (() => {
   try {
     const c = JSON.parse(fs.readFileSync(path.join(STATIC_DIR, 'tgnft', 'catalog.json'), 'utf8'));
-    const n = Object.keys(c.gifts || {}).length;
-    if (n) console.log('[tgnft] коллекций Telegram: ' + n);
-    return c.gifts || {};
-  } catch (e) { return {}; }
+    const gifts = c.gifts || {};
+    // Заимствуем только оформление. У подарков без ручных вариаций остаётся их базовая модель.
+    const styles = {
+      duck:'frog', teddy_bear:'toy_bear', heart:'heart_locket', facepalm:'scared_cat',
+      lime:'peach', zombie:'electric_skull',
+      test_gift_1:'keycap', test_gift_2:'frog', test_nft:'scared_cat', test_nft_1:'scared_cat',
+      Shard_test:'ion_gem', Test_flower:'perfume_bottle',
+    };
+    for (const def of GIFT_DEFS) {
+      const donor = gifts[styles[def.id]];
+      if (gifts[def.id] || !donor) continue;
+      const local = NFT_MODELS_BY_GIFT[def.id] || [def];
+      gifts[def.id] = {
+        c:donor.c, title:def.name, backdrops:donor.backdrops, patterns:donor.patterns,
+        models:local.map(m => ({ localId:m.id, n:m.name, r:1000 / local.length })),
+      };
+    }
+    return gifts;
+  } catch (e) { console.error('[tgnft] Не удалось загрузить каталог:', e.message); return {}; }
 })();
-const tgNftHas = giftId => !!(TG_NFT[giftId] && TG_NFT[giftId].models.length && TG_NFT[giftId].backdrops.length);
+const tgNftHas = giftId => {
+  const c = TG_NFT[giftId];
+  return !!(c?.models?.length && c.backdrops?.length && c.patterns?.length);
+};
+const unavailableUpgrades = GIFT_DEFS.filter(g => !tgNftHas(g.id)).map(g => g.id);
+if (unavailableUpgrades.length) console.warn('[tgnft] Нет полного набора для:', unavailableUpgrades);
 const tgWeighted = (list, rnd) => {
   let sum = 0; for (const x of list) sum += x.r;
   let v = rnd() * sum;
   for (const x of list) { if ((v -= x.r) < 0) return x; }
   return list[list.length - 1];
 };
-const tgModel = (c, m) => ({ id: 'tg--' + c.c + '--' + m.f, name: m.n });
+const tgModel = (c, m) => ({ id: m.localId || 'tg--' + c.c + '--' + m.f, name: m.n });
 const tgBackdrop = b => ({ css: 'radial-gradient(circle,' + b.c + ',' + b.e + ')', name: b.n, pattern: b.p });
 /** Модель, фон и узор Telegram для нового NFT (null — у подарка нет коллекции Telegram).
  *  pick — заданные вручную (админом) модель/фон/узор: { model, backdrop, pattern } из списков tgNftLists */
@@ -328,12 +349,12 @@ function tgNftRoll(giftId, rnd = Math.random, pick = {}) {
   const c = TG_NFT[giftId];
   const m = pick.model || tgWeighted(c.models, rnd);
   const b = pick.backdrop || tgWeighted(c.backdrops, rnd);
-  const p = pick.pattern || (c.patterns.length ? tgWeighted(c.patterns, rnd) : null);
+  const p = pick.pattern || tgWeighted(c.patterns, rnd);
   const model = tgModel(c, m), bg = tgBackdrop(b);
   return {
     nftModel: model.id, nftModelName: model.name,
     nftGradient: bg.css, nftGradientName: bg.name,
-    nftPattern: p ? c.c + '/' + p.f : null, nftPatternName: p ? p.n : null, nftPatternColor: p ? bg.pattern : null,
+    nftPattern: (p.c || c.c) + '/' + p.f, nftPatternName: p.n, nftPatternColor: bg.pattern,
     nftTg: true,
   };
 }
@@ -372,8 +393,6 @@ const NFT_GRADIENTS = [
   {name:'Frost',      css:'linear-gradient(135deg,#e0eafc,#8e9eab)'},
   {name:'Royal',      css:'linear-gradient(135deg,#2f0743,#41295a,#c9a227)'},
 ];
-
-const NFT_UPGRADEABLE = new Set(['scared_cat','wine','plush_pepe','astral_shard','candy_cane','spy_agaric','rolex_watch','cigarette','duck','cake','peach','santa_hat','light_sword','heart_locket','redo','calendar']);
 
 // ── VELO$IPE ECONOMY ──────────────────────────────────────────────
 // Игровая валюта внутри Nethgram. Не настоящая криптовалюта.
@@ -622,13 +641,14 @@ function buildStats() {
   const NAMES = {
     gift:'подарки в магазине', upgrade:'улучшения в NFT', gm:'подарки на бирже', nsc:'покупка NSC', vlp:'покупка $VLP', invest:'активы и акции',
     shopsale:'продажа подарков', gmsale:'продажа подарков бирже', nscsell:'обмен NSC', vlpsell:'продажа $VLP', divest:'продажа активов',
-    daily:'ежедневные награды', admin:'выдано админами', feevlp:'комиссия $VLP', feetrade:'комиссия активов', feegm:'комиссия биржи подарков',
+    daily:'ежедневные награды', taps:'нажатия на звезду', admin:'выдано админами', feevlp:'комиссия $VLP', feetrade:'комиссия активов', feegm:'комиссия биржи подарков',
     liq:'ликвидации', resale:'потери при продаже подарков', reset:'обнуление (/rs)', transfer:'переводы между игроками', nft:'NFT-маркет',
     deposit:'проценты по вкладам (в ⭐)', casino:'казино', game:'игра «Угадай слово»', market:'маркет', loan:'кредиты', loanfee:'проценты и пени по кредитам', other:'прочее',
   };
   const split = o => { const e = Object.entries(o).sort((a, b) => b[1] - a[1]); return e.length ? e.map(([k, v]) => '   • ' + (NAMES[k] || k) + ': ' + fmt(v)).join('\n') : '   • пока ничего'; };
   // проценты по вкладам приходят в NSC, поэтому в балансе звёзд не участвуют
-  const spent = sum(econ.spent), gotStars = sum(econ.got) - (econ.got.deposit || 0), net = gotStars - spent;
+  const received = { ...econ.got, taps:tapStars };
+  const spent = sum(econ.spent), gotStars = sum(received) - (received.deposit || 0), net = gotStars - spent;
   const spenders = Object.entries(econ.byUser).filter(([id]) => users.has(id)).map(([id, n]) => ({ id, n }));
   const msgRows = [...sent].map(([id, n]) => ({ id, n }));
 
@@ -681,7 +701,7 @@ function buildStats() {
       'Главные должники:\n' + top([...loans].map(([id, l]) => ({ id, l })), x => x.l.debt, x => who(x.id) + ' — ' + fmt(x.l.debt) + ' ⭐' + (x.l.overdue ? ' 🚨 просрочен' : '')),
     '🛒 ПОТРАЧЕНО: ' + fmt(spent) + ' ⭐\n' + split(econ.spent),
     '🔥 СГОРЕЛО: ' + fmt(sum(econ.burned)) + ' ⭐\n' + split(econ.burned),
-    '💵 ПОЛУЧЕНО: ' + fmt(gotStars) + ' ⭐\n' + split(econ.got) + '\n' +
+    '💵 ПОЛУЧЕНО: ' + fmt(gotStars) + ' ⭐\n' + split(received) + '\n' +
       (net >= 0 ? '📈 Звёзд стало больше на ' : '📉 Звёзд стало меньше на ') + fmt(Math.abs(net)),
     '🔁 МЕЖДУ ИГРОКАМИ: ' + fmt(sum(econ.moved)) + ' ⭐\n' + split(econ.moved),
     '💸 БОЛЬШЕ ВСЕХ ПОТРАТИЛИ\n' + top(spenders, x => x.n, x => who(x.id) + ' — ' + fmt(x.n) + ' ⭐'),
@@ -830,7 +850,7 @@ function addNews(title, text, target, change) {
   const entry = { id:genId(), ts:Date.now(), title, text, target, change };
   marketNews.unshift(entry);
   if (marketNews.length > 100) marketNews.pop();
-  broadcastAll(null, { type:'market_news', news:entry });
+  broadcastMarket({ type:'market_news', news:entry });
 }
 function shock(target, p) { // применить скачок на p (доля), вернуть реальное изменение в %
   if (target === 'vlp') {
@@ -868,7 +888,7 @@ function tickMarket() {
       seriesPush(g.series, s.rate, now);
       eventNews('🎁 ' + def.name, 'gift_' + def.id, s, g.prevRate);
     }
-    broadcastAll(null, { type:'velosipe_tick', t:now, market:marketLive(), assets:assetsLive(), gifts:giftsLive() });
+    broadcastMarket({ type:'velosipe_tick', t:now, market:marketLive(), assets:assetsLive(), gifts:giftsLive() });
     checkLiquidations();
     checkAssetAlerts();
   } catch (e) { console.error('tickMarket error:', e.message); }
@@ -927,7 +947,8 @@ function giftsFull(period) {
 function listingsView() {
   return nftListings.map(l => ({ id:l.id, sellerId:l.sellerId, sellerName:l.sellerName, price:l.price, ts:l.ts,
     nft:{ giftId:l.nft.giftId, giftName:l.nft.giftName, nftTag:l.nft.nftTag, nftNumber:l.nft.nftNumber, nftModel:l.nft.nftModel,
-          nftModelName:l.nft.nftModelName, nftGradient:l.nft.nftGradient, nftGradientName:l.nft.nftGradientName } }));
+          nftModelName:l.nft.nftModelName, nftGradient:l.nft.nftGradient, nftGradientName:l.nft.nftGradientName,
+          nftPattern:l.nft.nftPattern, nftPatternName:l.nft.nftPatternName, nftPatternColor:l.nft.nftPatternColor } }));
 }
 const posLev   = p => p.lev || 1;
 const posValue = (p, rate) => Math.max(0, Math.floor(p.units * rate - (p.debt || 0)));
@@ -1365,7 +1386,7 @@ function findUserByRef(ref) {
   const digits = ref.replace(/\D/g, '');
   return [...users.values()].find(u =>
     (u.username && u.username.toLowerCase() === un) ||
-    (digits.length >= 7 && u.phone && String(u.phone).replace(/\D/g, '') === digits)) || null;
+    (u.showPhone === true && digits.length >= 7 && u.phone && phoneDigits(u.phone) === digits)) || null;
 }
 
 /** Перевод звёзд другу (из чата или из кошелька). Возвращает true, если перевод прошёл. */
@@ -1454,9 +1475,7 @@ function loadVelosipe(d) {
 
 // ── PERSISTENCE ──
 let saveTimer = null;
-let saveForce = true;   // есть настоящие изменения (не просто колебания курса)
 function scheduleSave() {
-  saveForce = true;
   if (saveTimer) clearTimeout(saveTimer);
   saveTimer = setTimeout(saveNow, 2000);
 }
@@ -1465,8 +1484,10 @@ function saveNow() {
   try {
     const usersArr = [...users.values()].map(u => ({
       id:u.id, name:u.name, phone:u.phone, extraPhones:u.extraPhones||[], initials:u.initials, color:u.color,
+      showPhone:u.showPhone === true,
+      tapReward:u.tapReward,
       avatarUrl:u.avatarUrl||null, username:u.username||null, wornNft:u.wornNft||null, nameBadge:u.nameBadge||null,
-      profileBg:u.profileBg||null, bio:u.bio||'', cloudPwd:u.cloudPwd||null, tokens:u.tokens||[],
+      profileBg:u.profileBg||null, bio:u.bio||'', profileChannelId:u.profileChannelId||null, cloudPwd:u.cloudPwd||null, tokens:u.tokens||[],
       verifiedOrg:u.verifiedOrg||null, pushDevices:u.pushDevices||null, createdAt:u.createdAt||null, assetAlerts:!!u.assetAlerts, giftsOrdered:!!u.giftsOrdered, giftSort:u.giftSort||null,
       tgChatId:u.tgChatId||null, tgName:u.tgName||null,
     }));
@@ -1504,6 +1525,7 @@ function saveNow() {
       channelGifts: channelGiftsObj,
       giveaways: giveawaysObj,
       dailyRewards: Object.fromEntries(dailyRewards),
+      tapStars,
       giftBuysToday: Object.fromEntries(giftBuysToday),
       stickers: Object.fromEntries(stickerStore),
       stickerPacks: Object.fromEntries(stickerPacks),
@@ -1518,9 +1540,7 @@ function saveNow() {
       casinoTemp: casinoStore.temp,
     };
     if (storage.usesDb) {
-      const force = saveForce || shuttingDown;
-      saveForce = false;
-      return storage.save(snapshot, { force }).catch(e => { saveForce = true; console.error('[db] Save error:', e.message); });
+      return storage.save(snapshot, { force:shuttingDown }).catch(e => console.error('[db] Save error:', e.message));
     }
     fs.writeFileSync(DATA_FILE, JSON.stringify(snapshot, null, 0));
   } catch(e) { console.error('Save error:', e.message); }
@@ -1658,6 +1678,7 @@ function loadState() {
     for (const [cid, bots] of Object.entries(data.fakeMembers||{})) fakeMembers.set(cid, bots);
     for (const [uid, bal] of Object.entries(data.userStars||{})) userStars.set(uid, Number(bal));
     for (const [uid, ts] of Object.entries(data.dailyRewards||{})) dailyRewards.set(uid, Number(ts));
+    tapStars = Number(data.tapStars) || 0;
     for (const [uid, r] of Object.entries(data.giftBuysToday||{})) if (r && r.n) giftBuysToday.set(uid, r);
     for (const [id, st] of Object.entries(data.stickers||{})) if (st && st.data) stickerStore.set(id, st);
     for (const [uid, ids] of Object.entries(data.stickerPacks||{})) if (Array.isArray(ids)) stickerPacks.set(uid, ids);
@@ -1811,6 +1832,11 @@ function pushPreview(text) {
   }
   const plain = t.replace(/\[\[e:\d+_\d+\]\]/g, '🙂').replace(/\s+/g, ' ').trim();
   return plain.length > 200 ? plain.slice(0, 199) + '…' : plain;
+}
+function chatPreview(list) {
+  const m = list?.[list.length - 1];
+  if (!m) return null;
+  return { text: pushPreview(m.text), time:m.time || '', ts:m.ts || 0 };
 }
 function pushNotify(uid, item) {
   const devices = pushSockets.get(uid);
@@ -1985,7 +2011,7 @@ setTimeout(checkGiftRestock, 5e3);
 setTimeout(() => {
   // значки у имени (картинки) — тоже в /media; аватарки переносятся при загрузке (cleanAvatarUrl)
   for (const u of users.values()) if (u.nameBadge && u.nameBadge.type !== 'lottie') { const nu = media.storeDataUrl(u.nameBadge.dataUrl); if (nu) u.nameBadge = { ...u.nameBadge, dataUrl: nu }; }
-  media.migrate(messages, () => {}).then(() => media.flush()).then(() => { saveForce = true; scheduleSave(); })
+  media.migrate(messages, () => {}).then(() => media.flush()).then(scheduleSave)
     .catch(e => console.error('[media] перенос:', e.message));
 }, 4000);
 setInterval(checkGmDrop, 60e3);
@@ -2036,7 +2062,7 @@ const tgLink = require('./tglink')({ users, scheduleSave: () => scheduleSave(),
   sendToUser: (uid, m) => { const u = users.get(uid); if (u && isSocketOpen(u.ws)) safeSend(u.ws, m); } });
 tgLink.start();
 const giftsBot = require('./giftsbot')({ users, GIFT_DEFS, giftStock, userGifts, store:gbStore,
-  channelGifts, channels, nftListings, giftMarket, tgCatalog:TG_NFT, noUpgrade: id => NO_UPGRADE.has(id), restockExtra: id => giftRestock.extra[id] || 0,
+  channelGifts, channels, nftListings, giftMarket, tgCatalog:TG_NFT, noUpgrade: id => !tgNftHas(id), restockExtra: id => giftRestock.extra[id] || 0,
   globalSoldOut: () => globalSoldOut, noDailyLimit: uid => giftLimitOff(uid), trySpendStars, starsSyncMsg, pushGiftUnique, botReply, pushBotMsg, chatKey, pushNotify,
   scheduleSave: () => scheduleSave(), safeSend: (ws, o) => safeSend(ws, o), broadcastAll: (ex, o) => broadcastAll(ex, o) });
 // Скрытый бот «Угадай слово»: +1111 / @word — только через поиск
@@ -2072,7 +2098,7 @@ const auctions = require('./auctions')({ users, userGifts, GIFT_DEFS, store:auct
 auctions.seedOnce('medal_2026_12', { giftId:'medal', total:10, minBid:4000, roundMin:5 });
 // если Medal уже шёл по старым правилам (2 раунда по 60 мин) — переводим на раунды по 5 минут, ставки сохраняются
 auctions.migrateOnce('medal_2026_12_5min', 'medal', { roundMin:5 });
-const market = require('./market')({ users, channels, premiumUsernames, BOTS, store:marketStore,
+const market = require('./market')({ users, channels, premiumUsernames, BOTS, store:marketStore, refreshPhoneVisibility,
   trySpendStars, addStarsTo, econFor, starsSyncMsg, scheduleSave: () => scheduleSave(),
   safeSend: (ws, o) => safeSend(ws, o), broadcastAll: (ex, o) => broadcastAll(ex, o) });
 
@@ -2590,7 +2616,7 @@ function handleNethgramBot(text, userId, userAdminAuthorized) {
     const NFT_USAGE = '⚠️ Использование: /nft #НазваниеНомер [модель] [фон] [подпись]\n\n' +
       'Примеры:\n/nft #ScaredCat1\n/nft #SpyAgaric7 Shrek Black\n/nft #SpyAgaric7 Prime Night Gold Rush С днём рождения!\n\n' +
       'Модель и фон можно пропустить знаком «-»: /nft #SpyAgaric7 - Black Привет\n' +
-      'У подарков из коллекций Telegram после фона можно указать узор: /nft #PlushPepe3 - - Acorn';
+      'После фона можно указать узор: /nft #PlushPepe3 - - Acorn';
     const raw = t.substring(4).trim().replace(/^#/, '');
     // «#SpyAgaric7 модель фон подпись» или «spy agaric 7» (без доп. параметров)
     const m = raw.match(/^(\S*?\D)(\d+)(?:\s+([\s\S]*))?$/) || raw.match(/^(.+?)[\s#№-]*(\d+)$/);
@@ -2752,7 +2778,7 @@ function handleNethgramBot(text, userId, userAdminAuthorized) {
     const li = nftListings.findIndex(l => l && l.nft && tagOf(l.nft) === slug);
     if (li !== -1) {
       const l = nftListings.splice(li, 1)[0], su = users.get(l.sellerId);
-      broadcastAll(null, { type:'nft_listings', listings: listingsView() });
+      broadcastMarket({ type:'nft_listings', listings: listingsView() });
       if (l.sellerId === userId) return { ...take(l.nft, 'вашего лота на маркете', { fromId: userId }), text: '↩️ Ваш лот снят с маркета, NFT вернулся в профиль.' };
       return take(l.nft, (su ? su.name : 'продавца') + ' (лот на маркете)', { fromId: l.sellerId });
     }
@@ -2913,13 +2939,33 @@ function findUserByPhone(p) {
 function chatKey(a, b) { return [a, b].sort().join('::'); }
 
 function sanitizeUser(u) {
-  // Send nameBadge meta only (not full dataUrl) to avoid huge payloads
   const nb = u.nameBadge ? { type: u.nameBadge.type, dataUrl: u.nameBadge.dataUrl, fileName: u.nameBadge.fileName } : null;
-  return { id:u.id, name:u.name, initials:u.initials, phone:u.phone, color:u.color,
+  return { id:u.id, name:u.name, initials:u.initials, color:u.color,
            online:u.online, avatarUrl:u.avatarUrl||null, username:u.username||null,
            wornNft: u.wornNft||null, nameBadge: nb, verifiedOrg: u.verifiedOrg||null,
-           profileBg: u.profileBg||null, bio: u.bio||'',
+           profileBg: u.profileBg||null, bio: u.bio||'', profileChannel: profileChannelSummary(u),
            isSuperUser: superUsers.has(u.id) };
+}
+
+// Телефон выдаётся только при открытии профиля. В поиске, группах и рассылках его нет.
+function profileFor(u, viewerId) {
+  const own = viewerId === u.id;
+  const visible = u.showPhone === true;
+  return { ...sanitizeUser(u), phone: (own || (viewerId && visible)) ? u.phone : null,
+    ...(own ? { showPhone: visible } : {}) };
+}
+
+function refreshPhoneVisibility(userId) {
+  for (const [socket, viewedId] of profileViews) {
+    if (viewedId === userId) safeSend(socket, { type:'phone_visibility_changed', userId });
+  }
+}
+
+function profileChannelSummary(u) {
+  const ch = u && u.profileChannelId ? channels.get(u.profileChannelId) : null;
+  if (!ch || ch.type !== 'channel' || ch.isPrivate) return null;
+  return { id:ch.id, name:ch.name, username:ch.username||null, avatarUrl:ch.avatarUrl||null,
+    color:ch.color||null, initials:ch.initials||null, subscribers:ch.members.size+(ch.extraSubscribers||0), type:'channel' };
 }
 
 function sanitizeChannel(ch) {
@@ -2948,6 +2994,12 @@ function broadcast(obj) {
 function broadcastAll(excludeId, obj) {
   for (const [uid, u] of users) {
     if (uid !== excludeId && isSocketOpen(u.ws)) safeSend(u.ws, obj);
+  }
+}
+
+function broadcastMarket(obj) {
+  for (const { ws } of users.values()) {
+    if (isSocketOpen(ws) && ws.marketOpen) safeSend(ws, obj);
   }
 }
 
@@ -3269,8 +3321,7 @@ function wsWrite(socket, data, opcode) {
 }
 
 function safeSend(ws, obj) {
-  const data = Buffer.from(JSON.stringify(obj), 'utf8');
-  wsWrite(ws, data, 0x81);
+  sendJson(ws, obj, wsWrite);
 }
 
 const MAX_WS_MESSAGE_BYTES = 8 * 1024 * 1024;
@@ -3353,6 +3404,7 @@ server.on('upgrade', (req, socket) => {
   });
 
   socket.on('close', () => {
+    profileViews.delete(socket);
     if (pushOwner) {
       const devices = pushSockets.get(pushOwner);
       if (devices && devices.get(pushDevice) === socket) {
@@ -3360,7 +3412,7 @@ server.on('upgrade', (req, socket) => {
         if (!devices.size) pushSockets.delete(pushOwner);
       }
     }
-    if (userId && users.has(userId)) {
+    if (userId && users.get(userId)?.ws === socket) {
       const u = users.get(userId);
       u.online = false; u.ws = null;
       broadcastAll(userId, { type:'user_offline', userId });
@@ -3380,6 +3432,8 @@ server.on('upgrade', (req, socket) => {
     if (giftsBot.handle(userId, msg)) return;
     if (stories.handle(userId, msg, send)) return;
     if (channelBoosts.handle(userId, msg, send)) return;
+    if (msg.type === 'auction_leave') { socket.auctionOpen = false; return; }
+    if (userId && msg.type === 'auction_list') socket.auctionOpen = true;
     if (auctions.handle(userId, msg, send)) return;
     if (msg && msg.type === 'media_ticket') {   // пропуск на загрузку фото/видео истории через POST /media/upload
       if (!userId) { send({ type:'session_lost' }); return; }
@@ -3617,7 +3671,7 @@ server.on('upgrade', (req, socket) => {
           if (msg.name && !existing.name) { existing.name = msg.name; existing.initials = msg.initials; }
           if (msg.avatarUrl !== undefined && msg.avatarUrl !== null) existing.avatarUrl = msg.avatarUrl;
           if (newToken) scheduleSave();
-          send({ type:'registered', user: sanitizeUser(existing), token: newToken });
+          send({ type:'registered', user: profileFor(existing, userId), token: newToken });
         } else {
           // Новый аккаунт: нужен подтверждённый код и обязательный облачный пароль
           if (!codeOk) { send({ type:'login_required' }); return; }
@@ -3641,10 +3695,13 @@ server.on('upgrade', (req, socket) => {
           const welcomeText = ('👋 Добро пожаловать в Nethgram, ' + msg.name + '!\n\nЯ официальный бот разработчика.\n\nРекомендуем вам посетить официальный канал с обновлениями @Nethgram\nА также обязательно посетите наш чат @chat');
           messages.set(key, [{ id:genId(), from:'bot_nethgram', text:welcomeText, time:timeNow(), ts:Date.now() }]);
           scheduleSave();
-          send({ type:'registered', user: sanitizeUser(newUser), token: newToken });
+          send({ type:'registered', user: profileFor(newUser, userId), token: newToken });
         }
-        const onlineList = [...users.values()].filter(u => u.id !== userId).map(sanitizeUser);
-        send({ type:'users_list', users: onlineList });
+        socket.compact = msg.syncVersion === 2;
+        socket.gzipFrames = socket.compact && msg.gzipFrames === true;
+        // Полные карточки нужны только для собеседников. Остальным достаточно данных для списка контактов.
+        const onlineList = socket.compact ? [] : [...users.values()].filter(u => u.id !== userId).map(sanitizeUser);
+        send({ type:'users_list', users:onlineList });
         broadcastAll(userId, { type:'user_online', user: sanitizeUser(users.get(userId)) });
         break;
       }
@@ -3653,8 +3710,6 @@ server.on('upgrade', (req, socket) => {
         if (!userId) break;
         // Channels this user is in
         const myChannels = [...channels.values()].filter(ch => ch.members.has(userId)).map(sanitizeChannel);
-        // All users for contacts
-        const allUsers = [...users.values()].filter(u => u.id !== userId).map(sanitizeUser);
         // Gift stock
         const stockObj = {};
         for (const [id, stock] of giftStock) stockObj[id] = stock;
@@ -3665,19 +3720,30 @@ server.on('upgrade', (req, socket) => {
           const parts = key.split('::');
           if (parts.length !== 2 || !parts.includes(userId)) continue;
           const peer = parts[0] === userId ? parts[1] : parts[0];
-          if (!users.has(peer)) continue;
-          const last = list[list.length - 1];
-          chatPeers.push({ id: peer, last: { text: last.text || '', time: last.time || '', ts: last.ts || 0, from: last.from, type: last.type || null } });
+          if (!users.has(peer) && !peer.startsWith('bot_')) continue;
+          chatPeers.push({ id:peer, last:chatPreview(list) });
         }
-        send({ type:'my_chats', channels: myChannels, users: allUsers, chatPeers, giftStock: stockObj, giftRestock: restockView(),
+        const directory = [];
+        if (socket.compact) {
+          const peers = new Set(chatPeers.map(p => p.id));
+          for (const u of users.values()) {
+            if (u.id === userId) continue;
+            directory.push(peers.has(u.id) ? sanitizeUser(u) : {
+              id:u.id, name:u.name, initials:u.initials, color:u.color, online:u.online,
+              username:u.username, avatarUrl:u.avatarUrl
+            });
+          }
+          for (const ch of myChannels) ch.last = chatPreview(messages.get('ch_' + ch.id));
+        }
+        send({ type:'my_chats', compact:socket.compact, channels:myChannels, users:directory, chatPeers, giftStock: stockObj, giftRestock: restockView(),
+          unavailableUpgrades,
           hiddenBots: [wordBot.hasChat(userId, messages) && { ...wordBot.BOT }, mineBot.hasChat(userId) && { ...mineBot.BOT }].filter(Boolean) });
 
-        // Legacy-compatible payload with channel messages
-        const channelsWithMessages = myChannels.map(ch => ({
-          channel: ch,
-          messages: messages.get('ch_' + ch.id) || [],
-        }));
-        send({ type:'my_channels', channels: channelsWithMessages });
+        if (!socket.compact) {
+          send({ type:'my_channels', channels:myChannels.map(channel => ({
+            channel, messages:messages.get('ch_' + channel.id) || [],
+          })) });
+        }
 
         // Own gifts
         const myGifts = userGifts.get(userId) || [];
@@ -3745,8 +3811,10 @@ server.on('upgrade', (req, socket) => {
       }
 
       case 'get_history': {
+        if (!userId) break;
         const key = chatKey(userId, msg.withId);
-        send({ type:'history', withId: msg.withId, messages: messages.get(key) || [] });
+        const list = messages.get(key) || [];
+        send({ type:'history', withId:msg.withId, ...(socket.compact ? historyPage(list, msg) : { messages:list }) });
         break;
       }
 
@@ -3756,8 +3824,8 @@ server.on('upgrade', (req, socket) => {
         if (!canSeeChannel(ch, userId)) break;
         const key = 'ch_' + msg.channelId;
         const history = messages.get(key) || [];
-        send({ type:'channel_messages', channelId: msg.channelId, messages: history });
-        send({ type:'channel_history', channelId: msg.channelId, messages: history });
+        const type = msg.type === 'get_channel_messages' ? 'channel_messages' : 'channel_history';
+        send({ type, channelId:msg.channelId, ...(socket.compact ? historyPage(history, msg) : { messages:history }) });
         break;
       }
 
@@ -4136,6 +4204,42 @@ server.on('upgrade', (req, socket) => {
         break;
       }
 
+      case 'set_phone_visibility': {
+        const u = users.get(userId);
+        if (!u || typeof msg.showPhone !== 'boolean') break;
+        if (u.showPhone !== msg.showPhone) {
+          u.showPhone = msg.showPhone;
+          scheduleSave();
+          refreshPhoneVisibility(userId);
+        }
+        send({ type:'phone_visibility', showPhone:u.showPhone });
+        break;
+      }
+
+      case 'set_profile_channel': {
+        if (!userId) break;
+        const u = users.get(userId);
+        if (!u) break;
+        const channelId = msg.channelId ? String(msg.channelId).slice(0, 120) : null;
+        if (channelId) {
+          const ch = channels.get(channelId);
+          if (!ch || ch.type !== 'channel' || ch.isPrivate) {
+            send({ type:'profile_channel_result', ok:false, text:'Можно добавить только публичный канал' });
+            break;
+          }
+          if (ch.ownerId !== userId) {
+            send({ type:'profile_channel_result', ok:false, text:'Добавить можно только свой канал' });
+            break;
+          }
+        }
+        u.profileChannelId = channelId;
+        const profileChannel = profileChannelSummary(u);
+        scheduleSave();
+        send({ type:'profile_channel_updated', profileChannel });
+        broadcastAll(userId, { type:'user_profile_updated', userId, profileChannel });
+        break;
+      }
+
       case 'update_name': {
         if (!userId) break;
         const u = users.get(userId);
@@ -4396,6 +4500,7 @@ server.on('upgrade', (req, socket) => {
               const u = users.get(userId);
               if (u) {
                 u.phone = result.setPhone;
+                refreshPhoneVisibility(userId);
                 scheduleSave();
                 send({ type:'phone_changed', phone: result.setPhone });
               }
@@ -4764,16 +4869,27 @@ server.on('upgrade', (req, socket) => {
       }
 
       case 'typing': {
+        if (!userId) break;
+        const now = Date.now();
+        if (socket.typingTo === msg.toId && now - socket.typingAt < 1000) break;
+        socket.typingTo = msg.toId;
+        socket.typingAt = now;
         const recipient = users.get(msg.toId);
         if (recipient && isSocketOpen(recipient.ws)) safeSend(recipient.ws, { type:'typing', fromId:userId });
         break;
       }
 
+      case 'close_user_info': {
+        profileViews.delete(socket);
+        break;
+      }
       case 'get_user_info': {
+        if (!userId) break;
         // Return fresh full user data for contact profile rendering
         const targetUser = users.get(msg.userId);
         if (targetUser) {
-          send({ type: 'user_info', user: sanitizeUser(targetUser) });
+          profileViews.set(socket, targetUser.id);
+          send({ type: 'user_info', user: profileFor(targetUser, userId) });
           // Always send premium usernames (even empty array so client clears stale data)
           send({ type:'user_premium_usernames', userId: msg.userId, usernames: premiumUsernames.get(msg.userId) || [] });
         }
@@ -4902,8 +5018,8 @@ server.on('upgrade', (req, socket) => {
         const idx = gifts.findIndex(g => g.ts == msg.giftTs && !g.isNft);
         if (idx === -1) { upFail('Подарок не найден'); break; }
         const g = gifts[idx];
-        if (NO_UPGRADE.has(g.giftId)) { upFail('Этот подарок пока нельзя улучшить'); break; }
-        if (upCh && !NFT_MODELS_BY_GIFT[g.giftId] && !tgNftHas(g.giftId)) { upFail('Этот подарок нельзя улучшить'); break; }
+        const look = tgNftRoll(g.giftId);
+        if (!look) { upFail('Для этого подарка пока нет полного набора улучшений'); break; }
         // Deduct stars (при улучшении подарка канала платит админ, который нажал кнопку)
         const upgradeCost = Math.ceil((g.giftPrice || 0) * 0.15);
         if (!trySpendStars(userId, upgradeCost, 'upgrade')) { upFail('Недостаточно звёзд для улучшения!'); break; }
@@ -4914,11 +5030,6 @@ server.on('upgrade', (req, socket) => {
           const curStock = giftStock.get(g.giftId);
           if (curStock !== null && curStock > 0) giftStock.set(g.giftId, curStock - 1);
         }
-        // подарки из коллекций Telegram получают настоящие модель, фон и узор; остальные — как раньше
-        const models = NFT_MODELS_BY_GIFT[g.giftId] || NFT_MODELS_BY_GIFT.scared_cat;
-        const model = models[Math.floor(Math.random() * models.length)];
-        const gradient = NFT_GRADIENTS[Math.floor(Math.random() * NFT_GRADIENTS.length)];
-        const look = tgNftRoll(g.giftId) || { nftModel:model.id, nftModelName:model.name, nftGradient:gradient.css, nftGradientName:gradient.name };
         const nftNumber = nextFreeNftNumber(g.giftId);
         const tagBase = (g.giftName || g.giftId).replace(/[^a-zA-Z0-9]/g, '');
         gifts[idx] = {
@@ -5058,6 +5169,28 @@ server.on('upgrade', (req, socket) => {
         } else {
           send({ type:'nft_transferred', toUserId: toCh ? null : toId, toChannelId: toCh ? toCh.id : null, giftTs: oldTs, nft });
         }
+        break;
+      }
+
+      case 'get_star_taps':
+      case 'star_tap': {
+        const u = users.get(userId);
+        if (!u) break;
+        const previous = u.tapReward?.next;
+        const canEarn = starsOf(userId) < UNLIMITED_STARS - 1;
+        const result = starTap(u, msg.type === 'star_tap' && canEarn);
+        if (!result) break;
+        if (result.reward) {
+          tapStars += result.reward;
+          addStarsTo(userId, result.reward);
+          if (u.ws !== socket && isSocketOpen(u.ws)) safeSend(u.ws, starsSyncMsg(userId));
+        }
+        if (previous !== u.tapReward?.next) scheduleSave();
+        if (result.type === 'tap_state') {
+          result.balance = starsOf(userId);
+          result.blocked = result.balance >= UNLIMITED_STARS - 1;
+        }
+        send(result);
         break;
       }
 
@@ -5245,8 +5378,13 @@ server.on('upgrade', (req, socket) => {
       }
 
       // ── VELO$IPE ECONOMY ──
+      case 'leave_velosipe_market': {
+        socket.marketOpen = false;
+        break;
+      }
       case 'get_velosipe_market': {
         if (!userId) break;
+        socket.marketOpen = true;
         send(velosipeSnapshot(userId, msg.period));
         break;
       }
@@ -5326,7 +5464,7 @@ server.on('upgrade', (req, socket) => {
         nftListings.unshift({ id:genId(), sellerId:userId, sellerName:me ? me.name : '—', price, ts:Date.now(), nft });
         scheduleSave();
         send({ type:'gift_removed', giftTs:nft.ts });
-        broadcastAll(null, { type:'nft_listings', listings:listingsView() });
+        broadcastMarket({ type:'nft_listings', listings:listingsView() });
         send({ type:'gm_done', text:'🏷 ' + (nft.giftName || 'NFT') + ' ' + (nft.nftTag || '') + ' выставлен за ' + price.toLocaleString('ru-RU') + ' ⭐', kind:'invest' });
         break;
       }
@@ -5339,7 +5477,7 @@ server.on('upgrade', (req, socket) => {
         userGifts.get(userId).push(l.nft);
         scheduleSave();
         send({ type:'gift_delivered', toId:userId, gift:l.nft });
-        broadcastAll(null, { type:'nft_listings', listings:listingsView() });
+        broadcastMarket({ type:'nft_listings', listings:listingsView() });
         send({ type:'gm_done', text:'↩️ NFT снят с продажи и вернулся в профиль', kind:'sell' });
         break;
       }
@@ -5366,7 +5504,7 @@ server.on('upgrade', (req, socket) => {
           safeSend(seller.ws, starsSyncMsg(l.sellerId));
           safeSend(seller.ws, { type:'gm_done', text:'💸 Ваш ' + lotName + ' купили за ' + l.price.toLocaleString('ru-RU') + ' ⭐', kind:'divest' });
         }
-        broadcastAll(null, { type:'nft_listings', listings:listingsView() });
+        broadcastMarket({ type:'nft_listings', listings:listingsView() });
         send({ type:'gm_done', text:'✨ Куплен ' + lotName + ' за ' + l.price.toLocaleString('ru-RU') + ' ⭐', kind:'buy' });
         break;
       }

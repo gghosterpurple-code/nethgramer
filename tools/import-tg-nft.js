@@ -3,6 +3,7 @@
  * Импорт настоящих NFT-подарков Telegram (выгрузка D:\Delgram\nft_dump.py) в Nethgram.
  *
  *   node tools/import-tg-nft.js [папка_выгрузки]        (по умолчанию D:\Delgram\nft)
+ *   node tools/import-tg-nft.js D:/Delgram/nft redo new_year_snake  (только выбранные коллекции)
  *
  * Что делает:
  *   static/tgnft/<Коллекция>/m/<Модель>.tgs   — модели (как есть, сжатые; сервер распаковывает по запросу)
@@ -34,6 +35,8 @@ const MAP = {
   mittens: 'Snow_Mittens', new_year_sock: 'Xmas_Stocking', electric_skull: 'Electric_Skull',
   nail_bracelet: 'Nail_Bracelet',
   medal: 'Victory_Medal', snoop_cigar: 'Snoop_Cigar', hoarse_horse: 'Hoarse_Horse',
+  redo: 'Resistance_Dog', new_year_snake: 'Lunar_Snake',
+  rolex_watch: 'Swiss_Watch', santa_hat: 'Santa_Hat',
 };
 
 const safeName = s => String(s).normalize('NFKD').replace(/[^\x20-\x7e]/g, '').replace(/[^A-Za-z0-9_-]+/g, '_').replace(/^_+|_+$/g, '') || 'x';
@@ -66,11 +69,34 @@ function cleanSvg(svg) {
 async function main() {
   if (!fs.existsSync(SRC)) throw new Error('Нет папки выгрузки: ' + SRC);
   fs.mkdirSync(OUT, { recursive: true });
-  const catalog = { v: 1, src: 'Telegram (nft_dump.py)', gifts: {} };
+  const selected = new Set(process.argv.slice(3));
+  for (const id of selected) if (!Object.hasOwn(MAP, id)) throw new Error('Неизвестный подарок: ' + id);
+  const catalogFile = path.join(OUT, 'catalog.json');
+  const catalog = fs.existsSync(catalogFile) ? JSON.parse(fs.readFileSync(catalogFile, 'utf8'))
+    : { v: 1, src: 'Telegram (nft_dump.py)', gifts: {} };
+  // При совпадении исходных TGS ссылаемся на готовый SVG другой коллекции.
+  const shared = new Map();
+  for (const { c, patterns } of Object.values(catalog.gifts)) {
+    for (const { f, c: folder = c } of patterns) {
+      if (!shared.has(f)) shared.set(f, new Set());
+      shared.get(f).add(folder);
+    }
+  }
+  function sharedFolder(src, f) {
+    if (!shared.has(f)) return null;
+    const bytes = fs.readFileSync(src);
+    for (const folder of shared.get(f)) {
+      const original = path.join(SRC, folder, 'patterns', path.basename(src));
+      if (fs.existsSync(original) && fs.existsSync(path.join(OUT, folder, 'p', f + '.svg')) &&
+          bytes.equals(fs.readFileSync(original))) return folder;
+    }
+    return null;
+  }
   const toRender = [];   // { json, out }
   let copied = 0;
 
   for (const [giftId, coll] of Object.entries(MAP)) {
+    if (selected.size && !selected.has(giftId)) continue;
     const dir = path.join(SRC, coll);
     const file = path.join(dir, 'collection.json');
     if (!fs.existsSync(file)) { console.log('— нет коллекции ' + coll + ' (' + giftId + '), пропускаю'); continue; }
@@ -92,6 +118,11 @@ async function main() {
       if (!src || !fs.existsSync(src)) continue;
       const f = safeName(path.basename(p.file, path.extname(p.file)));
       const dst = path.join(pDir, f + '.svg');
+      const folder = !fs.existsSync(dst) && sharedFolder(src, f);
+      if (folder) {
+        entry.patterns.push({ c:folder, f, n:p.name, r:weight(p.rarity) });
+        continue;
+      }
       if (!fs.existsSync(dst)) {
         try { toRender.push({ json: zlib.gunzipSync(fs.readFileSync(src)).toString('utf8'), out: dst }); }
         catch (e) { console.log('  не прочитался узор ' + p.file); continue; }
@@ -133,9 +164,12 @@ async function main() {
     } finally { await browser.close(); }
   }
   // узоры, которые так и не нарисовались, из каталога убираем
-  for (const e of Object.values(catalog.gifts)) e.patterns = e.patterns.filter(p => fs.existsSync(path.join(OUT, e.c, 'p', p.f + '.svg')));
+  for (const [id, e] of Object.entries(catalog.gifts)) {
+    if (selected.size && !selected.has(id)) continue;
+    e.patterns = e.patterns.filter(p => fs.existsSync(path.join(OUT, p.c || e.c, 'p', p.f + '.svg')));
+  }
 
-  fs.writeFileSync(path.join(OUT, 'catalog.json'), JSON.stringify(catalog));
+  fs.writeFileSync(catalogFile, JSON.stringify(catalog));
   console.log('Готово: подарков ' + Object.keys(catalog.gifts).length + ', новых моделей ' + copied + ', узоров нарисовано ' + toRender.length + '. Каталог: static/tgnft/catalog.json');
 }
 

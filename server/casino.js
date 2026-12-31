@@ -216,7 +216,8 @@ module.exports = function createCasino(d) {
     const mine = (userGifts.get(uid) || []).map(g => ({ g, value:itemValue(g) })).filter(x => x.value > 0)
       .sort((a, b) => b.value - a.value).slice(0, 200)
       .map(({ g, value }) => ({ ts:g.ts, giftId:g.giftId, giftName:g.giftName, isNft:!!g.isNft, nftModel:g.nftModel || null,
-                               nftGradient:g.nftGradient || null, nftTag:g.nftTag || null, value, sold:soldOut(defOf(g.giftId)) || undefined }));
+                               nftGradient:g.nftGradient || null, nftPattern:g.nftPattern, nftPatternColor:g.nftPatternColor,
+                               nftTag:g.nftTag || null, value, sold:soldOut(defOf(g.giftId)) || undefined }));
     const targets = [];
     GIFT_DEFS.filter(playable).forEach(def => {
       const sold = soldOut(def) || undefined;

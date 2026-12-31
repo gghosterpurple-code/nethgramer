@@ -68,13 +68,13 @@ module.exports = function createAuctions(d) {
   const visible = () => store.list.filter(a => live(a) || (a.endedAt && now() - a.endedAt < KEEP_DONE_MS));
   const listFor = uid => visible().map(a => view(a, uid));
 
-  // Рассылка всем, кто онлайн (не чаще раза в 400 мс — ставки могут идти очередью)
+  // Полный список ставок нужен только зрителям. Личные уведомления идут отдельно.
   let pushTimer = null;
   function pushAll() {
     if (pushTimer) return;
     pushTimer = setTimeout(() => {
       pushTimer = null;
-      for (const [uid, u] of users) if (u && isSocketOpen(u.ws)) safeSend(u.ws, { type:'auctions', list:listFor(uid) });
+      for (const [uid, u] of users) if (u?.ws?.auctionOpen && isSocketOpen(u.ws)) safeSend(u.ws, { type:'auctions', list:listFor(uid) });
     }, 400);
   }
   function tell(uid, obj) { const u = users.get(uid); if (u && isSocketOpen(u.ws)) safeSend(u.ws, obj); }

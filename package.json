@@ -3,10 +3,10 @@
   "version": "1.0.0",
   "main": "server/server.js",
   "scripts": {
-    "start": "node --max-old-space-size=400 server/server.js"
+    "start": "node --max-old-space-size=350 server/server.js"
   },
   "engines": {
-    "node": ">=18"
+    "node": "22.x"
   },
   "dependencies": {
     "pg": "^8.23.1"

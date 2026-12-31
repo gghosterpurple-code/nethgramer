@@ -366,6 +366,8 @@ body{font-family:"Roboto",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif
 .msgs-area::-webkit-scrollbar{width:4px}
 .msgs-area::-webkit-scrollbar-thumb{background:rgba(0,0,0,.15);border-radius:4px}
 .date-sep{text-align:center;margin:10px 0}
+.history-more{align-self:center;flex:none;margin:8px auto;padding:9px 16px;border:0;border-radius:20px;background:var(--bg2);color:var(--accent);font:500 14px "Roboto",sans-serif;cursor:pointer}
+.history-more:disabled{opacity:.7}
 .date-sep span{background:rgba(255,255,255,.85);font-size:12px;color:var(--text2);padding:4px 12px;border-radius:10px;box-shadow:0 1px 4px rgba(0,0,0,.1)}
 .msg-row{display:flex;margin-bottom:2px}
 .msg-row.out{justify-content:flex-end}
@@ -567,15 +569,19 @@ html.dark .menu-theme-toggle{background:#3390ec}html.dark .menu-theme-toggle:aft
   border-radius: 24px;
   width: 100%;
   max-width: 380px;
+  height: 630px;
+  max-height: calc(100vh - 24px);
+  max-height: calc(100dvh - 24px);
   overflow: hidden;
   box-shadow: 0 20px 60px rgba(0,0,0,.25);
   animation: cardIn .4s cubic-bezier(.16,1,.3,1) both;
   position: relative;
 }
+.stars-scroll{height:100%;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
 
 .stars-hero {
-  background: linear-gradient(160deg, #fff8e1 0%, #fff3e0 50%, #fce4ec 100%);
-  padding: 40px 24px 32px;
+  background: radial-gradient(ellipse at 50% 45%,#fffef6 15%,#fff4db 65%,#ffe9ce);
+  padding: 19px 24px 17px;
   text-align: center;
   position: relative;
   overflow: hidden;
@@ -586,6 +592,7 @@ html.dark .menu-theme-toggle{background:#3390ec}html.dark .menu-theme-toggle:aft
   inset: 0;
   pointer-events: none;
   overflow: hidden;
+  mask-image:linear-gradient(to right,#000,transparent 30%,transparent 70%,#000);
 }
 
 .sparkle {
@@ -599,25 +606,29 @@ html.dark .menu-theme-toggle{background:#3390ec}html.dark .menu-theme-toggle:aft
   50% { transform: translateY(-12px) rotate(20deg); opacity: .9; }
 }
 
-.stars-hero img {
-  width: 110px;
-  height: 110px;
-  object-fit: contain;
-  filter: drop-shadow(0 8px 24px rgba(255,160,0,.5));
-  animation: starBounce 2.5s ease-in-out infinite;
-  position: relative;
-  z-index: 1;
-}
-@keyframes starBounce {
-  0%,100% { transform: translateY(0) rotate(-3deg); }
-  50% { transform: translateY(-8px) rotate(3deg); }
-}
+.tap-star{display:block;position:relative;width:136px;height:136px;margin:10px auto 8px;border:0;border-radius:50%;background:transparent;cursor:pointer;touch-action:manipulation;user-select:none;-webkit-tap-highlight-color:transparent}
+.tap-star:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+.tap-star:disabled{cursor:default}
+.tap-star>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.tap-star .tap-gem{transform-origin:center;filter:drop-shadow(0 5px 5px #de7d034d);transition:transform .14s ease}
+.tap-star:not(:disabled):active .tap-gem{transform:scale(.86) rotate(-5deg)}
+.tap-meter{stroke:#ffac17;stroke-linecap:round;transition:stroke-dashoffset .12s ease-out}
+.tap-credit{position:absolute;left:68%;top:18%;color:#8a4400;background:#fff2bf;box-shadow:0 4px 12px #af671f29;font:bold 18px Roboto,sans-serif;border-radius:24px;padding:4px 9px;white-space:nowrap;pointer-events:none;animation:tap-credit .95s ease-out both}
+@keyframes tap-credit{from{transform:scale(.7)}25%{transform:translateY(-14px) scale(1.1)}to{opacity:0;transform:translateY(-42px)}}
+.tap-daily{font-size:13px;font-weight:600;color:#8c5100;margin-top:5px;position:relative}
+html.dark .tap-daily{color:#ffd478}
+.earn-games{display:flex;gap:9px}
+.earn-games button{flex:1;min-width:0;padding:11px 6px;background:rgba(45,146,236,.1);color:var(--text);border:none;border-radius:14px;font:600 14px Roboto,sans-serif;cursor:pointer}
+.earn-games button+button{background:rgba(33,186,126,.11)}
+.earn-games button:active{transform:scale(.97)}
+.earn-games small{display:block;margin-top:5px;color:var(--text2);font-size:12px;font-weight:400}
+@media(prefers-reduced-motion:reduce){.tap-credit,.stars-hero .sparkle{animation:none}.tap-star .tap-gem,.tap-meter{transition:none}}
 
 .stars-hero-title {
-  font-size: 26px;
+  font-size: 20px;
   font-weight: 700;
   color: #1a1a2e;
-  margin: 16px 0 8px;
+  margin: 0 30px;
   position: relative; z-index:1;
 }
 
@@ -631,17 +642,15 @@ html.dark .menu-theme-toggle{background:#3390ec}html.dark .menu-theme-toggle:aft
 }
 
 .stars-body {
-  padding: 20px 24px 28px;
+  padding: 16px 20px 20px;
 }
 
 .stars-balance-card {
-  background: linear-gradient(135deg, #fff8e1, #fff3cd);
-  border: 2px solid #ffd54f;
-  border-radius: 16px;
-  padding: 20px;
-  text-align: center;
-  margin-bottom: 16px;
-  box-shadow: 0 4px 16px rgba(255,193,7,.15);
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px;
+  margin-bottom:12px;
 }
 
 .sbc-amount {
@@ -649,22 +658,22 @@ html.dark .menu-theme-toggle{background:#3390ec}html.dark .menu-theme-toggle:aft
   align-items: center;
   justify-content: center;
   gap: 10px;
-  margin-bottom: 4px;
+  flex-shrink:0;
 }
 
-.sbc-amount img { width: 40px; height: 40px; object-fit: contain; }
-.sbc-amount span { font-size: 42px; font-weight: 800; color: #1a1a2e; line-height: 1; }
-.sbc-label { font-size: 13px; color: #999; margin-top: 2px; }
+.sbc-amount img { width: 25px; height: 25px; object-fit: contain; }
+.sbc-amount span { font-size:clamp(18px,5.8vw,24px);font-weight:700;color:var(--text);line-height:1.15 }
+.sbc-label { font-size: 14px; color:var(--text2) }
 
 .daily-btn {
   width: 100%;
-  padding: 16px;
+  padding: 14px 12px;
   border-radius: 14px;
   border: none;
   background: linear-gradient(135deg, #ff9800, #f57c00);
   color: white;
   font-family: "Roboto", sans-serif;
-  font-size: 16px;
+  font-size: 15px;
   font-weight: 600;
   cursor: pointer;
   display: flex;
@@ -681,6 +690,8 @@ html.dark .menu-theme-toggle{background:#3390ec}html.dark .menu-theme-toggle:aft
 .daily-btn img { width: 24px; height: 24px; object-fit: contain; }
 
 .daily-btn-countdown {
+  white-space:nowrap;
+  flex:none;
   font-size: 13px;
   font-weight: 400;
   opacity: .85;
@@ -695,9 +706,6 @@ html.dark .menu-theme-toggle{background:#3390ec}html.dark .menu-theme-toggle:aft
   margin: 16px 0 8px;
 }
 
-.stars-history { max-height: 160px; overflow-y: auto; }
-.stars-history::-webkit-scrollbar { width: 3px; }
-.stars-history::-webkit-scrollbar-thumb { background: #eee; border-radius: 3px; }
 
 .sh-item {
   display: flex;
@@ -1945,26 +1953,59 @@ input[type=range].scale-slider::-webkit-slider-thumb {
 
 /* Wallpaper grid */
 .wallpaper-grid {
-  display: grid; grid-template-columns: repeat(3, 1fr);
-  gap: 8px; padding: 12px 20px 20px;
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px; padding: 10px 20px 18px;
 }
 .wallpaper-item {
-  width: 100%; aspect-ratio: 1;
-  border-radius: 14px; cursor: pointer;
-  border: 3px solid transparent;
-  transition: border-color .15s, transform .15s;
-  overflow: hidden; position: relative;
+  width: 100%; aspect-ratio: 1.55;
+  border-radius: 13px; cursor: pointer;
+  border: 2px solid transparent; padding: 0;
+  transition: border-color .15s, transform .15s, box-shadow .15s;
+  overflow: hidden; position: relative; background: transparent;
 }
-.wallpaper-item:hover { transform: scale(1.04); }
+.wallpaper-item:hover { transform: translateY(-1px); }
 .wallpaper-item.selected { border-color: var(--accent); }
+.wallpaper-item.selected { box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 18%, transparent); }
 .wallpaper-item.selected::after {
   content: '✓'; position: absolute; bottom: 6px; right: 8px;
   color: white; font-weight: 700; font-size: 16px;
   text-shadow: 0 1px 4px rgba(0,0,0,.5);
 }
-.wallpaper-item > div {
-  width: 100%; height: 100%; min-height: 80px;
-}
+.wallpaper-item .wp-card-label{position:absolute;left:9px;right:26px;bottom:7px;color:#fff;font-size:12px;font-weight:600;text-align:left;text-shadow:0 1px 4px rgba(0,0,0,.55);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wallpaper-builder{padding:4px 20px 6px}
+.wp-editor-open{display:flex;align-items:center;gap:12px;width:calc(100% - 40px);margin:8px 20px 6px;padding:10px;border:1px solid var(--border);border-radius:12px;background:var(--surface);color:var(--text);font:500 13px/1.25 "Roboto",sans-serif;text-align:left;cursor:pointer}
+.wp-editor-open-swatch{position:relative;overflow:hidden;width:52px;height:36px;flex:none;border-radius:8px;background:linear-gradient(160deg,#dbdbbb 0%,#6ba587 33%,#d5d88d 66%,#88b884 100%)}
+.wp-editor-open-swatch::after{content:'';position:absolute;inset:0;background:url('/assets/doodles-mint.webp') center/cover no-repeat;opacity:.3}
+.wp-editor-open span:nth-child(2){flex:1}
+.wp-gradient-preview{position:relative;overflow:hidden;height:92px;border:1px solid rgba(127,127,127,.18);border-radius:14px;box-shadow:inset 0 1px 0 rgba(255,255,255,.22);margin-bottom:12px}
+.wp-gradient-preview::after{content:'';position:absolute;inset:0;background:url('/assets/doodles-mint.webp') center/cover no-repeat;opacity:.3;pointer-events:none}
+html.dark .wp-gradient-preview::after,html.dark .wp-editor-open-swatch::after,html.dark .wp-wallpaper-custom::before{background-image:url('/assets/doodles-neon.webp');filter:grayscale(1) brightness(1.3);opacity:.25}
+.wp-gradient-section-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:2px 0 6px;color:#c5cdbb;font:12px/1.2 "Roboto",sans-serif}
+.wp-gradient-section-head select{min-width:112px;padding:5px 8px;border:1px solid rgba(220,230,210,.16);border-radius:4px;background:#cbd0c5;color:#172018;font:12px "Roboto Mono",monospace}
+.wp-gradient-random{width:100%;margin:0 0 7px;padding:6px 8px;border:0;border-radius:3px;background:#cbd0c5;color:#182018;font:12px "Roboto Mono",monospace;cursor:pointer}
+.wp-gradient-colors{display:grid;gap:4px}
+.wp-gradient-row{display:grid;grid-template-columns:24px 18px minmax(0,1fr);align-items:center;gap:5px;min-height:28px;padding:2px 6px;border:1px solid rgba(220,230,210,.07);border-radius:3px;background:#171c17;color:#b9c2b1;cursor:text}
+.wp-gradient-row input[type=color]{width:22px;height:22px;padding:0;border:1px solid rgba(255,255,255,.16);border-radius:2px;background:transparent;cursor:pointer}
+.wp-gradient-index{font:11px "Roboto Mono",monospace;color:#879181;text-align:center}
+.wp-gradient-hex{width:100%;padding:3px 5px;border:0;border-radius:2px;outline:0;background:transparent;color:#cbd2c3;font:12px "Roboto Mono",monospace}
+.wp-gradient-hex:focus{background:#253027;color:#fff}
+.wp-gradient-pattern-head{margin-top:10px}
+.wp-gradient-preview.no-pattern::after,.wp-editor-open-swatch.no-pattern::after{display:none}
+.wp-gradient-direction{width:100%;margin-top:9px;padding:10px 12px;border:1px solid var(--border);border-radius:11px;background:var(--surface);color:var(--text);font:inherit;font-size:13px}
+.wp-gradient-apply{width:100%;margin-top:10px;padding:9px 12px;border:0;border-radius:5px;background:#cbd0c5;color:#172018;font:600 13px/1.2 "Roboto",sans-serif;cursor:pointer}
+.wp-gradient-apply:active{transform:scale(.985)}
+.wp-wallpaper-custom::before{content:'';position:absolute;inset:0;background:url('/assets/doodles-mint.webp') center/cover no-repeat;opacity:.3}
+.wp-section-caption{padding:12px 20px 0;color:var(--text2);font-size:12px;font-weight:500}
+.wp-editor-overlay{display:none;position:fixed;inset:0;z-index:1200;align-items:center;justify-content:center;padding:18px;background:rgba(0,0,0,.52);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.wp-editor-overlay.open{display:flex}
+.wp-editor-card{width:min(330px,100%);max-height:min(720px,calc(100dvh - 36px));overflow:auto;padding:12px;border:1px solid rgba(190,205,175,.16);border-radius:9px;background:#20251e;box-shadow:0 22px 70px rgba(0,0,0,.38);animation:profileSlide .18s ease-out both}
+.wp-editor-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:8px}
+.wp-editor-title{font-size:14px;font-weight:600;color:#e0e7d9}
+.wp-editor-close{width:26px;height:26px;border:0;border-radius:4px;background:#2b332a;color:#c5cdbb;font-size:19px;line-height:1;cursor:pointer}
+.wp-editor-card .wp-gradient-preview{height:62px;margin-bottom:9px;border-radius:4px}
+.wp-editor-card .wp-gradient-direction{margin-top:8px;padding:7px 9px;border:1px solid rgba(220,230,210,.14);border-radius:4px;background:#171c17;color:#c5cdbb;font-size:12px}
+.wp-editor-card .wp-gradient-apply{margin-top:9px}
+@media(max-width:420px){.wallpaper-builder{padding-left:14px;padding-right:14px}.wallpaper-grid{padding-left:14px;padding-right:14px}}
 
 
 /* ══ CONTACT PROFILE OVERLAY ══ */
@@ -2055,7 +2096,6 @@ html.dark .stars-card{background:#0b0b0b}
 html.dark .stars-hero{background:linear-gradient(160deg,#2a2210 0%,#1d1a12 50%,#2a1520 100%)}
 html.dark .stars-hero-title,html.dark .sbc-amount span,html.dark .gvm-name,html.dark .sh-name{color:#f2f2f2}
 html.dark .stars-hero-sub,html.dark .sbc-label{color:#a0a0a0}
-html.dark .stars-balance-card{background:linear-gradient(135deg,#2a2210,#2e2612);border-color:#8a6d1a}
 html.dark .stars-close-btn,html.dark .gvm-close,html.dark .gift-confirm-close{background:rgba(255,255,255,.12);color:#ddd}
 html.dark input,html.dark textarea,html.dark select{color:var(--text)}
 html.dark ::placeholder{color:#6f6f6f}
@@ -3042,7 +3082,8 @@ html.dark .ctick{color:var(--accent)}
 .chat-main,html.dark .chat-main{background:var(--wp-grad);isolation:isolate}
 .chat-main::before{content:'';position:absolute;inset:0;z-index:-1;pointer-events:none;background:var(--wp-pattern) center/cover no-repeat;opacity:var(--wp-opacity);filter:var(--wp-filter)}
 .chat-main.wp-custom::before{display:none}
-.chat-main.wp-twallpaper::before{display:block;background-image:var(--wp-pattern-url);background-position:center;background-size:420px 420px;background-repeat:repeat;opacity:.2;filter:none}
+.chat-main.wp-custom.wp-doodle-gradient::before{display:block;background-image:url('/assets/doodles-mint.webp');opacity:.3;filter:none}
+html.dark .chat-main.wp-custom.wp-doodle-gradient::before{background-image:url('/assets/doodles-neon.webp');opacity:.25;filter:grayscale(1) brightness(1.3)}
 
 /* Пузыри */
 .out .bubble{background:var(--msg-out)}
@@ -4023,6 +4064,29 @@ html.dark .pf-topbtn{background:var(--surface);color:var(--text)}
 .pf-fab:hover{background:#3282d0}
 .pf-fab:active{transform:translateX(-50%) scale(.96)}
 #profileOverlay .profile-gifts-wrap{padding:0!important;margin:0!important}
+.pf-profile-channel,.cp-featured-channel{margin:12px 16px 4px}
+.pf-featured-channel-title{margin:0 0 7px;color:var(--pf-sub,#8a8a8e);font-size:13px;font-weight:500}
+.pf-featured-channel-tile{padding:8px 10px;border:1px solid color-mix(in srgb,var(--text) 8%,transparent);border-radius:13px;background:var(--surface,#fff)}
+.pf-featured-channel-open{display:flex;align-items:center;gap:11px;width:100%;padding:0;border:0;background:none;color:var(--text);text-align:left;cursor:pointer}
+.pf-featured-channel-ava{display:flex;align-items:center;justify-content:center;width:42px;height:42px;flex:none;overflow:hidden;border-radius:50%;color:#fff;font-size:17px;font-weight:600}
+.pf-featured-channel-ava img{width:100%;height:100%;object-fit:cover}
+.pf-featured-channel-text{display:flex;flex:1;min-width:0;flex-direction:column;gap:3px}
+.pf-featured-channel-text strong{overflow:hidden;color:var(--text);font-size:14px;font-weight:600;text-overflow:ellipsis;white-space:nowrap}
+.pf-featured-channel-text small{overflow:hidden;color:var(--text2);font-size:12px;text-overflow:ellipsis;white-space:nowrap}
+.pf-featured-channel-arrow{color:var(--text2);font-size:25px;line-height:1}
+.pf-featured-channel-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:8px}
+.pf-featured-channel-actions button,.pf-profile-channel-add{padding:7px 10px;border:0;border-radius:8px;background:var(--bg2);color:var(--accent);font:500 13px Roboto,sans-serif;cursor:pointer}
+.pf-profile-channel-add{width:100%;padding:13px;border-radius:12px;text-align:left}
+.pf-channel-picker-overlay{position:fixed;inset:0;z-index:1300;display:none;align-items:center;justify-content:center;padding:18px;background:rgba(0,0,0,.48);backdrop-filter:blur(5px)}
+.pf-channel-picker-overlay.open{display:flex}
+.pf-channel-picker{width:min(430px,100%);max-height:min(620px,calc(100dvh - 36px));overflow:auto;padding:16px;border:1px solid var(--border);border-radius:18px;background:var(--surface);box-shadow:0 20px 60px rgba(0,0,0,.3)}
+.pf-channel-picker>header{display:flex;align-items:center;justify-content:space-between;color:var(--text);font-size:17px}
+.pf-channel-picker>header button{width:32px;height:32px;border:0;border-radius:50%;background:var(--bg2);color:var(--text2);font-size:22px;cursor:pointer}
+.pf-channel-picker>p{margin:8px 0 12px;color:var(--text2);font-size:13px}
+.pf-channel-picker-item{margin:4px 0;padding:8px;border-radius:10px}
+.pf-channel-picker-item:hover{background:var(--bg2)}
+.pf-channel-picker-remove{width:100%;margin-bottom:8px;padding:9px;border:0;border-radius:9px;background:var(--bg2);color:#e55454;font:500 13px Roboto,sans-serif;cursor:pointer}
+.pf-channel-picker-empty{padding:18px 10px;color:var(--text2);font-size:14px;text-align:center}
 #profileOverlay .profile-gifts-grid{grid-template-columns:repeat(3,1fr)!important;gap:8px!important;padding:0!important}
 #profileOverlay .profile-gift-item{position:relative;aspect-ratio:1;padding:0!important;border-radius:12px!important;display:flex;align-items:center;justify-content:center;background:var(--pg-bg,var(--surface))!important;overflow:hidden;border:0!important;box-shadow:none!important}
 #profileOverlay .profile-gift-item:hover{transform:scale(1.03)}
@@ -4904,7 +4968,8 @@ function avatarContent(c) {
 // ===== WEBSOCKET =====
 function connect() {
   const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
-  ws = new WebSocket(`${proto}//${location.host}`);
+  const socket = ws = new WebSocket(`${proto}//${location.host}`);
+  socket.binaryType = 'arraybuffer';
   showConnBar('Подключение...', false);
 
   ws.onopen = () => {
@@ -4924,19 +4989,36 @@ function connect() {
   };
 
   ws.onclose = () => {
+    if (socket !== ws) return;
+    resetTapPanel();
+    clearContactPhones();
+    renderPhoneVisibility();
     showConnBar('Нет соединения. Переподключение...', false);
     setTimeout(connect, 3000);
   };
 
   ws.onerror = () => {};
 
-  ws.onmessage = (e) => {
-    try { handleWS(sanitizeIncoming(JSON.parse(e.data))); } catch(err) { console.error('WS handleWS error:', err, e.data?.substring?.(0,200)); }
+  // Распаковка асинхронная. Сохраняем порядок снимков и последующих событий чата.
+  let incoming = Promise.resolve();
+  ws.onmessage = ({ data }) => {
+    incoming = incoming.then(async () => {
+      if (socket !== ws || socket.readyState !== 1) return;
+      if (typeof data !== 'string') {
+        const stream = new Response(data).body.pipeThrough(new DecompressionStream('gzip'));
+        data = await new Response(stream).text();
+      }
+      if (socket === ws && socket.readyState === 1) handleWS(sanitizeIncoming(JSON.parse(data)));
+    }).catch(err => console.error('WS handleWS error:', err));
   };
 }
 
 function wsSend(obj) {
   if (ws && ws.readyState === 1) {
+    if (obj.type === 'register') {
+      obj.syncVersion = 2;
+      obj.gzipFrames = typeof DecompressionStream === 'function' && typeof Response === 'function';
+    }
     ws.send(JSON.stringify(obj));
   } else {
     // WebSocket не готов: аккаунты локально НЕ создаём (раньше тут создавался фейковый
@@ -5069,6 +5151,11 @@ function handleWS(msg) {
       window.__ngFromCache = false;
       const wasAlreadyLoggedIn = !!myUser && !fromCache;
       myUser = msg.user;
+      if (document.getElementById('starsOverlay')?.classList.contains('open')) syncTapPanel();
+      renderPhoneVisibility();
+      if (typeof VLP !== 'undefined' && VLP.open && !document.hidden) vlpRequest();
+      const openProfileId = document.querySelector('#contactProfileOverlay.open')?.dataset.userId;
+      if (openProfileId) wsSend({ type:'get_user_info', userId:openProfileId });
       // В Android-приложении получаем токен для фоновых уведомлений
       if (window.__nethgramDevice) wsSend({ type: 'get_push_token', deviceId: window.__nethgramDevice });
       if (msg.user.isSuperUser !== undefined) isSuperUser = !!msg.user.isSuperUser;
@@ -5102,7 +5189,7 @@ function handleWS(msg) {
         break;
       }
       showScreen('sApp');
-      setTimeout(initStars, 100);
+      initStars();
       requestNotifPermission();
       try {
         const oldS = JSON.parse(localStorage.getItem('ng_session') || '{}');
@@ -5135,8 +5222,12 @@ function handleWS(msg) {
     }
 
     case 'my_chats': {
+      if (Array.isArray(msg.unavailableUpgrades)) {
+        NFT_UPGRADEABLE.clear();
+        for (const g of GIFTS) if (!msg.unavailableUpgrades.includes(g.id)) NFT_UPGRADEABLE.add(g.id);
+      }
       // Переписка с ботами хранится на сервере — подтягиваем её один раз за подключение
-      if (!window.__botHistAsked) { window.__botHistAsked = true; BOTS.forEach(b => wsSend({ type:'get_history', withId:b.id })); }
+      if (!msg.compact && !window.__botHistAsked) { window.__botHistAsked = true; BOTS.forEach(b => wsSend({ type:'get_history', withId:b.id })); }
       // Legacy private chats payload
       (msg.chats || []).forEach(chat => {
         if (!contacts.has(chat.withId) && chat.withUser) addOrUpdateContact(chat.withUser);
@@ -5155,13 +5246,13 @@ function handleWS(msg) {
       // Скрытые боты (например, @word) — только если с ними уже есть переписка
       (msg.hiddenBots || []).forEach(b => {
         if (!contacts.has(b.id)) contacts.set(b.id, { ...b, messages: [], lastMsg: '', time: '', unread: 0, hasChat: true });
-        wsSend({ type: 'get_history', withId: b.id });
+        if (!msg.compact) wsSend({ type: 'get_history', withId: b.id });
       });
       // С кем уже есть переписка — только эти люди видны в списке чатов
       (msg.chatPeers || []).forEach(p => {
         const c = contacts.get(p.id); if (!c) return;
         c.hasChat = true;
-        if (!c.messages.length && p.last) {
+        if (p.last && (!c.messages.length || p.last.ts >= (c.updatedAt || 0))) {
           c.lastMsg = previewCut(chatPreviewText(p.last.text)); c.time = p.last.time; c.updatedAt = p.last.ts || c.updatedAt || 0;
         }
       });
@@ -5193,6 +5284,13 @@ function handleWS(msg) {
           existing.description = ch.description || existing.description || '';
           existing.ownerId = ch.ownerId || existing.ownerId || null;
           if ('avatarUrl' in ch) existing.avatarUrl = normalizeAvatarUrl(ch.avatarUrl);
+          existing.admins = ch.admins || [];
+        }
+        const channel = contacts.get(ch.id);
+        if (ch.last && ch.last.ts >= (channel.updatedAt || 0)) {
+          channel.lastMsg = previewCut(chatPreviewText(ch.last.text));
+          channel.time = ch.last.time;
+          channel.updatedAt = ch.last.ts;
         }
       });
 
@@ -5206,6 +5304,7 @@ function handleWS(msg) {
       if (activeId) {
         const ac = contacts.get(activeId);
         if (ac) {
+          if (msg.compact) requestHistory(ac);
           const area = document.getElementById('msgsArea');
           if (area && area.isConnected) {
             if (ac.type === 'created') renderChannelMessages(ac);
@@ -5281,6 +5380,36 @@ function handleWS(msg) {
       break;
     }
 
+    case 'phone_visibility': {
+      if (!myUser) break;
+      myUser.showPhone = msg.showPhone;
+      renderPhoneVisibility();
+      ngCacheSaveSoon();
+      showToast('Конфиденциальность', msg.showPhone ? 'Номер виден в профиле' : 'Номер скрыт', 'logo');
+      break;
+    }
+    case 'phone_visibility_changed': {
+      const c = contacts.get(msg.userId);
+      if (c) delete c.phone;
+      if (document.querySelector('#contactProfileOverlay.open')?.dataset.userId === msg.userId) {
+        document.getElementById('cpPhone').textContent = 'Скрыт';
+        wsSend({ type:'get_user_info', userId:msg.userId });
+      }
+      break;
+    }
+
+    case 'profile_channel_updated': {
+      if (myUser) myUser.profileChannel = msg.profileChannel || null;
+      renderMyProfileChannel();
+      showToast('Профиль', msg.profileChannel ? 'Канал добавлен в профиль' : 'Канал убран из профиля', 'logo');
+      break;
+    }
+
+    case 'profile_channel_result': {
+      if (msg.ok === false) showToast('Канал в профиле', msg.text || 'Не удалось добавить канал', '⚠️');
+      break;
+    }
+
     case 'phone_changed': {
       // Admin changed own phone number via /setphone
       if (myUser) myUser.phone = msg.phone;
@@ -5335,6 +5464,11 @@ function handleWS(msg) {
         if (msg.initials !== undefined) upC.initials = msg.initials;
         if (msg.profileBg !== undefined) { upC.profileBg = msg.profileBg || null; repaintContactHero(msg.userId); }
         if (msg.bio !== undefined) { upC.bio = msg.bio || ''; renderContactBio(msg.userId); }
+        if (msg.profileChannel !== undefined) {
+          upC.profileChannel = msg.profileChannel || null;
+          const cpOv = document.getElementById('contactProfileOverlay');
+          if (cpOv?.classList.contains('open') && cpOv.dataset.userId === msg.userId) renderContactProfileChannel(upC);
+        }
       }
       break;
     }
@@ -5456,10 +5590,12 @@ function handleWS(msg) {
       if (!info) break;
       addOrUpdateContact(info);
       if (info.id === myUser?.id && info.bio !== undefined) { myUser.bio = info.bio || ''; renderMyBio(); }
+      if (info.id === myUser?.id && info.profileChannel !== undefined) { myUser.profileChannel = info.profileChannel || null; renderMyProfileChannel(); }
       renderContactBio(info.id);
       // If contact profile is open for this user — re-render avatar + hero
       const cpOv = document.getElementById('contactProfileOverlay');
       if (cpOv?.classList.contains('open') && cpOv.dataset.userId === info.id) {
+        document.getElementById('cpPhone').textContent = info.phone || 'Скрыт';
         const avaEl = document.getElementById('cpAva');
         const freshUrl = normalizeAvatarUrl(info.avatarUrl);
         if (avaEl) {
@@ -5476,6 +5612,7 @@ function handleWS(msg) {
         if (cpHero) {
           cpHero.style.setProperty("--cp-hero", cpHeroBg(Object.assign({}, contacts.get(info.id) || {}, info)));
         }
+        renderContactProfileChannel(Object.assign({}, contacts.get(info.id) || {}, info));
       }
       renderChats();
       break;
@@ -5499,20 +5636,7 @@ function handleWS(msg) {
 
     case 'history': {
       const hc = contacts.get(msg.withId);
-      if (hc) {
-        const srvIds = new Set((msg.messages || []).map(m => m.id));
-        const localOnly = hc.messages.filter(m => !srvIds.has(m.id));
-        hc.messages = [...(msg.messages || []), ...localOnly].sort((a, b) => (a.ts||0) - (b.ts||0));
-        if ((hc.type === 'bot' || hc.type === 'devbot') && hc.messages.length) {
-          const lm = hc.messages[hc.messages.length - 1];
-          hc.lastMsg = previewCut(chatPreviewText(lm.text)); hc.time = lm.time || hc.time; hc.updatedAt = lm.ts || hc.updatedAt;
-          if (typeof renderChats === 'function') renderChats();
-        }
-        if (activeId === msg.withId) {
-          renderMessages(hc);
-          hc.unread = 0;
-        }
-      }
+      if (hc) applyHistory(hc, msg);
       break;
     }
 
@@ -5866,6 +5990,11 @@ function handleWS(msg) {
       break;
     }
 
+    case 'tap_state':
+    case 'tap_step':
+      applyTapState(msg);
+      break;
+
     case 'daily_ok': {
       starBalance = msg.balance;
       isStarsUnlimited = msg.balance >= 999_999_999;
@@ -5874,7 +6003,7 @@ function handleWS(msg) {
       starsHistory.unshift({ type: 'daily', amount: msg.amount, label: 'Ежедневная награда',
         date: dNow.toLocaleDateString('ru-RU') + ' ' + dNow.toLocaleTimeString('ru-RU', {hour:'2-digit',minute:'2-digit'}) });
       updateStarsUI();
-      showRewardBurst();
+      showRewardBurst(msg.amount);
       showToast('Nethgram', '⭐ +' + msg.amount + ' звёзд! Ваш баланс: ' + (isStarsUnlimited ? '♾️' : starBalance.toLocaleString()), 'logo');
       break;
     }
@@ -6278,12 +6407,7 @@ function handleWS(msg) {
 
     case 'channel_history': {
       const c = contacts.get(msg.channelId);
-      if (c) {
-        const srvIds = new Set((msg.messages||[]).map(m => m.id));
-        const localOnly = (c.messages||[]).filter(m => !srvIds.has(m.id));
-        c.messages = [...(msg.messages||[]), ...localOnly].sort((a,b)=>(a.ts||0)-(b.ts||0));
-        if (activeId === msg.channelId) renderChannelMessages(c);
-      }
+      if (c) applyHistory(c, msg);
       break;
     }
 
@@ -6403,14 +6527,15 @@ function addOrUpdateContact(u) {
     existing.color   = u.color;
     if (u.avatarUrl  !== undefined) existing.avatarUrl = u.avatarUrl;
     if (u.username   !== undefined) existing.username  = u.username || '';
-    if (u.phone      !== undefined) existing.phone     = u.phone;
     if (u.wornNft    !== undefined) existing.wornNft   = u.wornNft || null;
     if (u.nameBadge  !== undefined) existing.nameBadge = u.nameBadge || null;
     if (u.verifiedOrg !== undefined) existing.verifiedOrg = u.verifiedOrg || null;
     if (u.profileBg  !== undefined) existing.profileBg = u.profileBg || null;
     if (u.bio        !== undefined) existing.bio = u.bio || '';
+    if (u.profileChannel !== undefined) existing.profileChannel = u.profileChannel || null;
   } else {
-    contacts.set(u.id, Object.assign({messages:[], lastMsg:'', time:'', unread:0, type:'user', status:'Был в сети недавно'}, u));
+    const { phone, ...contact } = u;
+    contacts.set(u.id, Object.assign({messages:[], lastMsg:'', time:'', unread:0, type:'user', status:'Был в сети недавно'}, contact));
   }
 }
 
@@ -6747,6 +6872,8 @@ function logout() {
   adminAuth = false;
   myUser = null;
   starBalance = 0;
+  closeStars();
+  resetTapPanel();
   starsHistory = [];
   lastDailyReward = null;
   try { localStorage.removeItem('ng_session'); NG_ACCT_LOCAL.forEach(k => localStorage.removeItem(k)); } catch(e) {}  myAvatarUrl = null;
@@ -6862,11 +6989,15 @@ function openChat(id) {
   `;
 
   const ta = richInput(document.getElementById('msgTa'));
+  let lastTyping = 0;
   ta.addEventListener('input', () => {
     ta.style.height = 'auto';
     ta.style.height = Math.min(ta.scrollHeight, 120) + 'px';
     if (isBot) handleCmdSuggest(ta.value, c);
-    else if (ta.value) wsSend({ type: 'typing', toId: id });
+    else if (ta.value && Date.now() - lastTyping >= 1500) {
+      lastTyping = Date.now();
+      wsSend({ type:'typing', toId:id });
+    }
   });
   ta.addEventListener('keydown', e => {
     if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); doSend(c); }
@@ -6874,13 +7005,8 @@ function openChat(id) {
   wireComposer(ta, document.getElementById('inpArea'), document.getElementById('sendBtn'), () => doSend(c));
 
   // Load messages
-  if (isBot) {
-    wsSend({ type: 'get_history', withId: id }); // переписка с ботом сохраняется на сервере
-    renderMessages(c);
-  } else {
-    wsSend({ type: 'get_history', withId: id });
-    renderMessages(c); // render what we have
-  }
+  requestHistory(c);
+  renderMessages(c);
   focusComposer(ta);
   attachScrollDown();
   onChatOpened(); // apply wallpaper after DOM is fully built
@@ -6905,10 +7031,65 @@ function renderChatHeader(c) {
   hdrStatus.innerHTML = c.online ? '<span class="status-dot"></span>В сети' : (c.status || 'Был в сети недавно');
 }
 
+// Метки действуют только в памяти: IndexedDB хранит урезанную копию истории.
+const historyState = new WeakMap();
+function requestHistory(c, beforeId) {
+  const query = c.type === 'created'
+    ? { type:'get_channel_history', channelId:c.id }
+    : { type:'get_history', withId:c.id };
+  if (beforeId) query.beforeId = beforeId;
+  else query.tag = historyState.get(c)?.tag;
+  wsSend(query);
+}
+function appendHistoryButton(area, c) {
+  const beforeId = historyState.get(c)?.beforeId;
+  if (!beforeId) return;
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'history-more';
+  button.textContent = 'Загрузить предыдущие сообщения';
+  button.onclick = () => {
+    if (ws?.readyState !== 1) return;
+    button.disabled = true;
+    button.textContent = 'Загрузка…';
+    requestHistory(c, beforeId);
+  };
+  area.appendChild(button);
+}
+function applyHistory(c, msg) {
+  if (msg.unchanged) return;
+  const page = msg.messages || [];
+  const ids = new Set(page.map(m => m.id));
+  const previous = historyState.get(c);
+  const overlaps = previous?.recent?.some(id => ids.has(id));
+  historyState.set(c, {
+    tag: msg.older ? previous?.tag : msg.tag,
+    recent: msg.older ? previous?.recent : [...ids],
+    beforeId: !msg.older && !msg.resetCursor && overlaps && msg.beforeId ? previous.beforeId : msg.beforeId
+  });
+  const local = (c.messages || []).filter(m => !ids.has(m.id));
+  c.messages = [...page, ...local].sort((a,b) => (a.ts||0) - (b.ts||0));
+  if (!msg.older && c.messages.length) {
+    const last = c.messages[c.messages.length - 1];
+    c.lastMsg = previewCut(chatPreviewText(last.text));
+    c.time = last.time || c.time;
+    c.updatedAt = last.ts || c.updatedAt;
+    renderChats();
+  }
+  if (activeId !== c.id) return;
+  c.unread = 0;
+  const area = document.getElementById('msgsArea');
+  if (!area) return;
+  const distance = area.scrollHeight - area.scrollTop;
+  if (c.type === 'created') renderChannelMessages(c);
+  else renderMessages(c);
+  if (msg.older) area.scrollTop = area.scrollHeight - distance;
+}
 function renderMessages(c) {
   const area = document.getElementById('msgsArea') || document.querySelector('.msgs-area');
   if (!area) return;
   area.innerHTML = '';
+  appendHistoryButton(area, c);
   const sep = document.createElement('div');
   sep.className = 'date-sep';
   sep.innerHTML = '<span>Сегодня</span>';
@@ -7011,9 +7192,12 @@ function gbButtons(msg) {
 /** Кнопка каталога @bots: открыть чат с ботом (если его ещё нет в списке — добавить) */
 function gbOpenBot(btn) {
   let b; try { b = JSON.parse(btn.dataset.o); } catch (e) { return; }
+  openCatalogBot(b);
+}
+function openCatalogBot(b) {
   if (!b || !/^bot_[a-z0-9_]+$/.test(b.id)) return;
   let c = contacts.get(b.id);
-  if (!c) { c = { ...b, online: true, messages: [], lastMsg: '', time: '', unread: 0, hasChat: true }; contacts.set(b.id, c); wsSend({ type:'get_history', withId:b.id }); }
+  if (!c) { c = { ...b, online: true, messages: [], lastMsg: '', time: '', unread: 0, hasChat: true }; contacts.set(b.id, c); }
   c.hasChat = true;
   openChat(b.id);
   // у ботов-игр с пустым чатом сразу показываем меню
@@ -7358,7 +7542,6 @@ function startChatWith(userId) {
   }
   // Open chat — data will come from server
   openChat(userId);
-  wsSend({ type: 'get_history', withId: userId });
 }
 
 // ===== CMD SUGGESTIONS =====
@@ -7708,7 +7891,7 @@ function openChannelChat(c) {
   if (emojiBtn) emojiBtn.addEventListener('click', () => toggleEmojiPicker(emojiBtn));
 
   // Load history
-  wsSend({ type: 'get_channel_history', channelId: c.id });
+  requestHistory(c);
   renderChannelMessages(c);
   attachScrollDown();
 
@@ -7850,6 +8033,7 @@ function renderChannelMessages(c) {
   const area = document.getElementById('msgsArea');
   if (!area) return;
   area.innerHTML = '';
+  appendHistoryButton(area, c);
   const sep = document.createElement('div'); sep.className = 'date-sep';
   sep.innerHTML = '<span>Сегодня</span>'; area.appendChild(sep);
   (c.messages || []).forEach(m => appendChannelMsg(area, m, c));
@@ -8192,6 +8376,87 @@ document.addEventListener('DOMContentLoaded', () => {
 // ===== STARS SYSTEM =====
 let starsHistory = [];
 let countdownTimer = null;
+let tapState = null;
+function resetTapPanel() {
+  tapState = null;
+  renderTapPanel();
+}
+function syncTapPanel() {
+  resetTapPanel();
+  if (myUser && ws?.readyState === 1) wsSend({ type:'get_star_taps' });
+}
+function tapStarPress() {
+  if (tapState && ws?.readyState === 1 && !tapState.blocked && tapState.taps < tapState.perStar * tapState.limit) {
+    wsSend({ type:'star_tap' });
+  }
+}
+function renderTapPanel() {
+  const star = document.getElementById('tapStar');
+  if (!star) return;
+  const hint = document.getElementById('tapHint'), daily = document.getElementById('tapDaily');
+  const meter = document.getElementById('tapMeter');
+  const state = tapState;
+  if (!state) {
+    star.disabled = true;
+    hint.textContent = ws?.readyState === 1 ? 'Загружаем прогресс…' : 'Нет соединения с сервером';
+    daily.textContent = '';
+    meter.style.strokeDashoffset = '100';
+    return;
+  }
+  const earned = Math.floor(state.taps / state.perStar);
+  const complete = earned >= state.limit;
+  const progress = state.taps % state.perStar;
+  star.disabled = complete || state.blocked;
+  meter.style.strokeDashoffset = String(complete ? 0 : 100 - progress * 100 / state.perStar);
+  if (state.blocked) {
+    hint.textContent = 'Достигнут максимальный баланс';
+    daily.textContent = '';
+    return;
+  }
+  hint.textContent = complete ? 'Новые тапы через ' + formatCountdown(Math.max(0, state.resetAt - Date.now())) :
+    progress ? 'Нажатия · ' + progress + ' из ' + state.perStar + ' за 1 ⭐' :
+    'Нажмите на звезду ' + state.perStar + ' раз за 1 ⭐';
+  const limit = state.limit.toLocaleString('ru-RU');
+  daily.textContent = complete ? 'Все ' + limit + ' ⭐ за сегодня собраны!' :
+    'За тапы сегодня · ' + earned.toLocaleString('ru-RU') + ' из ' + limit + ' ⭐';
+}
+function applyTapState(msg) {
+  if (!myUser) return;
+  if (msg.type === 'tap_step') {
+    if (!tapState) { syncTapPanel(); return; }
+    tapState.taps = msg.taps;
+  } else {
+    tapState = { ...msg, resetAt:Date.now() + msg.resetIn };
+    starBalance = msg.balance;
+    isStarsUnlimited = starBalance >= 999_999_999;
+    if (msg.reward) {
+      // Объединяем последовательные начисления за день, чтобы история не росла на каждом тапе.
+      const day = msg.day;
+      const last = starsHistory[0];
+      if (last?.type === 'tap' && last.day === day) {
+        last.amount += msg.reward;
+        last.date = starsHistNow();
+      } else {
+        starsHistory.unshift({ type:'tap', day, amount:msg.reward, label:'Нажатия на звезду', date:starsHistNow() });
+      }
+      const fx = document.createElement('span');
+      fx.className = 'tap-credit';
+      fx.textContent = '+' + msg.reward + ' ⭐';
+      fx.setAttribute('aria-hidden', 'true');
+      document.getElementById('tapStar').appendChild(fx);
+      setTimeout(() => fx.remove(), 1000);
+    }
+    updateStarsUI();
+  }
+  renderTapPanel();
+}
+function openRewardBot(kind) {
+  closeStars();
+  const bot = kind === 'mine'
+    ? { id:'bot_mine', name:'Шахта', username:'@mine', initials:'⛏', color:'#916742' }
+    : { id:'bot_word', name:'Угадай слово', username:'@word', initials:'W', color:'#29a564' };
+  openCatalogBot({ ...bot, type:'bot', status:'бот' });
+}
 
 function initStars() {
   // Restore stars from localStorage
@@ -8205,7 +8470,7 @@ function initStars() {
     }
   } catch(e) {}
   // Set star images
-  const starImgs = ['starsBalanceImg','menuStarImg','heroStarImg','balanceStarImg','dailyBtnImg'];
+  const starImgs = ['starsBalanceImg','menuStarImg','balanceStarImg','dailyBtnImg'];
   starImgs.forEach(id => {
     const el = document.getElementById(id);
     if (el) el.src = STAR_IMG;
@@ -8221,6 +8486,7 @@ function updateStarsUI() {
   { const _e=document.getElementById('starsBalanceNum'); if(_e) _e.textContent = displayVal; }
   { const _e=document.getElementById('menuStarNum'); if(_e) _e.textContent = displayVal; }
   { const _e=document.getElementById('starsCount'); if(_e) _e.textContent = displayVal; }
+  { const _e=document.getElementById('stStarsVal'); if(_e) _e.textContent = displayVal; }
   updateDailyBtn();
   renderStarsHistory();
 }
@@ -8245,10 +8511,12 @@ function generateSparkles() {
 
 function openStars() {
   document.getElementById('starsOverlay').classList.add('open');
+  document.querySelector('#starsOverlay .stars-scroll').scrollTop = 0;
+  syncTapPanel();
   updateStarsUI();
   generateSparkles();
   // Set all star images again (dynamic)
-  ['heroStarImg','balanceStarImg','dailyBtnImg'].forEach(id => {
+  ['balanceStarImg','dailyBtnImg'].forEach(id => {
     const el = document.getElementById(id);
     if (el) el.src = STAR_IMG;
   });
@@ -8293,7 +8561,7 @@ function updateDailyBtn() {
   if (!btn) return;
   if (canClaimDaily()) {
     btn.disabled = false;
-    txt.textContent = 'Получить ежедневную награду';
+    txt.textContent = 'Забрать награду дня';
     cd.textContent = '+50 ⭐';
   } else {
     btn.disabled = true;
@@ -8306,6 +8574,8 @@ function startCountdownTimer() {
   clearInterval(countdownTimer);
   countdownTimer = setInterval(() => {
     updateDailyBtn();
+    if (tapState && Date.now() >= tapState.resetAt) syncTapPanel();
+    else if (tapState && tapState.taps >= tapState.limit * tapState.perStar) renderTapPanel();
   }, 1000);
 }
 
@@ -8337,14 +8607,14 @@ function renderStarsHistory() {
   `).join('');
 }
 
-function showRewardBurst() {
+function showRewardBurst(amount) {
   const burst = document.createElement('div');
   burst.className = 'reward-burst';
   
   // Popup
   const popup = document.createElement('div');
   popup.className = 'reward-popup';
-  popup.innerHTML = `<img src="${STAR_IMG}"> +500 Звёзд!`;
+  popup.innerHTML = `<img src="${STAR_IMG}"> +${Number(amount)}`;
   burst.appendChild(popup);
 
   // Flying stars
@@ -8585,6 +8855,7 @@ function openSelfGiftShop() {
 }
 function closeGiftShop() {
   document.getElementById('giftShopOverlay').classList.remove('open');
+  if (!AUC.openId) wsSend({ type:'auction_leave' });
   // Destroy lottie instances in grid
   document.querySelectorAll('[id^="gl_"]').forEach(el => {
     if (lottieInstances[el.id]) {
@@ -9011,10 +9282,7 @@ let giftViewAnim = null;
 
 // ── NFT SYSTEM ──
 // Which gifts can be upgraded to NFT
-const NFT_UPGRADEABLE = new Set(['scared_cat', 'wine', 'plush_pepe', 'astral_shard', 'candy_cane', 'spy_agaric', 'rolex_watch', 'cigarette', 'duck', 'cake', 'peach', 'santa_hat', 'light_sword', 'heart_locket', 'redo', 'calendar', 'hat', 'durov_cap', 'lollipop', 'toy_bear',
-  'signet_ring', 'frog', 'evil_eye', 'bonded_ring', 'perfume_bottle', 'keycap', 'ion_gem',
-  'mittens', 'new_year_sock', 'electric_skull', 'nail_bracelet', 'teddy_bear',
-  'medal', 'snoop_cigar', 'hoarse_horse']);
+const NFT_UPGRADEABLE = new Set(GIFTS.map(g => g.id));
 
 let giftViewCurrentGift = null; // the gift entry currently shown in view modal
 
@@ -10957,6 +11225,7 @@ function openProfile() {
     }
   }
   renderPremiumUsernames();
+  renderMyProfileChannel();
 
   // Stars
   const sv = document.getElementById('profileStarsVal');
@@ -10996,6 +11265,100 @@ function pfPaintHero() {
   if (myUser) ov.style.setProperty('--pf-ava', myAvatarUrl ? 'none' : tgPeerGradient(myUser.id));
   if (colored) ov.style.setProperty('--pf-hero', heroBgFor({ profileBg: myUser && myUser.profileBg, wornNft }));
   else ov.style.removeProperty('--pf-hero');
+}
+function profileChannelSummaryLine(channel) {
+  return (channel.username ? '@' + channel.username.replace(/^@/, '') + ' · ' : '') + countLabel(channel.subscribers || 0, true);
+}
+function openProfileFeaturedChannel(channel) {
+  if (!channel || !channel.id) return;
+  let c = contacts.get(channel.id);
+  if (!c) {
+    c = { id:channel.id, name:channel.name, username:channel.username||'', type:'created', isChannel:true, isPrivate:false,
+      subscribers:channel.subscribers||0, color:channel.color||'#3390ec', initials:channel.initials||channel.name.slice(0,1),
+      avatarUrl:channel.avatarUrl||null, messages:[], lastMsg:'', time:'', unread:0 };
+    contacts.set(c.id, c);
+  }
+  openChannelInfo(c.id);
+}
+function makeProfileChannelTile(channel, ownerControls) {
+  const tile = document.createElement('div');
+  tile.className = 'pf-featured-channel-tile';
+  const open = document.createElement('button');
+  open.type = 'button'; open.className = 'pf-featured-channel-open';
+  open.onclick = () => openProfileFeaturedChannel(channel);
+  const avatar = document.createElement('span'); avatar.className = 'pf-featured-channel-ava';
+  avatar.style.background = channel.avatarUrl ? 'transparent' : (channel.color || '#3390ec');
+  if (channel.avatarUrl) {
+    const img = document.createElement('img'); img.src = channel.avatarUrl; img.alt = ''; avatar.appendChild(img);
+  } else avatar.textContent = channel.initials || String(channel.name || 'К').slice(0,1);
+  const text = document.createElement('span'); text.className = 'pf-featured-channel-text';
+  const name = document.createElement('strong'); name.textContent = channel.name || 'Канал';
+  const meta = document.createElement('small'); meta.textContent = profileChannelSummaryLine(channel);
+  text.append(name, meta); open.append(avatar, text);
+  const arrow = document.createElement('span'); arrow.className = 'pf-featured-channel-arrow'; arrow.textContent = '›'; open.appendChild(arrow);
+  tile.appendChild(open);
+  if (ownerControls) {
+    const actions = document.createElement('div'); actions.className = 'pf-featured-channel-actions';
+    const edit = document.createElement('button'); edit.type = 'button'; edit.textContent = 'Изменить'; edit.onclick = openProfileChannelPicker;
+    const remove = document.createElement('button'); remove.type = 'button'; remove.textContent = 'Убрать'; remove.onclick = () => wsSend({ type:'set_profile_channel', channelId:null });
+    actions.append(edit, remove); tile.appendChild(actions);
+  }
+  return tile;
+}
+function renderMyProfileChannel() {
+  const host = document.getElementById('pfProfileChannelCard');
+  if (!host) return;
+  host.innerHTML = '';
+  host.style.display = '';
+  const channel = myUser && myUser.profileChannel;
+  if (channel) {
+    const title = document.createElement('div'); title.className = 'pf-featured-channel-title'; title.textContent = 'Канал';
+    host.append(title, makeProfileChannelTile(channel, true));
+  } else {
+    const add = document.createElement('button'); add.type = 'button'; add.className = 'pf-profile-channel-add'; add.textContent = '＋ Добавить канал в профиль';
+    add.onclick = openProfileChannelPicker; host.appendChild(add);
+  }
+}
+function renderContactProfileChannel(user) {
+  const host = document.getElementById('cpProfileChannelCard');
+  if (!host) return;
+  const channel = user && user.profileChannel;
+  host.innerHTML = '';
+  host.style.display = channel ? '' : 'none';
+  if (!channel) return;
+  const title = document.createElement('div'); title.className = 'pf-featured-channel-title'; title.textContent = 'Канал';
+  host.append(title, makeProfileChannelTile(channel, false));
+}
+function openProfileChannelPicker() {
+  const list = document.getElementById('pfChannelPickerList');
+  const overlay = document.getElementById('pfChannelPickerOverlay');
+  if (!list || !overlay) return;
+  list.innerHTML = '';
+  const channelsList = [...contacts.values()].filter(c => c.type === 'created' && c.isChannel && !c.isPrivate && c.ownerId === myUser?.id);
+  const current = myUser && myUser.profileChannel;
+  if (current) {
+    const clear = document.createElement('button'); clear.type = 'button'; clear.className = 'pf-channel-picker-remove';
+    clear.textContent = 'Убрать канал из профиля'; clear.onclick = () => { closeProfileChannelPicker(); wsSend({ type:'set_profile_channel', channelId:null }); };
+    list.appendChild(clear);
+  }
+  if (!channelsList.length) {
+    const empty = document.createElement('div'); empty.className = 'pf-channel-picker-empty'; empty.textContent = 'Нет публичных каналов, которыми ты владеешь.';
+    list.appendChild(empty);
+  } else {
+    channelsList.sort((a,b) => a.name.localeCompare(b.name, 'ru'));
+    channelsList.forEach(channel => {
+      const tile = makeProfileChannelTile(channel, false);
+      const button = tile.querySelector('.pf-featured-channel-open');
+      button.classList.add('pf-channel-picker-item');
+      button.onclick = () => { closeProfileChannelPicker(); wsSend({ type:'set_profile_channel', channelId:channel.id }); };
+      list.appendChild(button);
+    });
+  }
+  overlay.classList.add('open');
+}
+function closeProfileChannelPicker(event) {
+  if (event && event.target !== event.currentTarget) return;
+  document.getElementById('pfChannelPickerOverlay')?.classList.remove('open');
 }
 let pfTabCur = 'posts', pfTabAuto = true;
 const pfGiftCount = () => (myUser && receivedGifts[myUser.id] || []).length;
@@ -11512,19 +11875,30 @@ window.appendMsg = function(area, msg, c, i) {
 // ═══════════════════════════════════════════
 // SETTINGS
 // ═══════════════════════════════════════════
-const TWALLPAPER_PATTERNS = [
-  ['animals', 'Животные', '#dce5c7', '#6c9b7c'], ['astronaut_cats', 'Космические коты', '#d5d9ef', '#655c9d'],
-  ['beach', 'Пляж', '#d6f1ed', '#3b9c9b'], ['cats_and_dogs', 'Коты и собаки', '#f3dce2', '#b97083'],
-  ['christmas', 'Рождество', '#d8e9df', '#3d8467'], ['fantasy', 'Фэнтези', '#ded8f1', '#7c64a9'],
-  ['late_night_delight', 'Поздняя ночь', '#242943', '#777bc2'], ['magic', 'Магия', '#e5d9f4', '#9468bd'],
-  ['math', 'Математика', '#d9e8f0', '#5386a4'], ['paris', 'Париж', '#f1e1d9', '#bd7a68'],
-  ['games', 'Игры', '#d5e3f2', '#527eb4'], ['snowflakes', 'Снежинки', '#e4f2f8', '#70a9c5'],
-  ['space', 'Космос', '#d9dcf0', '#686da8'], ['star_wars', 'Звёздные войны', '#d9e0e9', '#5b6e89'],
-  ['sweets', 'Сладости', '#f6dce9', '#c76f9e'], ['tattoos', 'Тату', '#e7ded7', '#94796a'],
-  ['underwater_world', 'Подводный мир', '#d4edf0', '#4796a3'], ['unicorn', 'Единороги', '#f0dcf1', '#b16eb7'],
-  ['zoo', 'Зоопарк', '#dce9d5', '#75a368']
+const WALLPAPERS = [
+  {id:'doodles_auto',label:'Дудлы',style:'background:#e8f5fe'},
+  {id:'default',label:'Однотонный',style:'background:#e8f5fe'},
+  {id:'tg_dark',label:'Ночной',style:'background:linear-gradient(145deg,#182536,#30466b)'},
+  {id:'sunset',label:'Закат',style:'background:linear-gradient(145deg,#ee9ca7,#ffdde1)'},
+  {id:'forest',label:'Лес',style:'background:linear-gradient(145deg,#134e5e,#71b280)'},
+  {id:'ocean',label:'Океан',style:'background:linear-gradient(145deg,#2193b0,#6dd5ed)'},
+  {id:'purple',label:'Лаванда',style:'background:linear-gradient(145deg,#667eea,#c471ed)'},
+  {id:'gold',label:'Золото',style:'background:linear-gradient(145deg,#f7971e,#ffd200)'},
+  {id:'mint',label:'Мята',style:'background:linear-gradient(145deg,#00b09b,#96c93d)'},
+  {id:'rose',label:'Розовый',style:'background:linear-gradient(145deg,#f8cdda,#d9a7c7)'}
 ];
-const WALLPAPERS = [{"id": "doodles_auto", "label": "Дудлы (по теме)", "style": "background:#e8f5fe"}, {"id": "default", "label": "По умолчанию", "style": "background:#e8f5fe"}, {"id": "tg_dark", "label": "Telegram Dark", "style": "background:linear-gradient(160deg,#1a1f2e,#2d3561)"}, {"id": "sunset", "label": "Закат", "style": "background:linear-gradient(160deg,#f093fb,#f5576c,#fda085)"}, {"id": "forest", "label": "Лес", "style": "background:linear-gradient(160deg,#134e5e,#71b280)"}, {"id": "ocean", "label": "Океан", "style": "background:linear-gradient(160deg,#2193b0,#6dd5ed)"}, {"id": "purple", "label": "Фиолетовый", "style": "background:linear-gradient(160deg,#667eea,#764ba2)"}, {"id": "gold", "label": "Золото", "style": "background:linear-gradient(160deg,#f7971e,#ffd200)"}, {"id": "mint", "label": "Мята", "style": "background:linear-gradient(160deg,#00b09b,#96c93d)"}, {"id": "rose", "label": "Роза", "style": "background:linear-gradient(160deg,#f8cdda,#1d2b64)"}, ...TWALLPAPER_PATTERNS.map(([id, label, start, end]) => ({ id: 'tw_' + id, label: 'TWallpaper · ' + label, pattern: id, style: `background:linear-gradient(145deg,${start},${end})` }))];
+const DEFAULT_GRADIENT_COLORS = ['#dbdbbb','#6ba587','#d5d88d','#88b884'];
+let currentGradient = { colors:[...DEFAULT_GRADIENT_COLORS], angle:160, pattern:'doodles' };
+function normalizeGradient(value) {
+  const colors = Array.isArray(value?.colors) && value.colors.length === 4 && value.colors.every(c => /^#[0-9a-f]{6}$/i.test(c))
+    ? value.colors : [value?.from, value?.middle, value?.to, value?.to].map((c, i) => /^#[0-9a-f]{6}$/i.test(c || '') ? c : DEFAULT_GRADIENT_COLORS[i]);
+  return { colors, angle:Math.max(0,Math.min(360,Number(value?.angle) || 160)), pattern:value?.pattern === 'none' ? 'none' : 'doodles' };
+}
+function customWallpaper() {
+  currentGradient = normalizeGradient(currentGradient);
+  const stops = currentGradient.colors.map((color, i) => `${color} ${Math.round(i * 100 / 3)}%`).join(',');
+  return {id:'custom_gradient',label:'Мой градиент',style:`background:linear-gradient(${currentGradient.angle}deg,${stops})`};
+}
 let currentWallpaper = 'doodles_auto';
 let currentScale = 100;
 
@@ -11793,11 +12167,36 @@ function toggleGiftSortPanel() {
   if (open) renderGiftSort();
 }
 
+function clearContactPhones() {
+  const el = document.getElementById('cpPhone');
+  if (el) el.textContent = 'Скрыт';
+}
+
+function renderPhoneVisibility() {
+  const enabled = ws?.readyState === 1 && typeof myUser?.showPhone === 'boolean';
+  const visible = myUser?.showPhone === true;
+  document.querySelectorAll('#phoneVisibility button').forEach(btn => {
+    const selected = (btn.dataset.value === 'all') === visible;
+    btn.classList.toggle('on', selected);
+    btn.setAttribute('aria-pressed', String(selected));
+    btn.disabled = !enabled;
+  });
+  const note = document.getElementById('phoneVisibilityNote');
+  if (note) note.textContent = !enabled ? 'Ожидаем подключения к серверу…' :
+    visible ? 'Любой пользователь Nethgram может увидеть номер в вашем профиле.' :
+    'В вашем профиле другие увидят «Скрыт». Для переводов используйте @юзернейм.';
+}
+function setPhoneVisibility(visible) {
+  if (!myUser || myUser.showPhone === visible || ws?.readyState !== 1) return;
+  document.querySelectorAll('#phoneVisibility button').forEach(btn => { btn.disabled = true; });
+  document.getElementById('phoneVisibilityNote').textContent = 'Сохраняем…';
+  wsSend({ type:'set_phone_visibility', showPhone:visible });
+}
 function togglePrivacyPanel() {
   const p = document.getElementById('stPrivPanel'), c = document.getElementById('stPrivChev');
   const open = !p.classList.contains('open');
   p.classList.toggle('open', open); if (c) c.classList.toggle('open', open);
-  if (open) renderAutoSign();
+  if (open) { renderPhoneVisibility(); renderAutoSign(); }
 }
 function toggleAutoSign() {
   const d = getAutoSign(); d.on = !d.on; setAutoSign(d); renderAutoSign();
@@ -11831,6 +12230,8 @@ function openSettings() {
     const s = JSON.parse(localStorage.getItem('ng_settings') || '{}');
     currentScale = s.scale || 100;
     currentWallpaper = !s.wallpaper || s.wallpaper === 'default' ? 'doodles_auto' : s.wallpaper;
+    if (currentWallpaper.startsWith('tw_') || (!WALLPAPERS.some(w => w.id === currentWallpaper) && currentWallpaper !== 'custom_gradient')) currentWallpaper = 'doodles_auto';
+    if (s.gradient) currentGradient = normalizeGradient(s.gradient);
     const dark = s.dark || false;
     document.getElementById('darkToggle').checked = dark;
     document.getElementById('darkToggleTrack').style.background = dark ? 'var(--accent)' : '#ccc';
@@ -11842,6 +12243,17 @@ function openSettings() {
   const gsSlider = document.getElementById('giftScaleSlider');
   if (gsSlider) { gsSlider.value = currentGiftScale; document.getElementById('giftScaleValueBadge').textContent = currentGiftScale + '%'; }
 
+  currentGradient = normalizeGradient(currentGradient);
+  currentGradient.colors.forEach((color, i) => {
+    const picker = document.getElementById('wpGradientColor' + (i + 1));
+    const hex = document.getElementById('wpGradientHex' + (i + 1));
+    if (picker) picker.value = color;
+    if (hex) hex.value = color;
+  });
+  const pattern = document.getElementById('wpGradientPattern');
+  if (pattern) pattern.value = currentGradient.pattern;
+  const angle = document.getElementById('wpGradientAngle');
+  if (angle) angle.value = String(currentGradient.angle);
   renderWallpaperGrid();
   document.getElementById('settingsOverlay').classList.add('open');
 }
@@ -11887,23 +12299,108 @@ function renderWallpaperGrid() {
   const grid = document.getElementById('wallpaperGrid');
   if (!grid) return;
   grid.innerHTML = '';
-  WALLPAPERS.forEach(wp => {
-    const item = document.createElement('div');
+  [...WALLPAPERS, customWallpaper()].forEach(wp => {
+    const item = document.createElement('button');
+    item.type = 'button';
     item.className = 'wallpaper-item' + (wp.id === currentWallpaper ? ' selected' : '');
-    item.title = wp.label;
-    const previewStyle = wp.id === 'doodles_auto' ? 'background:var(--wp-grad)' : wp.style;
-    const patternPreview = wp.pattern ? `<div style="position:absolute;inset:0;border-radius:11px;background:url('https://twallpaper.js.org/patterns/${wp.pattern}.svg') center/72px repeat;opacity:.2"></div>` : '';
-    item.innerHTML = `<div style="${previewStyle};position:relative;overflow:hidden;border-radius:11px;height:80px">${patternPreview}</div>
-      <div style="font-size:11px;text-align:center;padding:4px 0;color:var(--text2)">${wp.label}</div>`;
+    if (wp.id === 'custom_gradient' && currentGradient.pattern !== 'none') item.classList.add('wp-wallpaper-custom');
+    item.title = wp.label; item.setAttribute('aria-label', wp.label);
+    item.style.cssText = wp.id === 'doodles_auto' ? 'background:var(--wp-grad)' : wp.style;
+    const label = document.createElement('span'); label.className = 'wp-card-label'; label.textContent = wp.label;
+    item.appendChild(label);
     item.addEventListener('click', () => {
+      if (wp.id === 'custom_gradient') { openGradientEditor(); return; }
       currentWallpaper = wp.id;
-      applyWallpaper(wp);
-      grid.querySelectorAll('.wallpaper-item').forEach(el => el.classList.remove('selected'));
-      item.classList.add('selected');
+      applyWallpaper(wp); renderWallpaperGrid();
       saveSettings();
     });
     grid.appendChild(item);
   });
+  previewCustomGradient();
+}
+
+function previewCustomGradient() {
+  const colors = [1,2,3,4].map(i => document.getElementById('wpGradientColor' + i)?.value || DEFAULT_GRADIENT_COLORS[i - 1]);
+  const angleEl = document.getElementById('wpGradientAngle'), patternEl = document.getElementById('wpGradientPattern');
+  if (!angleEl) return;
+  currentGradient = normalizeGradient({ colors, angle:Number(angleEl.value) || 160, pattern:patternEl?.value || 'doodles' });
+  const presetEl = document.getElementById('wpGradientPreset');
+  if (presetEl) {
+    const presets = { telegram:DEFAULT_GRADIENT_COLORS, night:['#172531','#274b5c','#235d62','#2b6d5e'], sunset:['#e4a989','#d98387','#ab7191','#665f90'], ocean:['#a7d9d0','#7fc7c1','#62a9b7','#627fa3'] };
+    presetEl.value = Object.keys(presets).find(name => presets[name].every((color, i) => color.toLowerCase() === currentGradient.colors[i].toLowerCase())) || 'custom';
+  }
+  currentGradient.colors.forEach((color, i) => {
+    const hex = document.getElementById('wpGradientHex' + (i + 1));
+    if (hex && document.activeElement !== hex) hex.value = color;
+  });
+  const preview = document.getElementById('wpGradientPreview');
+  const gradientCss = customWallpaper().style.replace('background:', '');
+  if (preview) { preview.style.background = gradientCss; preview.classList.toggle('no-pattern', currentGradient.pattern === 'none'); }
+  const swatch = document.getElementById('wpEditorOpenSwatch');
+  if (swatch) { swatch.style.background = gradientCss; swatch.classList.toggle('no-pattern', currentGradient.pattern === 'none'); }
+}
+
+function openGradientEditor() {
+  const overlay = document.getElementById('wpEditorOverlay');
+  if (!overlay) return;
+  currentGradient = normalizeGradient(currentGradient);
+  currentGradient.colors.forEach((color, i) => {
+    const picker = document.getElementById('wpGradientColor' + (i + 1));
+    const hex = document.getElementById('wpGradientHex' + (i + 1));
+    if (picker) picker.value = color;
+    if (hex) hex.value = color;
+  });
+  const angle = document.getElementById('wpGradientAngle'), pattern = document.getElementById('wpGradientPattern');
+  if (angle) angle.value = String(currentGradient.angle);
+  if (pattern) pattern.value = currentGradient.pattern;
+  previewCustomGradient(); overlay.classList.add('open');
+}
+
+function setGradientColor(index, value) {
+  if (!/^#[0-9a-f]{6}$/i.test(value)) return;
+  const picker = document.getElementById('wpGradientColor' + (index + 1));
+  if (picker) picker.value = value;
+  previewCustomGradient();
+}
+
+function applyGradientPreset(name) {
+  if (name === 'custom') return;
+  const palettes = {
+    telegram:DEFAULT_GRADIENT_COLORS,
+    night:['#172531','#274b5c','#235d62','#2b6d5e'],
+    sunset:['#e4a989','#d98387','#ab7191','#665f90'],
+    ocean:['#a7d9d0','#7fc7c1','#62a9b7','#627fa3']
+  };
+  if (name === 'random') {
+    const hue = Math.floor(Math.random() * 360);
+    currentGradient.colors = [0,1,2,3].map(i => {
+      const h = (hue + i * 31) % 360, s = 30 + Math.floor(Math.random() * 24), l = 48 + Math.floor(Math.random() * 25);
+      const a = s / 100, k = (n) => (n + h / 30) % 12, f = (n) => l / 100 - a * Math.min(l / 100, 1 - l / 100) * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1));
+      return '#' + [f(0),f(8),f(4)].map(v => Math.round(v * 255).toString(16).padStart(2,'0')).join('');
+    });
+  } else currentGradient.colors = [...(palettes[name] || DEFAULT_GRADIENT_COLORS)];
+  currentGradient = normalizeGradient(currentGradient);
+  currentGradient.colors.forEach((color, i) => {
+    const picker = document.getElementById('wpGradientColor' + (i + 1));
+    const hex = document.getElementById('wpGradientHex' + (i + 1));
+    if (picker) picker.value = color;
+    if (hex) hex.value = color;
+  });
+  previewCustomGradient();
+}
+
+function closeGradientEditor(event) {
+  if (event && event.target !== event.currentTarget) return;
+  document.getElementById('wpEditorOverlay')?.classList.remove('open');
+}
+
+function applyCustomGradient() {
+  previewCustomGradient();
+  currentWallpaper = 'custom_gradient';
+  applyWallpaper(customWallpaper());
+  document.getElementById('wpEditorOverlay')?.classList.remove('open');
+  renderWallpaperGrid();
+  saveSettings();
 }
 
 function applyWallpaper(wp) {
@@ -11911,28 +12408,25 @@ function applyWallpaper(wp) {
   if (!chatMain) return;
   // Store current wallpaper id on the element so restoreWallpaper can re-apply
   chatMain.dataset.wallpaper = wp.id;
-  chatMain.classList.remove('wp-twallpaper');
-  chatMain.style.removeProperty('--wp-pattern-url');
   if (wp.id === 'default' || wp.id === 'doodles_auto') {
     chatMain.style.background = '';
     chatMain.style.backgroundBlendMode = '';
-    chatMain.classList.remove('wp-custom');
+    chatMain.classList.remove('wp-custom', 'wp-doodle-gradient');
     const msgsArea = chatMain.querySelector('#msgsArea');
     if (msgsArea) msgsArea.style.background = '';
     return;
   }
   const isDarkTheme = document.documentElement.classList.contains('dark');
-  if (wp.pattern) {
+  // в тёмной теме стандартные обои перекрашиваются в синий (как ночная тема Telegram)
+  if (wp.id === 'custom_gradient') {
     chatMain.style.background = wp.style.replace('background:', '').replace(';', '').trim();
-    chatMain.style.backgroundBlendMode = '';
-    chatMain.classList.remove('wp-custom');
-    chatMain.classList.add('wp-twallpaper');
-    chatMain.style.setProperty('--wp-pattern-url', `url("https://twallpaper.js.org/patterns/${wp.pattern}.svg")`);
+    chatMain.classList.add('wp-custom');
+    chatMain.classList.toggle('wp-doodle-gradient', currentGradient.pattern !== 'none');
     const msgsArea = chatMain.querySelector('#msgsArea');
     if (msgsArea) msgsArea.style.background = '';
     return;
   }
-  // в тёмной теме стандартные обои перекрашиваются в синий (как ночная тема Telegram)
+  chatMain.classList.remove('wp-doodle-gradient');
   const bg = wp.id === 'doodles_auto'
     ? (isDarkTheme
         ? `linear-gradient(#2a6fd6,#2a6fd6) center / cover no-repeat fixed, url('/assets/doodles-neon.webp') center / cover no-repeat fixed`
@@ -11947,7 +12441,7 @@ function applyWallpaper(wp) {
 }
 
 function restoreWallpaper() {
-  const wp = WALLPAPERS.find(w => w.id === currentWallpaper);
+  const wp = currentWallpaper === 'custom_gradient' ? customWallpaper() : WALLPAPERS.find(w => w.id === currentWallpaper);
   if (wp) applyWallpaper(wp);
 }
 
@@ -11985,6 +12479,7 @@ function ngCacheContact(c) {
   // в копию идут только данные (без DOM и таймеров), последние сообщения и не слишком тяжёлые
   const o = {};
   for (const k in c) {
+    if (k === 'phone') continue;
     const v = c[k];
     if (typeof v === 'function' || (v && typeof v === 'object' && (v instanceof Node || v instanceof Set || v instanceof Map))) continue;
     o[k] = v;
@@ -12024,7 +12519,10 @@ async function ngCacheRestore() {
     myUser = snap.myUser;
     if (snap.myUsername) myUsername = snap.myUsername;
     window.__ngFromCache = true;
-    for (const c of snap.contacts || []) if (c && c.id && !contacts.has(c.id)) contacts.set(c.id, c);
+    for (const c of snap.contacts || []) if (c && c.id && !contacts.has(c.id)) {
+      delete c.phone;
+      contacts.set(c.id, c);
+    }
     BOTS.forEach(b => { if (!contacts.has(b.id)) contacts.set(b.id, Object.assign({ messages: [] }, b)); });
     document.getElementById('mAva').textContent = myUser.initials || '';
     document.getElementById('mName').textContent = myUser.name || '';
@@ -12309,6 +12807,7 @@ function saveSettings() {
       scale: currentScale,
       giftScale: currentGiftScale,
       wallpaper: currentWallpaper,
+      gradient: currentGradient,
       dark: document.getElementById('darkToggle')?.checked || false,
     }));
   } catch(e) {}
@@ -12320,6 +12819,8 @@ function restoreSettings() {
     if (s.scale && s.scale !== 100) applyScale(s.scale);
     if (s.giftScale && s.giftScale !== 100) applyGiftScale(s.giftScale);
     if (s.wallpaper) { currentWallpaper = s.wallpaper === 'default' ? 'doodles_auto' : s.wallpaper; }
+    if (currentWallpaper.startsWith('tw_') || (!WALLPAPERS.some(w => w.id === currentWallpaper) && currentWallpaper !== 'custom_gradient')) currentWallpaper = 'doodles_auto';
+    if (s.gradient) currentGradient = normalizeGradient(s.gradient);
     if (s.dark) toggleDarkTheme(true);
   } catch(e) {}
 }
@@ -12395,10 +12896,10 @@ function openContactProfile(userId) {
   const usernameEl = document.getElementById('cpUsername');
   usernameEl.textContent = c.username ? '@' + c.username.replace('@','') : '';
 
-  // Phone (only show if we know it)
-  const phoneEl = document.getElementById('cpPhone');
-  phoneEl.textContent = c.phone || 'Скрыт';
+  // Видимость могла измениться с прошлого открытия профиля.
+  clearContactPhones();
   renderContactBio(userId, true);
+  renderContactProfileChannel(c);
 
   // Store userId on overlay for later updates
   const cpOvrl = document.getElementById('contactProfileOverlay');
@@ -12430,6 +12931,8 @@ function openContactProfile(userId) {
 }
 
 function closeContactProfile() {
+  if (ws?.readyState === 1) wsSend({ type:'close_user_info' });
+  clearContactPhones();
   cpCloseMenu();
   document.getElementById('contactProfileOverlay')?.classList.remove('open');
 }
@@ -12589,29 +13092,53 @@ function ngShowQr(username, seed) {
 <div class="stars-overlay" id="starsOverlay">
   <div class="stars-card">
     <button class="stars-close-btn" onclick="closeStars()" aria-label="Закрыть"><svg class="ic" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    <div class="stars-scroll">
     <div class="stars-hero">
       <div class="stars-sparkles" id="starSparkles"></div>
-      <img src="https://nztcdn.com/files/6514f1e6-dab4-4d49-806a-3ff22d7793e5.webp" id="heroStarImg" alt="star">
-      <div class="stars-hero-title">Звёзды Nethgram</div>
-      <div class="stars-hero-sub">Звёзды Nethgram нужны для оплаты контента и услуг. В будущем их можно будет потратить на эксклюзивные функции!</div>
+      <div class="stars-hero-title">Мои звёзды</div>
+      <button type="button" id="tapStar" class="tap-star" aria-label="Нажать на звезду" aria-describedby="tapHint tapDaily" onclick="tapStarPress()" onkeydown="if(event.repeat)event.preventDefault()" disabled>
+        <svg viewBox="0 0 140 140" aria-hidden="true">
+          <defs>
+            <linearGradient id="tapGold" x1="0" x2=".3" y1="0" y2="1"><stop stop-color="#fff998"/><stop offset=".47" stop-color="#ffd435"/><stop offset="1" stop-color="#ff9100"/></linearGradient>
+            <path id="tapShape" d="M64 22 Q70 11 76 22 L89 47 117 51 Q129 53 120 63 L100 83 105 111 Q107 123 95 117 L70 104 45 117 Q33 123 35 111 L40 83 20 63 Q11 53 23 51 L51 47Z"/>
+          </defs>
+          <circle cx="70" cy="70" r="66" fill="#ffbd2710" stroke="#edaa293e" stroke-width="5"/>
+          <circle id="tapMeter" class="tap-meter" cx="70" cy="70" r="66" fill="none" stroke-width="5" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100" transform="rotate(-90 70 70)"/>
+          <g class="tap-gem">
+            <use href="#tapShape" fill="#ec8505" transform="translate(0 3)"/>
+            <use href="#tapShape" fill="url(#tapGold)" stroke="#ffbd24" stroke-width="1.5"/>
+            <path d="M70 20 70 72 51 47Z M21 56 70 72 40 83Z M70 72 98 116 70 104Z" fill="#fff" opacity=".33"/>
+            <path d="M70 72 89 47 120 55Z M40 83 70 72 38 115Z M70 72 100 83 102 113Z" fill="#f47800" opacity=".28"/>
+            <path d="M56 47 67 26 M31 57 46 55" stroke="#fffbe0" opacity=".9" stroke-width="5" stroke-linecap="round"/>
+          </g>
+        </svg>
+      </button>
+      <div class="stars-hero-sub" id="tapHint">Загружаем прогресс…</div>
+      <div class="tap-daily" id="tapDaily" aria-live="polite"></div>
     </div>
     <div class="stars-body">
       <div class="stars-balance-card">
+        <div class="sbc-label">Ваш баланс</div>
         <div class="sbc-amount">
           <img src="https://nztcdn.com/files/6514f1e6-dab4-4d49-806a-3ff22d7793e5.webp" id="balanceStarImg" alt="⭐">
           <span id="starsCount">0</span>
         </div>
-        <div class="sbc-label">Ваш баланс</div>
       </div>
       <button class="daily-btn" id="dailyBtn" onclick="claimDaily()">
         <img src="https://nztcdn.com/files/6514f1e6-dab4-4d49-806a-3ff22d7793e5.webp" id="dailyBtnImg" alt="⭐">
-        <span id="dailyBtnText">Получить ежедневную награду</span>
+        <span id="dailyBtnText">Забрать награду дня</span>
         <span class="daily-btn-countdown" id="dailyCountdown"></span>
       </button>
+      <div class="stars-history-title">Ещё способы заработать</div>
+      <div class="earn-games">
+        <button type="button" onclick="openRewardBot('mine')">⛏️ Шахта<small>Обмен монет на ⭐</small></button>
+        <button type="button" onclick="openRewardBot('word')">🧩 Угадай слово<small>От 3 до 10 ⭐ за победу</small></button>
+      </div>
       <div class="stars-history-title">История</div>
       <div class="stars-history" id="starsHistory">
         <div style="text-align:center;padding:20px;color:#bbb;font-size:13px">История пуста</div>
       </div>
+    </div>
     </div>
   </div>
 </div>
@@ -12801,6 +13328,7 @@ function ngShowQr(username, seed) {
         </div></div>
         <div class="pf-row" id="bioRow" style="display:none"><div class="pf-val" id="bioView"><span id="bioDisplay" class="bio-text"></span></div><div class="pf-lbl">О себе</div></div>
       </div>
+      <div id="pfProfileChannelCard" class="pf-profile-channel" style="display:none"></div>
       <div class="pf-tabs" id="pfTabs" onclick="const b=event.target.closest('button');if(b){pfTabAuto=false;pfTab(b.dataset.t)}">
         <button type="button" data-t="posts">Публикации</button><button type="button" data-t="archive">Архив публикаций</button><button type="button" data-t="gifts">Подарки</button>
       </div>
@@ -13034,6 +13562,12 @@ function ngShowQr(username, seed) {
         </div>
         <div class="st-row" onclick="togglePrivacyPanel()"><span class="st-ico"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></span><span class="st-label">Конфиденциальность</span><span class="st-chev" id="stPrivChev">›</span></div>
         <div class="st-priv" id="stPrivPanel">
+          <div class="st-row nohover"><span class="st-ico"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M10 18h4"/></svg></span><span class="st-label" id="phoneVisibilityTitle" style="white-space:normal">Кто видит мой номер телефона?</span></div>
+          <div class="gsort-seg" id="phoneVisibility" role="group" aria-labelledby="phoneVisibilityTitle" aria-describedby="phoneVisibilityNote">
+            <button type="button" data-value="none" onclick="setPhoneVisibility(false)" disabled>Никто</button>
+            <button type="button" data-value="all" onclick="setPhoneVisibility(true)" disabled>Все</button>
+          </div>
+          <div class="st-priv-hint" id="phoneVisibilityNote" aria-live="polite"></div>
           <div class="st-row nohover" onclick="toggleAutoSign()"><span class="st-ico"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></span><span class="st-label" style="white-space:normal">Автоматически подписывать все мои подарки</span><span class="st-tgl" id="autoSignTgl"></span></div>
           <div class="st-priv-hint">Каждый подарок, который вы отправите себе, другим пользователям или каналам, будет подписан этим текстом, если вы не напишете своё сообщение.</div>
           <div class="st-priv-input"><input type="text" id="autoSignInput" maxlength="255" placeholder="Текст подписи…" oninput="saveAutoSign()"></div>
@@ -13066,6 +13600,8 @@ function ngShowQr(username, seed) {
       <div class="st-gap"></div>
       <div class="st-group" id="stChatBg">
         <div class="st-row nohover"><span class="st-ico"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/></svg></span><span class="st-label">Фон чата</span></div>
+        <button class="wp-editor-open" type="button" onclick="openGradientEditor()"><span class="wp-editor-open-swatch" id="wpEditorOpenSwatch"></span><span>Настроить свой градиент</span><span aria-hidden="true">›</span></button>
+        <div class="wp-section-caption">Или выбери готовый фон</div>
         <div class="wallpaper-grid" id="wallpaperGrid"></div>
       </div>
       <div class="st-gap"></div>
@@ -13080,6 +13616,29 @@ function ngShowQr(username, seed) {
       </div>
     </div>
   </div>
+</div>
+
+
+<div class="wp-editor-overlay" id="wpEditorOverlay" onclick="closeGradientEditor(event)">
+  <section class="wp-editor-card" role="dialog" aria-modal="true" aria-labelledby="wpEditorTitle" onclick="event.stopPropagation()">
+    <div class="wp-editor-head"><div class="wp-editor-title" id="wpEditorTitle">Свой градиент</div><button class="wp-editor-close" type="button" aria-label="Закрыть" onclick="closeGradientEditor()">×</button></div>
+    <div class="wp-gradient-preview" id="wpGradientPreview" aria-label="Предпросмотр градиента"></div>
+    <div class="wp-gradient-section-head"><span>Цвета</span><select id="wpGradientPreset" aria-label="Набор цветов" onchange="applyGradientPreset(this.value)"><option value="telegram">Default</option><option value="night">Ночной</option><option value="sunset">Закат</option><option value="ocean">Океан</option><option value="custom">Пользовательские</option></select></div>
+    <button class="wp-gradient-random" type="button" onclick="applyGradientPreset('random')">Случайные цвета</button>
+    <div class="wp-gradient-colors">
+      <label class="wp-gradient-row" for="wpGradientHex1"><input type="color" id="wpGradientColor1" value="#dbdbbb" oninput="previewCustomGradient()"><span class="wp-gradient-index">1</span><input class="wp-gradient-hex" id="wpGradientHex1" value="#dbdbbb" maxlength="7" spellcheck="false" oninput="setGradientColor(0,this.value)"></label>
+      <label class="wp-gradient-row" for="wpGradientHex2"><input type="color" id="wpGradientColor2" value="#6ba587" oninput="previewCustomGradient()"><span class="wp-gradient-index">2</span><input class="wp-gradient-hex" id="wpGradientHex2" value="#6ba587" maxlength="7" spellcheck="false" oninput="setGradientColor(1,this.value)"></label>
+      <label class="wp-gradient-row" for="wpGradientHex3"><input type="color" id="wpGradientColor3" value="#d5d88d" oninput="previewCustomGradient()"><span class="wp-gradient-index">3</span><input class="wp-gradient-hex" id="wpGradientHex3" value="#d5d88d" maxlength="7" spellcheck="false" oninput="setGradientColor(2,this.value)"></label>
+      <label class="wp-gradient-row" for="wpGradientHex4"><input type="color" id="wpGradientColor4" value="#88b884" oninput="previewCustomGradient()"><span class="wp-gradient-index">4</span><input class="wp-gradient-hex" id="wpGradientHex4" value="#88b884" maxlength="7" spellcheck="false" oninput="setGradientColor(3,this.value)"></label>
+    </div>
+    <div class="wp-gradient-section-head wp-gradient-pattern-head"><span>Узор</span><select id="wpGradientPattern" aria-label="Узор обоев" onchange="previewCustomGradient()"><option value="doodles">Дудлы Telegram</option><option value="none">Без узора</option></select></div>
+    <select class="wp-gradient-direction" id="wpGradientAngle" aria-label="Направление градиента" onchange="previewCustomGradient()">
+      <option value="0">Снизу вверх</option><option value="45">По диагонали ↗</option><option value="90">Слева направо</option>
+      <option value="135">По диагонали ↘</option><option value="160" selected>Как в Telegram</option><option value="180">Сверху вниз</option><option value="225">По диагонали ↙</option>
+      <option value="270">Справа налево</option><option value="315">По диагонали ↖</option>
+    </select>
+    <button class="wp-gradient-apply" type="button" onclick="applyCustomGradient()">Применить градиент</button>
+  </section>
 </div>
 
 
@@ -13116,6 +13675,7 @@ function ngShowQr(username, seed) {
           <div class="cp-row-label">Имя пользователя</div>
         </div><button type="button" class="cp-qr" onclick="cpShowQr()" aria-label="QR-код"><svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor"><path d="M3 3h7v7H3zm2 2v3h3V5zm9-2h7v7h-7zm2 2v3h3V5zM3 14h7v7H3zm2 2v3h3v-3zm8.5-2.5H16V16h-2.5zM16 16h2.5v2.5H16zm2.5-2.5H21V16h-2.5zM13.5 18.5H16V21h-2.5zm5 0H21V21h-2.5z"/></svg></button></div>
       </div>
+      <div class="cp-featured-channel" id="cpProfileChannelCard" style="display:none"></div>
       <button type="button" class="cp-card cp-addc" id="cpAddContact" onclick="cpToggleContact()"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="9.5" cy="8" r="3.8"/><path d="M2.8 20c.6-3.6 3.4-6 6.7-6s6.1 2.4 6.7 6M19 8v6M16 11h6"/></svg><span>Добавить в контакты</span></button>
       <div class="cp-media" id="cpMedia" style="display:none">
         <div class="cp-tabs" id="cpTabs">
@@ -13131,6 +13691,14 @@ function ngShowQr(username, seed) {
     </div>
     <button type="button" class="cp-fab" id="cpFab" onclick="cpSendGift()"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M4 11h7.2v10H5.5A1.5 1.5 0 0 1 4 19.5zM12.8 11H20v8.5a1.5 1.5 0 0 1-1.5 1.5h-5.7zM3 7.5C3 6.7 3.7 6 4.5 6h2.2a3 3 0 0 1-.2-1A3 3 0 0 1 12 3.3 3 3 0 0 1 17.5 5a3 3 0 0 1-.2 1h2.2c.8 0 1.5.7 1.5 1.5v1c0 .5-.4.9-.9.9h-7.3V6h-1.6v3.4H3.9a.9.9 0 0 1-.9-.9zM9.5 3.6A1.4 1.4 0 0 0 8.1 5c0 .6.5 1 1.1 1h2V5.3c0-1-.8-1.7-1.7-1.7zm5 0c-.9 0-1.7.7-1.7 1.7V6h2c.6 0 1.1-.4 1.1-1a1.4 1.4 0 0 0-1.4-1.4z"/></svg><span id="cpFabTxt">Отправить подарок</span></button>
   </div>
+</div>
+
+<div class="pf-channel-picker-overlay" id="pfChannelPickerOverlay" onclick="closeProfileChannelPicker(event)">
+  <section class="pf-channel-picker" role="dialog" aria-modal="true" aria-labelledby="pfChannelPickerTitle" onclick="event.stopPropagation()">
+    <header><strong id="pfChannelPickerTitle">Канал в профиле</strong><button type="button" aria-label="Закрыть" onclick="closeProfileChannelPicker()">×</button></header>
+    <p>Выбери публичный канал, которым ты владеешь.</p>
+    <div id="pfChannelPickerList"></div>
+  </section>
 </div>
 
 <script>
@@ -13426,7 +13994,7 @@ function renderWalletSheet() {
       <h3>Отправить</h3>
       <div class="wlt-sub">Доступно: <b>${bal}</b></div>
       <div class="wlt-seg"><button class="${isNsc ? '' : 'on'}" onclick="WLT.cur='stars';renderWalletSheet()">⭐ Звёзды</button><button class="${isNsc ? 'on' : ''}" onclick="WLT.cur='nsc';renderWalletSheet()">🪙 NSC</button></div>
-      <div class="wlt-field"><input id="wTo" placeholder="@юзернейм или номер телефона" value="${wEsc(WLT.toName ? '' : WLT.to)}" oninput="WLT.to=this.value.trim();WLT.toName='';wMarkChips()" autocomplete="off"></div>
+      <div class="wlt-field"><input id="wTo" placeholder="@юзернейм или открытый номер" value="${wEsc(WLT.toName ? '' : WLT.to)}" oninput="WLT.to=this.value.trim();WLT.toName='';wMarkChips()" autocomplete="off"></div>
       ${chips ? `<div class="wlt-chips" id="wChips">${chips}</div>` : ''}
       <div class="wlt-field big"><input id="wAmt" inputmode="numeric" placeholder="0" oninput="wSendInput()"><span>${isNsc ? 'NSC' : '⭐'}</span></div>
       <div class="wlt-sum" id="wSum"></div>
@@ -13729,11 +14297,13 @@ function openVelosipe() {
   clearInterval(VLP.timer); VLP.timer = setInterval(vlpClock, 1000);
 }
 function closeVelosipe() {
+  wsSend({ type:'leave_velosipe_market' });
   VLP.open = false; $('vlpOverlay').classList.remove('open');
   closeAsset(); closeTrade(); clearInterval(VLP.timer);
   if (VLP.chart) { VLP.chart.destroy(); VLP.chart = null; } VLP.built = null;
 }
 function vlpRequest() {
+  if (document.hidden || !VLP.open) return;
   wsSend({ type:'get_velosipe_market', period:VLP.period });
   if (VLP.sheetId) wsSend({ type:'get_velosipe_history', target:VLP.sheetId, period:VLP.period });
 }
@@ -14122,7 +14692,9 @@ function vxBurst(kind) {
   }
 }
 document.addEventListener('visibilitychange', () => {
-  if (!document.hidden && VLP.open && VLP.stale) { VLP.stale = false; VLP.enter = false; VLP.built = null; renderAll({ chart:true, intro:false }); }
+  if (!VLP.open) return;
+  if (document.hidden) wsSend({ type:'leave_velosipe_market' });
+  else { VLP.stale = false; VLP.enter = false; VLP.built = null; vlpRequest(); }
 });
 document.addEventListener('keydown', e => {
   if (e.key !== 'Escape' || !VLP.open) return;
@@ -15786,7 +16358,8 @@ function openPhotoViewer(imgId) {
     clearTimeout(waitTimer);
     const c = CZ.st && CZ.st.cases.find(x => x.id === msg.caseId);
     const list = (msg.results || [{ prize:msg.prize, gift:msg.gift }]).map(r =>
-      Object.assign({}, r.prize, r.gift && r.gift.isNft ? { nftModel:r.gift.nftModel, nftGradient:r.gift.nftGradient } : {}));
+      Object.assign({}, r.prize, r.gift && r.gift.isNft ? { nftModel:r.gift.nftModel, nftGradient:r.gift.nftGradient,
+        nftPattern:r.gift.nftPattern, nftPatternColor:r.gift.nftPatternColor } : {}));
     const reels = [...document.querySelectorAll('#czReels .cz-reel')];
     const finish = () => {
       CZ.spinning = false;
@@ -16053,7 +16626,8 @@ function openPhotoViewer(imgId) {
     if (msg.lostTs != null) removeLocalGift(msg.lostTs);
     const needle = document.getElementById('czNeedle');
     if (CZ.spin) { CZ.spin.chance = msg.chance; const el = document.getElementById('czPct'); if (el) el.textContent = pct(msg.chance); setArc(msg.chance); }
-    const prize = Object.assign({}, msg.prize, msg.gift && msg.gift.isNft ? { nftModel:msg.gift.nftModel, nftGradient:msg.gift.nftGradient } : {});
+    const prize = Object.assign({}, msg.prize, msg.gift && msg.gift.isNft ? { nftModel:msg.gift.nftModel, nftGradient:msg.gift.nftGradient,
+      nftPattern:msg.gift.nftPattern, nftPatternColor:msg.gift.nftPatternColor } : {});
     const finish = () => {
       const gauge = document.getElementById('czGauge');
       if (gauge) gauge.classList.add(msg.win ? 'win' : 'lose');
@@ -17564,6 +18138,7 @@ function aucOpen(id) {
 function aucClose() {
   const ov = document.getElementById('aucOverlay'); if (ov) ov.classList.remove('open');
   AUC.openId = null;
+  if (!document.getElementById('giftShopOverlay').classList.contains('open')) wsSend({ type:'auction_leave' });
   if (AUC.anim) { try { AUC.anim.destroy(); } catch (e) {} AUC.anim = null; AUC.animFor = null; }
 }
 function aucSuggest(a) {
@@ -17671,7 +18246,7 @@ function aucPlaceBid() {
   wsSend({ type: 'auction_bid', id: a.id, amount: v });
 }
 function aucTick() {
-  if (!AUC.list.length) return;
+  if (!AUC.list.length || !auctionVisible()) return;
   const now = Date.now();
   // таймеры без полной перерисовки
   AUC.list.forEach(a => {
@@ -17689,6 +18264,14 @@ function aucTick() {
 }
 setInterval(aucTick, 1000);
 
+function auctionVisible() {
+  return !document.hidden && (AUC.openId || document.getElementById('giftShopOverlay').classList.contains('open'));
+}
+document.addEventListener('visibilitychange', () => {
+  if (myUser && (AUC.openId || document.getElementById('giftShopOverlay').classList.contains('open'))) {
+    wsSend({ type:document.hidden ? 'auction_leave' : 'auction_list' });
+  }
+});
 function aucHandleWS(msg) {
   switch (msg.type) {
     case 'auctions': {
@@ -17701,7 +18284,7 @@ function aucHandleWS(msg) {
     case 'auction_bid_ok':
       delete AUC.draft[msg.id];
       showToast('Аукцион', msg.winning ? '✅ Ставка ' + aucFmt(msg.amount) + ' ⭐ принята — она сейчас самая большая' : 'Ставка ' + aucFmt(msg.amount) + ' ⭐ принята — вы ' + msg.place + '-й, пока не выигрываете', 'logo');
-      wsSend({ type: 'auction_list' });
+      if (auctionVisible()) wsSend({ type: 'auction_list' });
       return true;
     case 'auction_error':
       showToast('Аукцион', msg.text || 'Ошибка', '⚠️', '#e74c3c');
@@ -17715,7 +18298,7 @@ function aucHandleWS(msg) {
       return true;
     case 'auction_started':
       showToast('Аукцион', '🔨 Начался аукцион: ' + msg.giftName + ' × ' + msg.total + ', ставки от ' + aucFmt(msg.minBid) + ' ⭐. Откройте магазин подарков.', 'logo');
-      wsSend({ type: 'auction_list' });
+      if (auctionVisible()) wsSend({ type: 'auction_list' });
       return true;
   }
   return false;
@@ -17725,7 +18308,7 @@ function aucHandleWS(msg) {
   handleWS = function (msg) {
     try { if (aucHandleWS(msg)) return; } catch (e) { console.error('auctions', e); }
     const r = _handleWS(msg);
-    if (msg && msg.type === 'my_chats') wsSend({ type: 'auction_list' });
+    if (msg && msg.type === 'my_chats' && auctionVisible()) wsSend({ type: 'auction_list' });
     return r;
   };
   const _openGiftShop = openGiftShop;
